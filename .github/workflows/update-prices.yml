@@ -1,0 +1,39 @@
+name: Hourly Live GPU & LLM Price Sync
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-prices:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch live public GPU & LLM API prices
+        run: python scripts/fetch_prices.py
+
+      - name: Validate prices.json schema & outlier guardrails
+        run: python scripts/validate_prices.py data/prices.json
+
+      - name: Commit updated prices.json if changed
+        run: |
+          git config user.name "gpu-breakeven-bot"
+          git config user.email "bot@gpubreakeven.pages.dev"
+          if git diff --quiet data/prices.json data/price_history.json; then
+            echo "No price changes detected."
+          else
+            git add data/prices.json data/price_history.json
+            git commit -m "chore(data): hourly verified GPU & API price sync [skip ci]"
+            git push
+          fi

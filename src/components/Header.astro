@@ -1,0 +1,57 @@
+---
+interface Props {
+  currentPath: string;
+  generatedAtUtc: string;
+}
+
+const { currentPath, generatedAtUtc } = Astro.props;
+const shortDate = generatedAtUtc.slice(0, 16).replace('T', ' ') + ' UTC';
+---
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="/" class="brand" aria-label="GPU Break-Even Radar Home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+          <path d="M2 13L7 8L10 10.5L14 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="7" cy="8" r="1.6" fill="currentColor" />
+        </svg>
+      </span>
+      <span>GPU Break-Even</span>
+      <span class="brand-sub" style="color: var(--text-muted); font-weight: 400;">/ Radar</span>
+    </a>
+
+    <nav class="nav-links" aria-label="Main navigation">
+      <a href="/" class={`nav-link ${currentPath === '/' ? 'active' : ''}`}>Calculator</a>
+      <a href="/prices" class={`nav-link ${currentPath === '/prices' ? 'active' : ''}`}>Live Prices</a>
+      <a href="/compare/api-vs-self-hosted-gpu" class={`nav-link ${currentPath.startsWith('/compare') ? 'active' : ''}`}>Duels</a>
+      <a href="/methodology" class={`nav-link ${currentPath === '/methodology' ? 'active' : ''}`}>Methodology</a>
+    </nav>
+
+    <div class="header-right">
+      <a href="/prices" class="live-pill mono" title="Verified live API sync timestamp">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span>Synced {shortDate}</span>
+      </a>
+      <button
+        id="theme-toggle"
+        type="button"
+        class="theme-btn"
+        aria-label="Toggle Light and Dark theme"
+        title="Toggle Light / Dark theme"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path>
+          <path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path>
+          <path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path>
+          <path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path>
+          <path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>

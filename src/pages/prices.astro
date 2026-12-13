@@ -1,0 +1,157 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { LIVE_PRICES } from '../lib/prices-data';
+import { buildProviderOutboundLink, getDisclosureText } from '../lib/affiliates';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Dataset',
+  name: 'Live Cloud GPU & LLM Inference API Pricing Dataset (2026)',
+  description:
+    'Hourly cloud GPU pricing across RunPod, Vast.ai, Vultr, DigitalOcean, Lambda Labs & Modal plus per-1M token LLM API pricing across OpenAI, Anthropic, Google, DeepSeek, Together AI, Fireworks & Groq.',
+  dateModified: LIVE_PRICES.generated_at_utc,
+  url: 'https://gpubreakeven.pages.dev/prices',
+};
+---
+
+<BaseLayout
+  title="Live Cloud GPU & LLM API Pricing Index (2026) — GPU Break-Even Radar"
+  description="Complete source-verified index of 41 live cloud GPU hourly prices (H100, H200, B200, A100, L40S, RTX 5090, RTX 4090) and 30 LLM API token pricing schedules."
+  canonicalPath="/prices"
+  jsonLd={jsonLd}
+  generatedAtUtc={LIVE_PRICES.generated_at_utc}
+>
+  <section class="hero-compact">
+    <div class="container">
+      <div class="eyebrow mono">VERIFIED LIVE PRICE MATRIX &middot; UTC {LIVE_PRICES.generated_at_utc}</div>
+      <h1>Live Cloud GPU &amp; LLM API Price Index</h1>
+      <p class="hero-lead">
+        Every price below links directly to its official public API or pricing page. Zero synthetic benchmarks, zero stale scraped guesses.
+      </p>
+    </div>
+  </section>
+
+  <section class="calc-section">
+    <div class="container" style="display: grid; gap: 28px;">
+      <!-- Cloud GPU Table -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Cloud GPU Hourly Rates ({LIVE_PRICES.gpu_offers.length} offers across 6 providers)</h2>
+            <div class="panel-sub">Sorted by GPU model and hourly per-GPU rate</div>
+          </div>
+          <a href="/" class="btn btn-sm btn-primary">Run Break-Even Calculator &rarr;</a>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>GPU Model</th>
+                <th>Provider &amp; Tier</th>
+                <th class="num-col">VRAM</th>
+                <th class="num-col">$/GPU-hr</th>
+                <th class="num-col">Min GPUs</th>
+                <th>Billing</th>
+                <th>Source</th>
+                <th class="num-col">Link</th>
+              </tr>
+            </thead>
+            <tbody>
+              {LIVE_PRICES.gpu_offers.map((o) => {
+                const link = buildProviderOutboundLink(o.provider, 'prices_index', o.gpu_slug);
+                return (
+                  <tr>
+                    <td>
+                      <a href={`/gpu/${o.gpu_slug}`} style="font-weight: 600; text-decoration: underline; text-underline-offset: 2px;">
+                        {o.gpu_name}
+                      </a>
+                    </td>
+                    <td>
+                      <div class="provider-cell">
+                        <span class="provider-name">{o.provider_name}</span>
+                        <span class="provider-tier">{o.tier}</span>
+                      </div>
+                    </td>
+                    <td class="num-col">{o.vram_gb} GB</td>
+                    <td class="num-col" style="font-weight: 600;">${o.price_per_hour.toFixed(3)}</td>
+                    <td class="num-col">{o.min_gpus}x</td>
+                    <td>
+                      <span class={`badge ${o.billing_mode === 'serverless_per_sec' ? 'badge-warn' : 'badge-neutral'}`}>
+                        {o.billing_mode === 'serverless_per_sec' ? 'Scale-to-Zero' : 'Dedicated'}
+                      </span>
+                    </td>
+                    <td>
+                      <a
+                        href={o.source_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class={`badge ${o.is_cached_fallback ? 'badge-warn' : o.source_type === 'live_api' ? 'badge-live' : 'badge-neutral'}`}
+                      >
+                        {o.is_cached_fallback
+                          ? `CACHED ${o.last_verified_utc.slice(0, 10)}`
+                          : o.source_type === 'live_api'
+                          ? `LIVE API · ${o.last_verified_utc.slice(0, 10)}`
+                          : `VERIFIED · ${o.last_verified_utc.slice(0, 10)}`}
+                      </a>
+                    </td>
+                    <td class="num-col">
+                      <a href={link.href} target="_blank" rel={link.rel} class="btn btn-sm">
+                        Visit &rarr;
+                      </a>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div class="disclosure-inline">
+          <span>{getDisclosureText()}</span>
+          <span class="mono">Last pipeline run: {LIVE_PRICES.generated_at_utc}</span>
+        </div>
+      </div>
+
+      <!-- LLM API Pricing Table -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">LLM Inference API Rates ({LIVE_PRICES.api_models.length} models)</h2>
+            <div class="panel-sub">USD per 1 million tokens (input, cached input read, output)</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Provider</th>
+                <th class="num-col">Input / 1M</th>
+                <th class="num-col">Cached In / 1M</th>
+                <th class="num-col">Output / 1M</th>
+                <th class="num-col">Context</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              {LIVE_PRICES.api_models.map((m) => (
+                <tr>
+                  <td style="font-weight: 600;">{m.display_name}</td>
+                  <td>{m.provider}</td>
+                  <td class="num-col">${m.input_per_1m.toFixed(4)}</td>
+                  <td class="num-col">{m.cached_input_per_1m !== null ? `$${m.cached_input_per_1m.toFixed(4)}` : '—'}</td>
+                  <td class="num-col">${m.output_per_1m.toFixed(4)}</td>
+                  <td class="num-col">{Math.round(m.context_length / 1000).toLocaleString('en-US')}k</td>
+                  <td>
+                    <a href={m.source_url} target="_blank" rel="noopener noreferrer" class={`badge ${m.source_type === 'live_api' ? 'badge-live' : 'badge-neutral'}`}>
+                      {m.source_type === 'live_api' ? 'LIVE API' : 'VERIFIED LIST'}
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

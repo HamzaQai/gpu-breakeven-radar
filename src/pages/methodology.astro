@@ -1,0 +1,108 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { LIVE_PRICES } from '../lib/prices-data';
+import { getDisclosureText } from '../lib/affiliates';
+---
+
+<BaseLayout
+  title="Methodology, Formulas & Affiliate Disclosure — GPU Break-Even Radar"
+  description="Exact VRAM, GQA/MLA KV-cache, vLLM throughput, utilization, and break-even formulas behind GPU Break-Even Radar, plus data provenance and FTC/EU affiliate disclosure."
+  canonicalPath="/methodology"
+  generatedAtUtc={LIVE_PRICES.generated_at_utc}
+>
+  <section class="hero-compact">
+    <div class="container">
+      <div class="eyebrow mono">ENGINEERING SPECIFICATION &amp; DATA INTEGRITY</div>
+      <h1>Methodology, Formulas &amp; Disclosure</h1>
+      <p class="hero-lead">
+        No black-box estimates. Every calculation runs deterministically in your browser using documented transformer memory math and verifiable official pricing feeds.
+      </p>
+    </div>
+  </section>
+
+  <section class="calc-section">
+    <div class="container prose">
+      <h2>1. VRAM Sizing (Weights + KV Cache + CUDA Overhead)</h2>
+      <p>
+        Under-sizing VRAM is the #1 mistake in cloud GPU cost spreadsheets. A 70B FP8 model (~74 GB weights) cannot serve 32 concurrent 8k-context users on a single 80GB H100 without OOM crashes or severe KV eviction. We compute:
+      </p>
+      <div class="formula-box">
+VRAM_weights_GB = (total_params_B * 1e9 * bytes_per_weight) / 1024^3
+  where bytes_per_weight = 2.0 (BF16) | 1.05 (FP8 + scales) | 0.58 (INT4 AWQ/GPTQ + scales)
+
+VRAM_kv_GB = (kv_bytes_per_token_fp16 * kv_quant_scale * avg_context * peak_concurrency) / 1024^3
+  Standard GQA: kv_bytes_per_token_fp16 = 2 * n_layers * n_kv_heads * head_dim * 2
+  DeepSeek MLA: kv_bytes_per_token_fp16 = 61 * (512 + 64) * 2 = 70,272 bytes/token
+
+VRAM_total_GB = (VRAM_weights_GB + VRAM_kv_GB) * 1.12 + 1.5 GB (CUDA graphs &amp; activations)
+usable_VRAM_per_GPU = 0.90 * gpu_vram_gb  (vLLM --gpu-memory-utilization 0.90)
+      </div>
+      <p>
+        Minimum GPUs per replica (<code>tpSize</code>) is rounded up to valid Tensor/Expert Parallelism cluster topologies (<code>1, 2, 4, 8</code>, or multiples of <code>8</code> for multi-node) and respects each provider's minimum node allocation (e.g., 8x Bare Metal clusters on Vultr or Lambda).
+      </p>
+
+      <h2>2. Batched Roofline Throughput (Dense &amp; MoE Expert-Union Physics)</h2>
+      <p>
+        LLM token decoding is memory-bandwidth bound. For dense models, weights are loaded once per decode step for the entire batch of <code>B</code> active sequences. For <strong>Mixture-of-Experts (MoE)</strong> models (DeepSeek-V3/R1, Qwen 3 235B, Llama 4 Maverick/Scout), batching <code>B</code> sequences loads the <strong>union of routed experts</strong> touched across the batch — NOT just 1 sequence's active parameters:
+      </p>
+      <div class="formula-box">
+P_step_dense(B) = P_total
+P_step_moe(B)   = P_shared + (P_total - P_shared) * (1 - (1 - k / E)^B)
+  Example DeepSeek-V3 (E=256, k=8, B=16): 1 - (1 - 8/256)^16 = 39.8% -> ~277B params read/step
+
+step_bw_sec      = (step_weights_GB + step_kv_GB) / (tp * HBM_BW * 0.65 * tp_eff * quant_eff)
+step_compute_sec = (B * 2 * active_params_B) / (tp * TFLOPS * 0.35 * tp_eff)
+est_output_tok_s = B / (max(step_bw_sec, step_compute_sec) + 0.20 * min(...) + 0.0015s)
+      </div>
+      <p>
+        All throughput figures are explicitly labeled as <strong>roofline estimates (<code>~est. tok/s</code>)</strong>, never fabricated benchmarks. Every calculator state generates a copy-paste <code>vllm bench serve</code> command so you can verify real tok/s in a 1-hour test pod.
+      </p>
+      <p>
+        <strong>Hardware &amp; Topology Guards:</strong> NVIDIA A100 (Ampere) lacks native FP8 Tensor Cores (flagged with dequantization penalty). Consumer PCIe cards (RTX 4090 / RTX 5090) are strictly capped at <code>maxTpPerNode = 2</code>, and single-GPU marketplace feeds (Vast.ai 1-GPU sample) are never extrapolated to unverified 4x/8x clusters.
+      </p>
+
+      <h2>3. Three-Zone Monthly Cost &amp; Serverless Warm-Tail Floor</h2>
+      <div class="formula-box">
+API_monthly = 30.4375 * [
+  daily_in_M * (1 - cache_hit) * P_in
++ daily_in_M * cache_hit * P_cache
++ daily_out_M * P_out
+]
+
+Dedicated_GPU_monthly = (total_gpus * P_gpu_hr * billed_hours) + (replicas * $12 NVMe volume)
+  where billed_hours = 730.5 (24/7 always-on) OR min(730.5, 730.5 * util * 1.1) if auto-stop enabled
+
+Serverless_GPU_monthly (Modal / RunPod Serverless Flex) =
+  max(pure_compute_hours * 1.15, util_frac * 730.5 * warm_floor_factor) * tp * P_gpu_hr
+  where warm_floor_factor = 0.25 (&lt;45GB weights) | 0.40 (45–140GB) | 0.55 (&gt;140GB MoE)
+      </div>
+      <p>
+        Why a warm-tail floor? Loading 70GB–700GB model weights on a cold start takes tens of seconds, so real serverless deployments retain scaledown keep-alive windows during active traffic windows rather than billing pure theoretical compute seconds. Whenever Serverless wins, we display the exact sensitivity margin (<code>+X% extra overhead flips winner</code>).
+      </p>
+      <p>
+        <strong>Honest "Never Breaks Even" Detection:</strong> If a single dedicated GPU replica reaches 100% saturation <em>before</em> its fixed monthly rental equals the API spend (common against ultra-cheap Flash APIs like DeepSeek V4.1 Flash at $0.14/$0.42), adding replica #2 doubles fixed cost — so the calculator honestly reports <strong>"API cheaper / Never"</strong> rather than inventing a fake break-even point.
+      </p>
+
+      <h2>4. Live Data Pipeline &amp; Integrity Guardrails</h2>
+      <ul>
+        <li>
+          <strong>Hourly Automated Public APIs (<code>LIVE API</code>):</strong> RunPod GraphQL (<code>api.runpod.io/graphql</code>), Vast.ai Verified Bundles (<code>console.vast.ai/api/v0/bundles/</code> — using live median across verified 1-GPU hosts to reject outliers), Vultr REST v2 (<code>api.vultr.com/v2/plans</code>), and OpenRouter Models API (<code>openrouter.ai/api/v1/models</code>).
+        </li>
+        <li>
+          <strong>Audited Official Rate Cards (<code>VERIFIED LIST</code>):</strong> Modal (<code>modal.com/pricing</code>), DigitalOcean GPU Droplets (<code>digitalocean.com/pricing/gpu-droplets</code>), Lambda Labs (<code>lambda.ai/pricing</code>), Together AI, Fireworks AI, and Groq — each timestamped with <code>last_verified_utc</code> and direct source URL.
+        </li>
+        <li>
+          <strong>Fail-Safe Schema Validation:</strong> Every hourly GitHub Actions run validates prices against strict bounds (rejecting negative, zero, NaN, or aberrant prices). If an upstream API suffers downtime, the pipeline retains the last verified entries for that provider with their original timestamps and never corrupts <code>prices.json</code>.
+        </li>
+      </ul>
+
+      <h2>5. Affiliate Disclosure &amp; Editorial Independence (FTC / EU)</h2>
+      <p>
+        {getDisclosureText()} Specifically, outbound links to RunPod, Vast.ai, DigitalOcean, and Vultr may contain partner referral parameters (tagged with <code>rel="sponsored noopener noreferrer"</code>). Modal and Lambda Labs do not offer public cash affiliate programs and are included purely for editorial accuracy — Modal frequently wins our calculator on spiky workloads because scale-to-zero beats always-on idle GPUs.
+      </p>
+      <p>
+        <strong>Privacy:</strong> This site is 100% static HTML + client-side JavaScript. We store zero personal data (0 PII), zero cookies for tracking, and zero server-side logs of your workload parameters.
+      </p>
+    </div>
+  </section>
+</BaseLayout>

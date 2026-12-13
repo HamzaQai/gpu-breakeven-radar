@@ -1,0 +1,262 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_CALCULATOR_INPUT,
+  calculateBreakEven,
+  computeApiMonthlyCost,
+  computeBatchedStepParamsB,
+  computeMinGpusForVram,
+  computeReplicaThroughput,
+  computeVramBreakdown,
+  solveBreakEvenDailyTokensM,
+} from '../src/lib/calculator';
+import { GPU_SPECS, getSelfHostedModel } from '../src/lib/catalog';
+import { LIVE_PRICES } from '../src/lib/prices-data';
+
+describe('VRAM & KV-Cache Sizing', () => {
+  it('computes monotonically decreasing VRAM from BF16 -> FP8 -> INT4 for Llama 3.3 70B', () => {
+    const model = getSelfHostedModel('llama-3-3-70b');
+    const bf16 = computeVramBreakdown(model, 'bf16', 4096, 16);
+    const fp8 = computeVramBreakdown(model, 'fp8', 4096, 16);
+    const int4 = computeVramBreakdown(model, 'int4', 4096, 16);
+
+    expect(bf16.weightsGb).toBeGreaterThan(125);
+    expect(bf16.weightsGb).toBeLessThan(140);
+    expect(fp8.weightsGb).toBeGreaterThan(65);
+    expect(fp8.weightsGb).toBeLessThan(75);
+    expect(int4.weightsGb).toBeGreaterThan(35);
+    expect(int4.weightsGb).toBeLessThan(43);
+
+    expect(bf16.totalRequiredGb).toBeGreaterThan(fp8.totalRequiredGb);
+    expect(fp8.totalRequiredGb).toBeGreaterThan(int4.totalRequiredGb);
+
+    expect(computeMinGpusForVram(bf16.totalRequiredGb, 80, 1)).toBeGreaterThanOrEqual(2);
+    expect(computeMinGpusForVram(fp8.totalRequiredGb, 141, 1)).toBe(1);
+    expect(computeMinGpusForVram(int4.totalRequiredGb, 80, 1)).toBe(1);
+  });
+
+  it('models DeepSeek-V3 MLA compressed KV cache far smaller than dense 70B GQA', () => {
+    const deepseek = getSelfHostedModel('deepseek-v3');
+    const llama = getSelfHostedModel('llama-3-3-70b');
+    const dsVram = computeVramBreakdown(deepseek, 'fp8', 8192, 32);
+    const llVram = computeVramBreakdown(llama, 'fp8', 8192, 32);
+
+    expect(dsVram.kvCacheGb).toBeLessThan(llVram.kvCacheGb * 0.35);
+    expect(computeMinGpusForVram(dsVram.totalRequiredGb, 141, 1)).toBe(8);
+  });
+});
+
+describe('Super Board Physics: MoE Batched Expert-Union & Roofline Calibration', () => {
+  it('computes MoE batched expert-union weights (~277B at B=16 for DeepSeek-V3, NOT 37B)', () => {
+    const ds = getSelfHostedModel('deepseek-v3');
+    const stepB1 = computeBatchedStepParamsB(ds, 1);
+    const stepB16 = computeBatchedStepParamsB(ds, 16);
+    const stepB64 = computeBatchedStepParamsB(ds, 64);
+
+    expect(stepB1).toBeCloseTo(36.47, 1); // 16 + 655*(8/256)
+    expect(stepB16).toBeGreaterThan(250);
+    expect(stepB16).toBeLessThan(300);
+    expect(stepB64).toBeGreaterThan(520);
+    expect(stepB64).toBeLessThan(640);
+  });
+
+  it('lands DeepSeek-V3 8x H200 and Llama 70B 2x H100 output tok/s within published vLLM/SGLang ±30% range', () => {
+    const ds = getSelfHostedModel('deepseek-v3');
+    const dsPerf16 = computeReplicaThroughput(ds, GPU_SPECS['h200-sxm'], 'fp8', 8, 16, 4096);
+    // Published SGLang/vLLM 8x H200 DeepSeek-V3 FP8 at B=16: ~700-1,300 agg tok/s
+    expect(dsPerf16.outputTokSec).toBeGreaterThanOrEqual(700);
+    expect(dsPerf16.outputTokSec).toBeLessThanOrEqual(1350);
+
+    const llama = getSelfHostedModel('llama-3-3-70b');
+    const llPerf16 = computeReplicaThroughput(llama, GPU_SPECS['h100-sxm'], 'fp8', 2, 16, 4096);
+    const llPerf48 = computeReplicaThroughput(llama, GPU_SPECS['h100-sxm'], 'fp8', 2, 48, 4096);
+    // Published vLLM Llama 70B FP8 on 2x H100 SXM: ~550-950 tok/s at B=16, ~1,100-1,900 tok/s at B=48
+    expect(llPerf16.outputTokSec).toBeGreaterThanOrEqual(550);
+    expect(llPerf16.outputTokSec).toBeLessThanOrEqual(950);
+    expect(llPerf48.outputTokSec).toBeGreaterThanOrEqual(1100);
+    expect(llPerf48.outputTokSec).toBeLessThanOrEqual(1950);
+  });
+});
+
+describe('Super Board Guards: Eligibility, Same-Model Default & Serverless Warm Floor', () => {
+  it('defaults to apples-to-apples same-model comparison (Llama 3.3 70B vs Together Llama 3.3 70B)', () => {
+    expect(DEFAULT_CALCULATOR_INPUT.selfHostedModelSlug).toBe('llama-3-3-70b');
+    expect(DEFAULT_CALCULATOR_INPUT.apiModelId).toBe('together-llama-3-3-70b');
+
+    const sameModel = calculateBreakEven({}, LIVE_PRICES);
+    expect(sameModel.isCrossTierComparison).toBe(false);
+
+    const crossTier = calculateBreakEven(
+      { apiModelId: 'openrouter-claude-sonnet-5-5' },
+      LIVE_PRICES
+    );
+    expect(crossTier.isCrossTierComparison).toBe(true);
+  });
+
+  it('BLOCKING GUARD (Codex): filtering RTX 4090 on Llama 70B FP8 returns 0 eligible offers and NEVER recommends 8x RTX 4090', () => {
+    const res = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'llama-3-3-70b',
+        apiModelId: 'together-llama-3-3-70b',
+        dailyTokensM: 80,
+        quantization: 'fp8',
+        preferredGpuSlug: 'rtx-4090',
+      },
+      LIVE_PRICES
+    );
+    expect(res.evaluations.length).toBe(0);
+    expect(res.winningOffer).toBeNull();
+    expect(res.bestDedicated).toBeNull();
+    expect(res.excludedCount).toBeGreaterThan(0);
+    expect(res.excludedReason).toContain('2x PCIe TP');
+  });
+
+  it('BLOCKING GUARD (Codex): excludes Vast.ai 1-GPU marketplace offers when tpSize > 1 is required', () => {
+    const res = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'deepseek-v3',
+        apiModelId: 'together-deepseek-v3',
+        dailyTokensM: 200,
+        quantization: 'fp8',
+      },
+      LIVE_PRICES
+    );
+    const vastMultiGpu = res.evaluations.filter((e) => e.offer.provider === 'vastai' && e.tpSize > 1);
+    expect(vastMultiGpu.length).toBe(0);
+  });
+
+  it('enforces serverless warm-tail floor, omits fake 0.1M/d break-even, and aligns winningOffer with overallWinner', () => {
+    const res = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'llama-3-3-70b',
+        apiModelId: 'openrouter-claude-sonnet-5-5',
+        dailyTokensM: 20,
+        utilizationPct: 15,
+        quantization: 'fp8',
+      },
+      LIVE_PRICES
+    );
+    expect(res.bestServerless).not.toBeNull();
+    // Serverless must return null for breakEvenDailyTokensM (linear per-sec, not 0.1M/d)
+    expect(res.bestServerless!.breakEvenDailyTokensM).toBeNull();
+    // Warm-tail floor for 70B FP8 (~69GB) is 40% of active duty cycle -> >= 0.15 * 730.5 * 0.40 = 43.8h/mo
+    expect(res.bestServerless!.billedHoursPerMonth).toBeGreaterThanOrEqual(43.8);
+    // Spiky 15% utilization: serverless still beats always-on 24/7 dedicated pods
+    expect(res.bestServerless!.monthlyCost).toBeLessThan(res.bestDedicated!.monthlyCost);
+
+    if (res.overallWinner === 'serverless') {
+      expect(res.winningOffer?.offer.id).toBe(res.bestServerless!.offer.id);
+      expect(res.serverlessFlipMarginPct).not.toBeNull();
+    } else if (res.overallWinner === 'dedicated') {
+      expect(res.winningOffer?.offer.id).toBe(res.bestDedicated!.offer.id);
+    } else {
+      expect(res.winningOffer).toBeNull();
+    }
+  });
+});
+
+describe('Edge-Case Resilience', () => {
+  it('handles 0 tokens/day without NaN, Infinity, or division by zero', () => {
+    const res = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'llama-3-3-70b',
+        apiModelId: 'together-llama-3-3-70b',
+        dailyTokensM: 0,
+        utilizationPct: 40,
+        quantization: 'fp8',
+      },
+      LIVE_PRICES
+    );
+
+    expect(res.apiMonthlyCost).toBe(0);
+    expect(res.overallWinner).toBe('api');
+    expect(res.winningOffer).toBeNull();
+    expect(Number.isFinite(res.apiBlendedCostPer1M)).toBe(true);
+    for (const ev of res.evaluations) {
+      expect(Number.isFinite(ev.monthlyCost)).toBe(true);
+      expect(ev.effectiveCostPer1MTokens).toBe(0);
+    }
+    expect(res.bestServerless?.monthlyCost).toBe(0);
+  });
+
+  it('scales multi-GPU replicas cleanly at sustained 24/7 volume (2,500M tokens/day, 80% util) where dedicated wins', () => {
+    const res = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'llama-3-3-70b',
+        apiModelId: 'together-llama-3-3-70b',
+        dailyTokensM: 2500,
+        utilizationPct: 80,
+        quantization: 'fp8',
+      },
+      LIVE_PRICES
+    );
+
+    expect(res.bestDedicated).not.toBeNull();
+    expect(res.bestDedicated!.replicas).toBeGreaterThan(1);
+    expect(res.overallWinner).toBe('dedicated');
+    expect(res.winningOffer?.offer.id).toBe(res.bestDedicated!.offer.id);
+    expect(res.bestDedicated!.monthlySavingsVsApi).toBeGreaterThan(0);
+  });
+
+  it('honestly flags neverBreaksEven when ultra-cheap Flash API beats expensive GPU cluster', () => {
+    const flashApi = LIVE_PRICES.api_models.find((m) => m.id === 'openrouter-deepseek-v4-flash');
+    const b200Secure = LIVE_PRICES.gpu_offers.find((o) => o.id === 'runpod-secure-b200');
+    expect(flashApi).toBeDefined();
+    expect(b200Secure).toBeDefined();
+
+    const apiCalc = computeApiMonthlyCost(100, 0.75, 0.5, flashApi!);
+    const be = solveBreakEvenDailyTokensM(
+      apiCalc.blendedPer1M,
+      0.75,
+      20,
+      false,
+      b200Secure!,
+      8,
+      1800,
+      8000
+    );
+    expect(be).toBeNull();
+  });
+
+  it('strictly increases break-even volume when prompt cache hit rate rises on cache-enabled APIs', () => {
+    const noCache = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'llama-3-3-70b',
+        apiModelId: 'openrouter-claude-sonnet-5-5',
+        dailyTokensM: 40,
+        cacheHitRate: 0,
+        quantization: 'fp8',
+      },
+      LIVE_PRICES
+    );
+    const highCache = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'llama-3-3-70b',
+        apiModelId: 'openrouter-claude-sonnet-5-5',
+        dailyTokensM: 40,
+        cacheHitRate: 0.8,
+        quantization: 'fp8',
+      },
+      LIVE_PRICES
+    );
+
+    expect(highCache.apiMonthlyCost).toBeLessThan(noCache.apiMonthlyCost);
+    expect(highCache.bestDedicated!.breakEvenDailyTokensM!).toBeGreaterThan(
+      noCache.bestDedicated!.breakEvenDailyTokensM!
+    );
+  });
+
+  it('surfaces explicit Ampere non-native FP8 warning on A100 80GB', () => {
+    const res = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'llama-3-3-70b',
+        apiModelId: 'together-llama-3-3-70b',
+        dailyTokensM: 80,
+        quantization: 'fp8',
+        preferredGpuSlug: 'a100-80gb',
+      },
+      LIVE_PRICES
+    );
+    expect(res.evaluations.length).toBeGreaterThan(0);
+    expect(res.evaluations[0].warning).toContain('No native FP8');
+  });
+});

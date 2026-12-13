@@ -1,0 +1,27 @@
+{
+  "name": "gpu-breakeven-radar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "build": "astro build",
+    "preview": "astro preview --port 4321",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "astro check",
+    "fetch-prices": "python scripts/fetch_prices.py",
+    "validate-prices": "python scripts/validate_prices.py data/prices.json",
+    "check-launch-ready": "python scripts/check_launch_ready.py"
+  },
+  "dependencies": {
+    "@astrojs/preact": "^4.1.0",
+    "astro": "^5.7.0",
+    "preact": "^10.26.4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

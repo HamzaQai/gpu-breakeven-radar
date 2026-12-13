@@ -1,0 +1,159 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CalculatorApp from '../../components/CalculatorApp';
+import { LIVE_PRICES } from '../../lib/prices-data';
+import { calculateBreakEven } from '../../lib/calculator';
+import { getSelfHostedModel } from '../../lib/catalog';
+import { BREAKEVEN_PAGES } from '../../lib/seo-pages';
+
+export function getStaticPaths() {
+  return BREAKEVEN_PAGES.map((page) => ({
+    params: { slug: page.slug },
+    props: { page },
+  }));
+}
+
+const { page } = Astro.props;
+const baseCalc = calculateBreakEven(page.defaultCalculator, LIVE_PRICES);
+const model = getSelfHostedModel(baseCalc.input.selfHostedModelSlug);
+
+// Pre-compute 3 real utilization scenarios for static HTML SEO / GEO indexing
+const scenarios = [
+  { label: 'Spiky / Startup (15% util)', util: 15 },
+  { label: 'Business Hours (35% util)', util: 35 },
+  { label: '24/7 Sustained (85% util)', util: 85 },
+].map((s) => ({
+  ...s,
+  res: calculateBreakEven({ ...page.defaultCalculator, utilizationPct: s.util }, LIVE_PRICES),
+}));
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: page.h1,
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Web',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    description: page.seoDescription,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: page.faq.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={page.seoTitle}
+  description={page.seoDescription}
+  canonicalPath={`/breakeven/${page.slug}`}
+  jsonLd={jsonLd}
+  generatedAtUtc={LIVE_PRICES.generated_at_utc}
+>
+  <section class="hero-compact">
+    <div class="container">
+      <div class="eyebrow mono">
+        <a href="/">Calculator</a> / Break-Even / {model.name}
+      </div>
+      <h1>{page.h1}</h1>
+      <p class="hero-lead">{page.lead}</p>
+    </div>
+  </section>
+
+  <section class="calc-section">
+    <div class="container" style="display: grid; gap: 24px;">
+      <!-- Interactive Break-Even Cockpit Above the Fold -->
+      <CalculatorApp
+        client:load
+        prices={LIVE_PRICES}
+        initialInput={page.defaultCalculator}
+        campaign={`breakeven_${page.slug}`}
+      />
+
+      <!-- Pre-Rendered Utilization Sensitivity Matrix (Critical for SEO / Perplexity / ChatGPT Search) -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Utilization Sensitivity Matrix ({model.name} vs. {baseCalc.apiModel.display_name})</h2>
+            <div class="panel-sub">
+              Evaluated at {baseCalc.input.dailyTokensM}M tokens/day, {baseCalc.input.quantization.toUpperCase()} ({baseCalc.vram.totalRequiredGb} GB VRAM), {Math.round(baseCalc.input.cacheHitRate * 100)}% prompt cache hit
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Traffic Duty Cycle</th>
+                <th class="num-col">API Monthly</th>
+                <th class="num-col">Best Dedicated GPU</th>
+                <th class="num-col">Modal Scale-to-Zero</th>
+                <th class="num-col">Dedicated Break-Even</th>
+                <th>Optimal Choice</th>
+              </tr>
+            </thead>
+            <tbody>
+              {scenarios.map(({ label, res }) => (
+                <tr>
+                  <td style="font-weight: 600;">{label}</td>
+                  <td class="num-col">${Math.round(res.apiMonthlyCost).toLocaleString('en-US')}/mo</td>
+                  <td class="num-col">
+                    {res.bestDedicated
+                      ? `$${Math.round(res.bestDedicated.monthlyCost).toLocaleString('en-US')}/mo (${res.bestDedicated.totalGpus}x ${res.bestDedicated.gpuSpec.shortName})`
+                      : '—'}
+                  </td>
+                  <td class="num-col">
+                    {res.bestServerless
+                      ? `$${Math.round(res.bestServerless.monthlyCost).toLocaleString('en-US')}/mo`
+                      : '—'}
+                  </td>
+                  <td class="num-col">
+                    {res.bestDedicated?.breakEvenDailyTokensM
+                      ? `${res.bestDedicated.breakEvenDailyTokensM}M/day`
+                      : 'API cheaper'}
+                  </td>
+                  <td>
+                    <span class={`badge ${res.overallWinner === 'dedicated' ? 'badge-win' : res.overallWinner === 'serverless' ? 'badge-warn' : 'badge-neutral'}`}>
+                      {res.winnerLabel}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Architecture & Engineering Takeaways -->
+      <div class="panel panel-pad">
+        <h2 class="section-title" style="font-size: 1.05rem;">Architecture &amp; Engineering Notes</h2>
+        <p class="mono" style="font-size: 0.78rem; color: var(--text-secondary); margin: 6px 0 14px;">
+          {model.totalParamsB}B total ({model.activeParamsB}B active) &middot; {model.kvArchitectureNote} &middot; License: {model.license}
+        </p>
+        <ul style="margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text-secondary); font-size: 0.9rem;">
+          {page.keyTakeaways.map((t) => <li>{t}</li>)}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-block">
+    <div class="container">
+      <h2 class="section-title">FAQ</h2>
+      <div class="faq-list" style="margin-top: 14px;">
+        {page.faq.map((f) => (
+          <article class="faq-item">
+            <h3 class="faq-q">{f.q}</h3>
+            <p class="faq-a">{f.a}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

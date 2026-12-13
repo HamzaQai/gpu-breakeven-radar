@@ -1,0 +1,170 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CalculatorApp from '../../components/CalculatorApp';
+import { LIVE_PRICES } from '../../lib/prices-data';
+import { GPU_SPECS } from '../../lib/catalog';
+import { GPU_PAGES } from '../../lib/seo-pages';
+import { buildProviderOutboundLink, getDisclosureText } from '../../lib/affiliates';
+
+export function getStaticPaths() {
+  return GPU_PAGES.map((page) => ({
+    params: { slug: page.slug },
+    props: { page },
+  }));
+}
+
+const { page } = Astro.props;
+const spec = GPU_SPECS[page.slug];
+const offers = LIVE_PRICES.gpu_offers
+  .filter((o) => o.gpu_slug === page.slug)
+  .sort((a, b) => a.price_per_hour - b.price_per_hour);
+const lowest = offers[0] ?? null;
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: page.h1,
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Web',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    description: page.seoDescription,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: page.faq.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={page.seoTitle}
+  description={page.seoDescription}
+  canonicalPath={`/gpu/${page.slug}`}
+  jsonLd={jsonLd}
+  generatedAtUtc={LIVE_PRICES.generated_at_utc}
+>
+  <section class="hero-compact">
+    <div class="container">
+      <div class="eyebrow mono">
+        <a href="/">Calculator</a> / <a href="/prices">GPUs</a> / {spec.shortName}
+      </div>
+      <h1>{page.h1}</h1>
+      <p class="hero-lead">{page.lead}</p>
+    </div>
+  </section>
+
+  <!-- Hardware Spec + Live Provider Table (SEO & GEO Semantic HTML) -->
+  <section class="calc-section">
+    <div class="container" style="display: grid; gap: 22px;">
+      <div class="panel">
+        <div class="kpi-grid">
+          <div class="kpi-cell">
+            <div class="kpi-label">Lowest Verified Rate</div>
+            <div class="kpi-val win">{lowest ? `$${lowest.price_per_hour.toFixed(2)}/hr` : '—'}</div>
+            <div class="kpi-meta mono">{lowest ? `${lowest.provider_name} (${lowest.tier})` : ''}</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-label">VRAM &amp; Bandwidth</div>
+            <div class="kpi-val">{spec.vramGb} GB</div>
+            <div class="kpi-meta mono">{spec.memBandwidthTBs} TB/s &middot; {spec.architecture}</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-label">FP8 / BF16 Compute</div>
+            <div class="kpi-val">{spec.fp8Native ? `${spec.fp8Tflops} TF` : `${spec.bf16Tflops} TF`}</div>
+            <div class="kpi-meta mono">{spec.fp8Native ? 'Native FP8 Tensor Cores' : 'No native FP8 (BF16/INT4)'}</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-label">Interconnect / TDP</div>
+            <div class="kpi-val" style="font-size: 0.95rem;">{spec.interconnect.split(' ')[0]}</div>
+            <div class="kpi-meta mono">{spec.interconnect} &middot; {spec.tdpWatts}W</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Provider</th>
+                <th>Tier</th>
+                <th class="num-col">$/GPU-hr</th>
+                <th class="num-col">Est. 24/7 Monthly</th>
+                <th class="num-col">Min GPUs</th>
+                <th>Source</th>
+                <th class="num-col">Deploy</th>
+              </tr>
+            </thead>
+            <tbody>
+              {offers.map((o, idx) => {
+                const link = buildProviderOutboundLink(o.provider, `gpu_${page.slug}`, o.gpu_slug);
+                const monthly247 = Math.round(o.price_per_hour * 730.5 * o.min_gpus);
+                return (
+                  <tr class={idx === 0 ? 'row-best' : ''}>
+                    <td>
+                      <span class="provider-name">
+                        {o.provider_name}
+                        {idx === 0 && <span class="badge badge-win">Lowest Rate</span>}
+                      </span>
+                    </td>
+                    <td>{o.tier}</td>
+                    <td class="num-col" style="font-weight: 600;">${o.price_per_hour.toFixed(3)}</td>
+                    <td class="num-col">
+                      {o.billing_mode === 'serverless_per_sec'
+                        ? 'Pay per active sec'
+                        : `$${monthly247.toLocaleString('en-US')}/mo`}
+                    </td>
+                    <td class="num-col">{o.min_gpus}x</td>
+                    <td>
+                      <a href={o.source_url} target="_blank" rel="noopener noreferrer" class={`badge ${o.source_type === 'live_api' ? 'badge-live' : 'badge-neutral'}`}>
+                        {o.source_type === 'live_api' ? 'LIVE API' : 'VERIFIED LIST'}
+                      </a>
+                    </td>
+                    <td class="num-col">
+                      <a href={link.href} target="_blank" rel={link.rel} class={`btn btn-sm ${idx === 0 ? 'btn-primary' : ''}`}>
+                        Launch &rarr;
+                      </a>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div class="disclosure-inline">
+          <span>{getDisclosureText()}</span>
+          <span class="mono">Best for: {spec.bestFor}</span>
+        </div>
+      </div>
+
+      <!-- Interactive Calculator Pre-Filtered to This GPU -->
+      <div>
+        <h2 class="section-title" style="margin-bottom: 12px;">Interactive {spec.shortName} Break-Even Calculator</h2>
+        <CalculatorApp
+          client:load
+          prices={LIVE_PRICES}
+          initialInput={page.defaultCalculator}
+          campaign={`gpu_${page.slug}`}
+        />
+      </div>
+    </div>
+  </section>
+
+  <section class="section-block">
+    <div class="container">
+      <h2 class="section-title">{spec.shortName} Engineering FAQ</h2>
+      <div class="faq-list" style="margin-top: 14px;">
+        {page.faq.map((f) => (
+          <article class="faq-item">
+            <h3 class="faq-q">{f.q}</h3>
+            <p class="faq-a">{f.a}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

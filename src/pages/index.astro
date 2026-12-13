@@ -1,0 +1,210 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CalculatorApp from '../components/CalculatorApp';
+import { LIVE_PRICES, getLowestPriceByGpu } from '../lib/prices-data';
+import { GPU_SPECS } from '../lib/catalog';
+import { BREAKEVEN_PAGES, COMPARE_PAGES, GPU_PAGES } from '../lib/seo-pages';
+
+const h100Min = getLowestPriceByGpu('h100-sxm');
+const h200Min = getLowestPriceByGpu('h200-sxm');
+const b200Min = getLowestPriceByGpu('b200');
+const l40sMin = getLowestPriceByGpu('l40s');
+
+const homeFaq = [
+  {
+    q: 'At what daily token volume is renting a dedicated cloud GPU cheaper than LLM APIs?',
+    a: 'It depends on three variables: your benchmark API rate (after prompt caching), your required VRAM/GPU count (weights + KV cache), and your traffic utilization. Replacing $2/$10 frontier APIs with Llama 3.3 70B FP8 on 1x H200 SXM or 2x H100 SXM typically breaks even around 20M–35M tokens/day; compact 32B models on 1x L40S can break even below 6M tokens/day.',
+  },
+  {
+    q: 'Why does traffic utilization matter so much for dedicated GPU break-even?',
+    a: 'An always-on dedicated GPU bills 730.5 hours/month even while sitting idle overnight or on weekends. At 15%–25% spiky utilization, scale-to-zero serverless GPUs (like Modal) or pay-per-token APIs frequently beat always-on dedicated pods by 40%–70%.',
+  },
+  {
+    q: 'How are GPU and LLM API prices verified?',
+    a: 'RunPod (GraphQL), Vast.ai (verified offers API), Vultr (REST v2), and OpenRouter (466 live API models) sync automatically every hour via GitHub Actions with schema validation. Providers without open unauthenticated pricing APIs (Modal, DigitalOcean, Lambda Labs, Together, Fireworks, Groq) are audited against official pricing pages with UTC timestamps.',
+  },
+  {
+    q: 'Does the calculator model prompt caching and KV-cache VRAM?',
+    a: 'Yes. Prompt cache hit rate directly discounts input tokens on APIs that support caching (Anthropic, OpenAI, Google, DeepSeek, Groq). VRAM sizing explicitly adds model weights (BF16/FP8/INT4), exact GQA or DeepSeek MLA KV-cache per concurrent request, and 12% CUDA/activation overhead.',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'GPU Break-Even Radar — Cloud GPU vs. LLM API Break-Even Calculator',
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Web',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    description:
+      'Live interactive calculator comparing pay-per-token LLM APIs (OpenAI, Anthropic, Gemini, DeepSeek, Together, Fireworks, Groq) against dedicated & scale-to-zero cloud GPUs (RunPod, Vast.ai, Lambda Labs, DigitalOcean, Vultr, Modal).',
+    url: 'https://gpubreakeven.pages.dev/',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: homeFaq.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title="Cloud GPU vs. LLM API Break-Even Calculator (Live 2026 Pricing) — GPU Break-Even Radar"
+  description="Calculate the exact daily token volume where renting H100, H200, B200, A100, L40S, or RTX 4090 GPUs on RunPod, Vast.ai, Modal, Lambda, DigitalOcean, or Vultr beats LLM API spend."
+  canonicalPath="/"
+  jsonLd={jsonLd}
+  generatedAtUtc={LIVE_PRICES.generated_at_utc}
+>
+  <section class="hero-compact">
+    <div class="container">
+      <div class="hero-row">
+        <div>
+          <div class="eyebrow mono">
+            <span>LIVE CLOUD GPU &amp; INFERENCE TELEMETRY</span>
+            <span>&middot;</span>
+            <span>{LIVE_PRICES.gpu_offers.length} GPU OFFERS &middot; {LIVE_PRICES.api_models.length} API MODELS</span>
+          </div>
+          <h1>When is renting a GPU cheaper than paying LLM APIs?</h1>
+          <p class="hero-lead">
+            Exact break-even math across 6 GPU clouds and 30 verified LLM APIs — modeling real VRAM, GQA/MLA KV-cache, FP8/INT4 quantization, prompt cache hits, and idle GPU utilization.
+          </p>
+        </div>
+        <div class="telemetry-strip mono">
+          {h100Min && (
+            <a href="/gpu/h100-sxm" class="telemetry-item">
+              <span>H100 SXM</span>
+              <strong>${h100Min.toFixed(2)}/hr</strong>
+            </a>
+          )}
+          {h200Min && (
+            <a href="/gpu/h200-sxm" class="telemetry-item">
+              <span>H200</span>
+              <strong>${h200Min.toFixed(2)}/hr</strong>
+            </a>
+          )}
+          {b200Min && (
+            <a href="/gpu/b200" class="telemetry-item">
+              <span>B200</span>
+              <strong>${b200Min.toFixed(2)}/hr</strong>
+            </a>
+          )}
+          {l40sMin && (
+            <a href="/gpu/l40s" class="telemetry-item">
+              <span>L40S</span>
+              <strong>${l40sMin.toFixed(2)}/hr</strong>
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="calc-section">
+    <div class="container">
+      <CalculatorApp client:load prices={LIVE_PRICES} campaign="home_main" />
+    </div>
+  </section>
+
+  <!-- Programmatic Index: Models -->
+  <section class="section-block">
+    <div class="container">
+      <h2 class="section-title">Model-Specific Break-Even Calculators</h2>
+      <p class="section-desc">
+        Pre-configured with exact HuggingFace layer/KV-head dimensions, realistic token ratios, and live API benchmarks.
+      </p>
+      <div class="card-grid-4">
+        {BREAKEVEN_PAGES.map((p) => (
+          <a href={`/breakeven/${p.slug}`} class="link-card">
+            <div>
+              <h3 class="link-card-title">{p.h1.split(':')[0]}</h3>
+              <p class="link-card-meta" style="margin-top: 4px;">{p.seoDescription.slice(0, 96)}...</p>
+            </div>
+            <span class="mono" style="font-size: 0.74rem; color: var(--win-text);">
+              Open break-even &rarr;
+            </span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Programmatic Index: Cloud GPUs -->
+  <section class="section-block">
+    <div class="container">
+      <h2 class="section-title">Live Cloud GPU Pricing by Accelerator</h2>
+      <p class="section-desc">
+        Hourly rates across RunPod, Vast.ai, Lambda Labs, DigitalOcean, Vultr, and Modal with bandwidth &amp; VRAM specs.
+      </p>
+      <div class="card-grid-4">
+        {GPU_PAGES.map((g) => {
+          const spec = GPU_SPECS[g.slug];
+          const minPrice = getLowestPriceByGpu(g.slug);
+          return (
+            <a href={`/gpu/${g.slug}`} class="link-card">
+              <div>
+                <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
+                  <h3 class="link-card-title">{spec.shortName}</h3>
+                  <span class="mono" style="font-size: 0.82rem; font-weight: 600; color: var(--win-text);">
+                    {minPrice ? `from $${minPrice.toFixed(2)}/hr` : '—'}
+                  </span>
+                </div>
+                <p class="link-card-meta mono" style="margin-top: 6px;">
+                  {spec.vramGb}GB VRAM &middot; {spec.memBandwidthTBs} TB/s &middot; {spec.architecture}
+                </p>
+              </div>
+              <span class="mono" style="font-size: 0.74rem; color: var(--text-secondary);">
+                Compare providers &rarr;
+              </span>
+            </a>
+          );
+        })}
+      </div>
+    </div>
+  </section>
+
+  <!-- Programmatic Index: High-Intent Duels -->
+  <section class="section-block">
+    <div class="container">
+      <h2 class="section-title">Head-to-Head Cloud &amp; Hardware Duels</h2>
+      <p class="section-desc">
+        Data-backed comparisons across GPU providers, hardware generations, and dedicated vs. scale-to-zero billing.
+      </p>
+      <div class="card-grid-3">
+        {COMPARE_PAGES.map((c) => (
+          <a href={`/compare/${c.slug}`} class="link-card">
+            <div>
+              <h3 class="link-card-title">{c.h1}</h3>
+              <p class="link-card-meta" style="margin-top: 6px;">{c.lead}</p>
+            </div>
+            <span class="mono" style="font-size: 0.74rem; color: var(--text-secondary);">
+              View live comparison &rarr;
+            </span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Engineering FAQ -->
+  <section class="section-block">
+    <div class="container">
+      <h2 class="section-title">Inference Economics FAQ</h2>
+      <p class="section-desc">
+        Straight answers on the math behind API vs. dedicated GPU break-even.
+      </p>
+      <div class="faq-list">
+        {homeFaq.map((item) => (
+          <article class="faq-item">
+            <h3 class="faq-q">{item.q}</h3>
+            <p class="faq-a">{item.a}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

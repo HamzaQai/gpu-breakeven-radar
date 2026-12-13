@@ -1,0 +1,246 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CalculatorApp from '../../components/CalculatorApp';
+import { LIVE_PRICES } from '../../lib/prices-data';
+import { GPU_LIST, GPU_SPECS } from '../../lib/catalog';
+import { COMPARE_PAGES } from '../../lib/seo-pages';
+import { buildProviderOutboundLink, getProviderAffiliateInfo } from '../../lib/affiliates';
+
+export function getStaticPaths() {
+  return COMPARE_PAGES.map((page) => ({
+    params: { slug: page.slug },
+    props: { page },
+  }));
+}
+
+const { page } = Astro.props;
+
+const providerRows =
+  page.kind === 'providers' && page.leftProvider && page.rightProvider
+    ? GPU_LIST.map((g) => {
+        const left = LIVE_PRICES.gpu_offers
+          .filter((o) => o.provider === page.leftProvider && o.gpu_slug === g.slug)
+          .sort((a, b) => a.price_per_hour - b.price_per_hour)[0];
+        const right = LIVE_PRICES.gpu_offers
+          .filter((o) => o.provider === page.rightProvider && o.gpu_slug === g.slug)
+          .sort((a, b) => a.price_per_hour - b.price_per_hour)[0];
+        return { gpu: g, left, right };
+      }).filter((r) => r.left || r.right)
+    : [];
+
+const leftInfo = page.leftProvider ? getProviderAffiliateInfo(page.leftProvider) : null;
+const rightInfo = page.rightProvider ? getProviderAffiliateInfo(page.rightProvider) : null;
+const leftGpuSpec = page.leftGpu ? GPU_SPECS[page.leftGpu] : null;
+const rightGpuSpec = page.rightGpu ? GPU_SPECS[page.rightGpu] : null;
+
+const leftGpuMin = page.leftGpu
+  ? LIVE_PRICES.gpu_offers
+      .filter((o) => o.gpu_slug === page.leftGpu)
+      .sort((a, b) => a.price_per_hour - b.price_per_hour)[0]
+  : null;
+const rightGpuMin = page.rightGpu
+  ? LIVE_PRICES.gpu_offers
+      .filter((o) => o.gpu_slug === page.rightGpu)
+      .sort((a, b) => a.price_per_hour - b.price_per_hour)[0]
+  : null;
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: page.h1,
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Web',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    description: page.seoDescription,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: page.faq.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={page.seoTitle}
+  description={page.seoDescription}
+  canonicalPath={`/compare/${page.slug}`}
+  jsonLd={jsonLd}
+  generatedAtUtc={LIVE_PRICES.generated_at_utc}
+>
+  <section class="hero-compact">
+    <div class="container">
+      <div class="eyebrow mono">
+        <a href="/">Calculator</a> / Compare / {page.slug}
+      </div>
+      <h1>{page.h1}</h1>
+      <p class="hero-lead">{page.lead}</p>
+    </div>
+  </section>
+
+  <section class="calc-section">
+    <div class="container" style="display: grid; gap: 22px;">
+      <!-- Verdict Cards -->
+      <div class="card-grid-3">
+        {page.verdictBullets.map((b) => (
+          <div class="panel panel-pad">
+            <h2 class="link-card-title" style="margin-bottom: 6px;">{b.title}</h2>
+            <p class="link-card-meta" style="line-height: 1.55;">{b.detail}</p>
+          </div>
+        ))}
+      </div>
+
+      <!-- Provider Head-to-Head Matrix -->
+      {page.kind === 'providers' && leftInfo && rightInfo && page.leftProvider && page.rightProvider && (
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Live Lowest Hourly Rate: {leftInfo.name} vs. {rightInfo.name}</h2>
+              <div class="panel-sub">Verified UTC {LIVE_PRICES.generated_at_utc}</div>
+            </div>
+            <div class="action-bar">
+              {(() => {
+                const lLink = buildProviderOutboundLink(page.leftProvider!, `compare_${page.slug}`);
+                const rLink = buildProviderOutboundLink(page.rightProvider!, `compare_${page.slug}`);
+                return (
+                  <>
+                    <a href={lLink.href} target="_blank" rel={lLink.rel} class="btn btn-sm btn-primary">
+                      {leftInfo.name} &rarr;
+                    </a>
+                    <a href={rLink.href} target="_blank" rel={rLink.rel} class="btn btn-sm">
+                      {rightInfo.name} &rarr;
+                    </a>
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>GPU</th>
+                  <th class="num-col">VRAM</th>
+                  <th class="num-col">{leftInfo.name} ($/hr)</th>
+                  <th class="num-col">{rightInfo.name} ($/hr)</th>
+                  <th class="num-col">Price Edge</th>
+                </tr>
+              </thead>
+              <tbody>
+                {providerRows.map(({ gpu, left, right }) => {
+                  let edge = '—';
+                  if (left && right) {
+                    const diff = ((right.price_per_hour - left.price_per_hour) / right.price_per_hour) * 100;
+                    if (Math.abs(diff) < 1) edge = 'Parity';
+                    else if (diff > 0) edge = `${leftInfo.name} -${diff.toFixed(0)}%`;
+                    else edge = `${rightInfo.name} -${Math.abs(diff).toFixed(0)}%`;
+                  }
+                  return (
+                    <tr>
+                      <td>
+                        <a href={`/gpu/${gpu.slug}`} style="font-weight: 600; text-decoration: underline; text-underline-offset: 2px;">
+                          {gpu.shortName}
+                        </a>
+                      </td>
+                      <td class="num-col">{gpu.vramGb} GB</td>
+                      <td class="num-col">
+                        {left ? `$${left.price_per_hour.toFixed(2)}` : 'Not listed'}
+                        {left && <div class="provider-tier">{left.tier}</div>}
+                      </td>
+                      <td class="num-col">
+                        {right ? `$${right.price_per_hour.toFixed(2)}` : 'Not listed'}
+                        {right && <div class="provider-tier">{right.tier}</div>}
+                      </td>
+                      <td class="num-col" style="font-weight: 600; color: var(--win-text);">{edge}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <!-- GPU Hardware Head-to-Head Matrix -->
+      {page.kind === 'gpus' && leftGpuSpec && rightGpuSpec && (
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Hardware &amp; Live Pricing Spec Sheet: {leftGpuSpec.shortName} vs. {rightGpuSpec.shortName}</h2>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th class="num-col">{leftGpuSpec.name}</th>
+                  <th class="num-col">{rightGpuSpec.name}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Lowest Live Cloud Rate</td>
+                  <td class="num-col" style="font-weight: 600; color: var(--win-text);">
+                    {leftGpuMin ? `$${leftGpuMin.price_per_hour.toFixed(2)}/hr (${leftGpuMin.provider_name})` : '—'}
+                  </td>
+                  <td class="num-col" style="font-weight: 600; color: var(--win-text);">
+                    {rightGpuMin ? `$${rightGpuMin.price_per_hour.toFixed(2)}/hr (${rightGpuMin.provider_name})` : '—'}
+                  </td>
+                </tr>
+                <tr>
+                  <td>VRAM Capacity</td>
+                  <td class="num-col">{leftGpuSpec.vramGb} GB</td>
+                  <td class="num-col">{rightGpuSpec.vramGb} GB</td>
+                </tr>
+                <tr>
+                  <td>Memory Bandwidth (Decode Speed)</td>
+                  <td class="num-col">{leftGpuSpec.memBandwidthTBs} TB/s</td>
+                  <td class="num-col">{rightGpuSpec.memBandwidthTBs} TB/s</td>
+                </tr>
+                <tr>
+                  <td>Native FP8 Tensor Cores</td>
+                  <td class="num-col">{leftGpuSpec.fp8Native ? `Yes (${leftGpuSpec.fp8Tflops} TFLOPS)` : 'No (BF16/INT4)'}</td>
+                  <td class="num-col">{rightGpuSpec.fp8Native ? `Yes (${rightGpuSpec.fp8Tflops} TFLOPS)` : 'No (BF16/INT4)'}</td>
+                </tr>
+                <tr>
+                  <td>Interconnect</td>
+                  <td class="num-col">{leftGpuSpec.interconnect}</td>
+                  <td class="num-col">{rightGpuSpec.interconnect}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <!-- Interactive Calculator -->
+      <div>
+        <h2 class="section-title" style="margin-bottom: 12px;">Test Your Exact Workload Live</h2>
+        <CalculatorApp
+          client:load
+          prices={LIVE_PRICES}
+          initialInput={page.defaultCalculator}
+          campaign={`compare_${page.slug}`}
+        />
+      </div>
+    </div>
+  </section>
+
+  <section class="section-block">
+    <div class="container">
+      <h2 class="section-title">FAQ</h2>
+      <div class="faq-list" style="margin-top: 14px;">
+        {page.faq.map((f) => (
+          <article class="faq-item">
+            <h3 class="faq-q">{f.q}</h3>
+            <p class="faq-a">{f.a}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

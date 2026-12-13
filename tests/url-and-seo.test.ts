@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildProviderOutboundLink,
+  getProviderAffiliateInfo,
+  isPartnerIdConfigured,
+} from '../src/lib/affiliates';
+import { decodeStateFromQuery, encodeStateToQuery, sanitizeInput } from '../src/lib/calculator';
+import { BREAKEVEN_PAGES, COMPARE_PAGES, GPU_PAGES, getAllStaticRoutes } from '../src/lib/seo-pages';
+
+describe('Shareable URL State Round-Trip', () => {
+  it('encodes and decodes full calculator state losslessly', () => {
+    const original = sanitizeInput({
+      selfHostedModelSlug: 'deepseek-r1',
+      apiModelId: 'together-deepseek-r1',
+      dailyTokensM: 125,
+      inputRatio: 0.3,
+      cacheHitRate: 0.2,
+      utilizationPct: 65,
+      quantization: 'int4',
+      avgContextTokens: 16384,
+      peakConcurrency: 32,
+      autoStopOffHours: true,
+      preferredGpuSlug: 'h200-sxm',
+    });
+
+    const query = encodeStateToQuery(original);
+    const decoded = decodeStateFromQuery(`?${query}`);
+    expect(decoded).toEqual(original);
+  });
+
+  it('clamps malicious or out-of-range query parameters safely', () => {
+    const decoded = decodeStateFromQuery('?tokens=-999&util=0&cache=500&quant=bogus&conc=99999');
+    expect(decoded.dailyTokensM).toBe(0);
+    expect(decoded.utilizationPct).toBe(5);
+    expect(decoded.cacheHitRate).toBe(0.95);
+    expect(decoded.quantization).toBe('fp8');
+    expect(decoded.peakConcurrency).toBe(512);
+  });
+});
+
+describe('Programmatic SEO & Super Board Affiliate Honesty Guard', () => {
+  it('generates between 25 and 40 unique static routes', () => {
+    const routes = getAllStaticRoutes();
+    const unique = new Set(routes);
+    expect(unique.size).toBe(routes.length);
+    expect(routes.length).toBeGreaterThanOrEqual(25);
+    expect(routes.length).toBeLessThanOrEqual(40);
+    expect(GPU_PAGES.length).toBe(8);
+    expect(BREAKEVEN_PAGES.length).toBe(12);
+    expect(COMPARE_PAGES.length).toBe(10);
+  });
+
+  it('NEVER emits rel="sponsored" for REPLACE_* placeholder IDs and emits rel="sponsored" strictly when a real partner ID is configured', () => {
+    for (const provider of ['runpod', 'vastai', 'digitalocean', 'vultr'] as const) {
+      const info = getProviderAffiliateInfo(provider);
+      const configured = isPartnerIdConfigured(info);
+      const link = buildProviderOutboundLink(provider, 'test_campaign', 'h100-sxm');
+
+      expect(link.isAffiliate).toBe(configured);
+      expect(link.rel).toBe(configured ? 'sponsored noopener noreferrer' : 'noopener noreferrer');
+      expect(link.href).toContain('utm_source=gpubreakeven');
+      expect(link.href).not.toContain('REPLACE_');
+    }
+
+    // Verify helper behavior when a real partner ID IS active
+    const mockConfigured = {
+      ...getProviderAffiliateInfo('runpod'),
+      affiliate_id: 'partner_live_12345',
+    };
+    expect(isPartnerIdConfigured(mockConfigured)).toBe(true);
+
+    // Neutral providers always omit sponsored and match destination CTA copy
+    for (const neutralProvider of ['modal', 'lambda'] as const) {
+      const link = buildProviderOutboundLink(neutralProvider, 'test_campaign', 'h100-sxm');
+      expect(link.isAffiliate).toBe(false);
+      expect(link.rel).toBe('noopener noreferrer');
+      expect(link.ctaLabel).toContain('pricing');
+    }
+  });
+});
