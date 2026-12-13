@@ -206,16 +206,16 @@ export function computeReplicaThroughput(
   const tpLog = Math.log2(Math.max(1, tpSize));
   const tpScaleEfficiency = Math.pow(isNvlink ? 0.9 : 0.78, tpLog);
 
-  // 1. Batched step memory read (weights union + active KV cache across all B sequences)
+  // 1. Batched step memory read in exact SI bytes vs SI bytes/sec (avoids GiB vs decimal GB/s 6.87% bias)
   const stepParamsB = computeBatchedStepParamsB(model, safeB);
-  const stepWeightsGb = (stepParamsB * 1e9 * BYTES_PER_WEIGHT[quantization]) / 1024 ** 3;
+  const stepWeightsBytes = stepParamsB * 1e9 * BYTES_PER_WEIGHT[quantization];
   const kvBytesPerTok = model.kvBytesPerTokenFp16 * KV_SCALE_BY_QUANT[quantization];
-  const stepKvGb = (kvBytesPerTok * safeCtx * safeB) / 1024 ** 3;
+  const stepKvBytes = kvBytesPerTok * safeCtx * safeB;
 
-  // Practical vLLM/SGLang HBM decode bandwidth efficiency ~65% of theoretical peak
-  const effectiveBwGBs =
-    gpuSpec.memBandwidthTBs * 1000 * 0.65 * tpSize * tpScaleEfficiency * quantEfficiency;
-  const bwStepSec = (stepWeightsGb + stepKvGb) / Math.max(1, effectiveBwGBs);
+  // Practical vLLM/SGLang HBM decode bandwidth efficiency ~65% of theoretical peak (TB/s * 1e12 bytes/s)
+  const effectiveBwBytesPerSec =
+    gpuSpec.memBandwidthTBs * 1e12 * 0.65 * tpSize * tpScaleEfficiency * quantEfficiency;
+  const bwStepSec = (stepWeightsBytes + stepKvBytes) / Math.max(1, effectiveBwBytesPerSec);
 
   // 2. Compute step time (2 * activeParamsB GFLOPs per generated token * B tokens)
   const effectiveTflops =
@@ -438,12 +438,12 @@ function buildVllmVerifyCommand(
       : quantization === 'int4'
       ? ' --quantization awq_marlin --kv-cache-dtype fp8'
       : '';
-  return (
-    `vllm serve ${model.hfRepoId} --tensor-parallel-size ${tpSize} --gpu-memory-utilization 0.90${quantFlag}` +
-    ` && vllm bench serve --model ${model.hfRepoId} --num-prompts ${Math.max(32, peakConcurrency * 4)}` +
+  const serverCmd = `vllm serve ${model.hfRepoId} --tensor-parallel-size ${tpSize} --gpu-memory-utilization 0.90${quantFlag}`;
+  const benchCmd =
+    `vllm bench serve --model ${model.hfRepoId} --num-prompts ${Math.max(32, peakConcurrency * 4)}` +
     ` --max-concurrency ${peakConcurrency} --random-input-len ${Math.round(avgContextTokens * 0.75)}` +
-    ` --random-output-len ${Math.round(avgContextTokens * 0.25)}`
-  );
+    ` --random-output-len ${Math.round(avgContextTokens * 0.25)}`;
+  return `# Terminal 1 (start server):\n${serverCmd}\n\n# Terminal 2 (run once http://localhost:8000/health returns 200):\n${benchCmd}`;
 }
 
 export function calculateBreakEven(

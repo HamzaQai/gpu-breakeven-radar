@@ -7,6 +7,7 @@ export interface ProviderAffiliateInfo {
   signup_url: string;
   partner_portal: string | null;
   base_url: string;
+  serverless_base_url?: string;
   pricing_source_url: string;
   affiliate_param: string | null;
   affiliate_id: string | null;
@@ -33,12 +34,9 @@ const config = affiliatesJson as {
 };
 
 export function isPartnerIdConfigured(info: ProviderAffiliateInfo): boolean {
-  return (
-    Boolean(info.is_affiliate) &&
-    Boolean(info.affiliate_param) &&
-    Boolean(info.affiliate_id) &&
-    !String(info.affiliate_id).trim().startsWith('REPLACE_')
-  );
+  const param = (info.affiliate_param ?? '').trim();
+  const id = (info.affiliate_id ?? '').trim();
+  return Boolean(info.is_affiliate) && param.length > 0 && id.length > 0 && !id.startsWith('REPLACE_');
 }
 
 export function hasAnyConfiguredAffiliate(): boolean {
@@ -86,12 +84,16 @@ export function buildProviderOutboundLink(
   billingMode?: BillingMode
 ): OutboundLinkSpec {
   const info = config.providers[provider];
-  const url = new URL(info.base_url);
+  const destination =
+    billingMode === 'serverless_per_sec' && info.serverless_base_url
+      ? info.serverless_base_url
+      : info.base_url;
+  const url = new URL(destination);
 
   const configured = isPartnerIdConfigured(info);
 
   if (configured && info.affiliate_param && info.affiliate_id) {
-    url.searchParams.set(info.affiliate_param, info.affiliate_id);
+    url.searchParams.set(info.affiliate_param.trim(), info.affiliate_id.trim());
   }
 
   url.searchParams.set('utm_source', config.site_utm_source);

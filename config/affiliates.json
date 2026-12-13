@@ -10,6 +10,7 @@
       "signup_url": "https://www.runpod.io/console/user/settings",
       "partner_portal": "https://www.partnerstack.com/",
       "base_url": "https://www.runpod.io/console/gpu-cloud",
+      "serverless_base_url": "https://www.runpod.io/console/serverless",
       "pricing_source_url": "https://www.runpod.io/pricing",
       "affiliate_param": "ref",
       "affiliate_id": "REPLACE_RUNPOD_REF_ID",

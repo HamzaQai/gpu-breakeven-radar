@@ -62,12 +62,24 @@ describe('Programmatic SEO & Super Board Affiliate Honesty Guard', () => {
       expect(link.href).not.toContain('REPLACE_');
     }
 
-    // Verify helper behavior when a real partner ID IS active
+    // Verify helper behavior when a real partner ID IS active vs whitespace-only
     const mockConfigured = {
       ...getProviderAffiliateInfo('runpod'),
       affiliate_id: 'partner_live_12345',
     };
     expect(isPartnerIdConfigured(mockConfigured)).toBe(true);
+
+    const mockWhitespace = {
+      ...getProviderAffiliateInfo('runpod'),
+      affiliate_id: '   ',
+    };
+    expect(isPartnerIdConfigured(mockWhitespace)).toBe(false);
+
+    // RunPod Serverless destination MUST open /console/serverless, while Dedicated opens /console/gpu-cloud
+    const rpDed = buildProviderOutboundLink('runpod', 'test', 'h100-sxm', 'dedicated_hourly');
+    const rpSrv = buildProviderOutboundLink('runpod', 'test', 'h100-sxm', 'serverless_per_sec');
+    expect(rpDed.href).toContain('/console/gpu-cloud');
+    expect(rpSrv.href).toContain('/console/serverless');
 
     // Neutral providers always omit sponsored and match destination CTA copy
     for (const neutralProvider of ['modal', 'lambda'] as const) {

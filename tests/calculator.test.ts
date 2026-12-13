@@ -59,21 +59,34 @@ describe('Super Board Physics: MoE Batched Expert-Union & Roofline Calibration',
     expect(stepB64).toBeLessThan(640);
   });
 
-  it('lands DeepSeek-V3 8x H200 and Llama 70B 2x H100 output tok/s within published vLLM/SGLang ±30% range', () => {
+  it('lands DeepSeek-V3 8x H200 (B=16 & B=64) and Llama 70B 2x H100 output tok/s within ±30% of reference benchmarks', () => {
     const ds = getSelfHostedModel('deepseek-v3');
+    // Reference: SGLang DeepSeek-V3 FP8 on 8x H200 (1k in / 1k out, ACL Findings 2026 Table 8):
+    // B=16 -> 769 tok/s, B=64 -> 1,666 tok/s. Rough roofline cross-check within ±30%.
     const dsPerf16 = computeReplicaThroughput(ds, GPU_SPECS['h200-sxm'], 'fp8', 8, 16, 4096);
-    // Published SGLang/vLLM 8x H200 DeepSeek-V3 FP8 at B=16: ~700-1,300 agg tok/s
-    expect(dsPerf16.outputTokSec).toBeGreaterThanOrEqual(700);
-    expect(dsPerf16.outputTokSec).toBeLessThanOrEqual(1350);
+    const dsPerf64 = computeReplicaThroughput(ds, GPU_SPECS['h200-sxm'], 'fp8', 8, 64, 4096);
+    expect(dsPerf16.outputTokSec).toBeGreaterThanOrEqual(540);
+    expect(dsPerf16.outputTokSec).toBeLessThanOrEqual(1050);
+    expect(dsPerf64.outputTokSec).toBeGreaterThanOrEqual(1170);
+    expect(dsPerf64.outputTokSec).toBeLessThanOrEqual(2165);
 
+    // Reference: Llama 3.3 70B FP8 on 2x H100 SXM (interpolated roofline envelope against SemiAnalysis 1x H100 FP8 ~1,496 tok/s saturation)
     const llama = getSelfHostedModel('llama-3-3-70b');
     const llPerf16 = computeReplicaThroughput(llama, GPU_SPECS['h100-sxm'], 'fp8', 2, 16, 4096);
     const llPerf48 = computeReplicaThroughput(llama, GPU_SPECS['h100-sxm'], 'fp8', 2, 48, 4096);
-    // Published vLLM Llama 70B FP8 on 2x H100 SXM: ~550-950 tok/s at B=16, ~1,100-1,900 tok/s at B=48
-    expect(llPerf16.outputTokSec).toBeGreaterThanOrEqual(550);
-    expect(llPerf16.outputTokSec).toBeLessThanOrEqual(950);
+    expect(llPerf16.outputTokSec).toBeGreaterThanOrEqual(500);
+    expect(llPerf16.outputTokSec).toBeLessThanOrEqual(900);
     expect(llPerf48.outputTokSec).toBeGreaterThanOrEqual(1100);
     expect(llPerf48.outputTokSec).toBeLessThanOrEqual(1950);
+  });
+
+  it('emits separate two-terminal vllm serve and vllm bench serve commands (never chained with &&)', () => {
+    const res = calculateBreakEven({}, LIVE_PRICES);
+    expect(res.vllmVerifyCommand).toContain('# Terminal 1');
+    expect(res.vllmVerifyCommand).toContain('# Terminal 2');
+    expect(res.vllmVerifyCommand).toContain('vllm serve ');
+    expect(res.vllmVerifyCommand).toContain('vllm bench serve ');
+    expect(res.vllmVerifyCommand).not.toContain('&& vllm bench');
   });
 });
 

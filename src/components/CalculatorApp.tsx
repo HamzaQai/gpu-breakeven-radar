@@ -39,11 +39,10 @@ function fmtShortDate(iso: string): string {
   return iso.slice(0, 10);
 }
 
-function isOlderThanHours(iso: string, refIso: string, maxHours: number): boolean {
+function isOlderThanHours(iso: string, nowMs: number, maxHours: number): boolean {
   const t = Date.parse(iso);
-  const r = Date.parse(refIso);
-  if (!Number.isFinite(t) || !Number.isFinite(r)) return false;
-  return r - t > maxHours * 3600 * 1000;
+  if (!Number.isFinite(t) || !Number.isFinite(nowMs)) return false;
+  return nowMs - t > maxHours * 3600 * 1000;
 }
 
 export default function CalculatorApp({
@@ -63,10 +62,13 @@ export default function CalculatorApp({
   );
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
   const [copiedState, setCopiedState] = useState<'none' | 'url' | 'md' | 'vllm'>('none');
+  // Use snapshot timestamp during SSR for hydration safety, then switch to live wall clock on client mount
+  const [nowMs, setNowMs] = useState<number>(() => Date.parse(prices.generated_at_utc) || Date.now());
 
-  // Hydrate shared URL query state on client mount
+  // Hydrate shared URL query state + live wall clock on client mount
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    setNowMs(Date.now());
     if (window.location.search && window.location.search.length > 1) {
       const decoded = decodeStateFromQuery(window.location.search, {
         ...DEFAULT_CALCULATOR_INPUT,
@@ -848,9 +850,8 @@ export default function CalculatorApp({
                       row.offer.billing_mode
                     );
                     const saves = row.monthlySavingsVsApi >= 0;
-                    const isStale =
-                      Boolean(row.offer.is_cached_fallback) ||
-                      isOlderThanHours(row.offer.last_verified_utc, prices.generated_at_utc, 72);
+                    const isCached = Boolean(row.offer.is_cached_fallback);
+                    const isStale = !isCached && isOlderThanHours(row.offer.last_verified_utc, nowMs, 72);
                     const isThinMarket =
                       typeof row.offer.sample_size === 'number' && row.offer.sample_size < 5;
 
@@ -879,11 +880,13 @@ export default function CalculatorApp({
                                 style={{
                                   textDecoration: 'underline',
                                   textUnderlineOffset: '2px',
-                                  color: isStale ? 'var(--warn-text)' : undefined,
+                                  color: isCached || isStale ? 'var(--warn-text)' : undefined,
                                 }}
                               >
-                                {isStale
+                                {isCached
                                   ? `Cached (${fmtShortDate(row.offer.last_verified_utc)})`
+                                  : isStale
+                                  ? `${row.offer.source_type === 'live_api' ? 'Stale API' : 'Verified'} (${fmtShortDate(row.offer.last_verified_utc)})`
                                   : row.offer.source_type === 'live_api'
                                   ? `Live API (${fmtShortDate(row.offer.last_verified_utc)})`
                                   : `Verified List (${fmtShortDate(row.offer.last_verified_utc)})`}

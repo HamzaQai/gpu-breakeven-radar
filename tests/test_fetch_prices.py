@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import check_launch_ready  # noqa: E402
 import fetch_prices  # noqa: E402
 import validate_prices  # noqa: E402
 
@@ -106,6 +107,42 @@ class TestPricePipelineSafety(unittest.TestCase):
 
             # Assert existing prices.json was completely untouched!
             self.assertEqual(prices_path.read_text(encoding="utf-8"), original_raw)
+
+    def test_launch_gate_blocks_mixed_placeholder_and_whitespace_ids(self) -> None:
+        aff_mixed = {
+            "providers": {
+                "runpod": {"is_affiliate": True, "affiliate_param": "ref", "affiliate_id": "live_rp_123"},
+                "vultr": {"is_affiliate": True, "affiliate_param": "ref", "affiliate_id": "REPLACE_VULTR_REF_ID"},
+            }
+        }
+        _, placeholders, _, blockers = check_launch_ready.evaluate_launch_readiness(aff_mixed, self.real_prices)
+        self.assertEqual(placeholders, ["vultr"])
+        self.assertTrue(len(blockers) >= 1)
+
+        aff_whitespace = {
+            "providers": {
+                "runpod": {"is_affiliate": True, "affiliate_param": "ref", "affiliate_id": "   "},
+            }
+        }
+        active, placeholders2, _, blockers2 = check_launch_ready.evaluate_launch_readiness(
+            aff_whitespace, self.real_prices
+        )
+        self.assertEqual(active, [])
+        self.assertEqual(placeholders2, ["runpod"])
+        self.assertTrue(len(blockers2) >= 1)
+
+        aff_clean = {
+            "providers": {
+                "runpod": {"is_affiliate": True, "affiliate_param": "ref", "affiliate_id": "live_rp_123"},
+                "vultr": {"is_affiliate": False, "affiliate_param": "ref", "affiliate_id": "REPLACE_VULTR_REF_ID"},
+            }
+        }
+        active3, placeholders3, _, blockers3 = check_launch_ready.evaluate_launch_readiness(
+            aff_clean, self.real_prices
+        )
+        self.assertEqual(active3, ["runpod"])
+        self.assertEqual(placeholders3, [])
+        self.assertEqual(blockers3, [])
 
 
 if __name__ == "__main__":
