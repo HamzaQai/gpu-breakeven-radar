@@ -1,0 +1,35 @@
+---
+import { getRelatedInsightsForTag } from '../lib/insights';
+
+interface Props {
+  tag: string;
+  heading?: string;
+  limit?: number;
+}
+
+const { tag, heading = 'Related Research & Live Data Studies', limit = 3 } = Astro.props;
+const related = getRelatedInsightsForTag(tag, limit);
+---
+
+{related.length > 0 && (
+  <section class="section-block related-insights-section">
+    <div class="container">
+      <div class="related-insights-head">
+        <h2 class="section-title">{heading}</h2>
+        <a href="/insights" class="mono related-all-link">All research &amp; bulletins &rarr;</a>
+      </div>
+      <div class="related-insights-grid">
+        {related.map((article) => (
+          <a href={`/insights/${article.slug}`} class="insight-mini-card">
+            <div class="insight-mini-top mono">
+              <span class="badge badge-neutral">{article.category}</span>
+              <span class="insight-mini-metric">{article.heroMetric}</span>
+            </div>
+            <h3 class="insight-mini-title">{article.h1}</h3>
+            <p class="insight-mini-sub">{article.readingMinutes} min read &middot; Verified {article.dateModified}</p>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+)}

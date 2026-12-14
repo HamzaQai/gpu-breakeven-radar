@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import CalculatorApp from '../../components/CalculatorApp';
+import RelatedInsights from '../../components/RelatedInsights.astro';
 import { LIVE_PRICES } from '../../lib/prices-data';
 import { calculateBreakEven } from '../../lib/calculator';
 import { getSelfHostedModel } from '../../lib/catalog';
@@ -165,4 +166,6 @@ const jsonLd = [
       </div>
     </div>
   </section>
+
+  <RelatedInsights tag={`breakeven:${page.slug}`} heading="Related Break-Even & VRAM Studies" />
 </BaseLayout>

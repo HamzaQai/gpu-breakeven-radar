@@ -1,0 +1,138 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAllPillarInsights, getAllWeeklyBulletinInsights } from '../../lib/insights';
+import { LIVE_PRICES } from '../../lib/prices-data';
+
+const pillars = getAllPillarInsights();
+const bulletins = getAllWeeklyBulletinInsights();
+const latestBulletin = bulletins[0] ?? null;
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') ?? 'https://gpubreakeven.dev';
+
+const seoTitle = 'AI Inference & Cloud GPU Research Hub (Live Data)';
+const seoDescription = `Source-verified Cloud GPU price studies, DeepSeek/Llama VRAM benchmarks, and weekly $/hr price bulletins computed live from ${LIVE_PRICES.gpu_offers.length} GPU offers and ${LIVE_PRICES.api_models.length} APIs.`;
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'GPU Break-Even Radar — Research & Weekly Price Bulletins',
+    description: seoDescription,
+    url: `${siteOrigin}/insights`,
+    dateModified: LIVE_PRICES.generated_at_utc,
+    publisher: {
+      '@type': 'Organization',
+      name: 'IntelliaCore (GPU Break-Even Radar)',
+      url: siteOrigin,
+    },
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: [...bulletins.slice(0, 1), ...pillars].map((a, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        url: `${siteOrigin}/insights/${a.slug}`,
+        name: a.h1,
+      })),
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Calculator', item: siteOrigin },
+      { '@type': 'ListItem', position: 2, name: 'Insights', item: `${siteOrigin}/insights` },
+    ],
+  },
+];
+---
+
+<BaseLayout
+  title={seoTitle}
+  description={seoDescription}
+  canonicalPath="/insights"
+  jsonLd={jsonLd}
+  generatedAtUtc={LIVE_PRICES.generated_at_utc}
+>
+  <section class="press-hero">
+    <div class="container">
+      <div class="eyebrow mono">
+        <a href="/">Calculator</a> / Research &amp; Bulletins
+      </div>
+      <h1>Cloud GPU &amp; LLM FinOps Research</h1>
+      <p class="press-lead">
+        Data-verified engineering studies computed live from {LIVE_PRICES.gpu_offers.length} cloud GPU offers and{' '}
+        {LIVE_PRICES.api_models.length} LLM API models. Zero synthetic benchmarks—every number updates automatically with our price feed.
+      </p>
+      <div class="press-meta-bar mono">
+        <span>Updated {LIVE_PRICES.generated_at_utc.slice(0, 10)} UTC</span>
+        <span>&middot;</span>
+        <span>{pillars.length} Pillar Studies</span>
+        <span>&middot;</span>
+        <a href="/feed.xml">RSS Feed</a>
+        <span>&middot;</span>
+        <a href="/api/prices.json">JSON API</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-block" style="padding-top: 8px;">
+    <div class="container" style="display: grid; gap: 28px;">
+      {/* Latest Living Data Weekly Bulletin Feature Card */}
+      {latestBulletin && (
+        <article class="panel press-bulletin-feature">
+          <div class="press-bulletin-top">
+            <div>
+              <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px;">
+                <span class="badge badge-win">Weekly Living Bulletin</span>
+                <span class="mono" style="font-size: 0.75rem; color: var(--text-muted);">
+                  Verified {latestBulletin.datePublished}
+                </span>
+              </div>
+              <h2 class="press-bulletin-title">
+                <a href={`/insights/${latestBulletin.slug}`}>{latestBulletin.h1}</a>
+              </h2>
+              <p class="press-bulletin-summary">{latestBulletin.keyVerdict}</p>
+            </div>
+            <div class="press-bulletin-cta">
+              <div class="press-bulletin-stat mono">{latestBulletin.heroMetric}</div>
+              <a href={`/insights/${latestBulletin.slug}`} class="btn btn-primary">
+                Read Bulletin &rarr;
+              </a>
+            </div>
+          </div>
+          {bulletins.length > 1 && (
+            <div class="press-bulletin-archive mono">
+              <span>Previous editions:</span>
+              {bulletins.slice(1).map((b) => (
+                <a href={`/insights/${b.slug}`}>{b.datePublished}</a>
+              ))}
+            </div>
+          )}
+        </article>
+      )}
+
+      {/* 8 Pillar Studies Grid (Stripe Press Editorial Cards) */}
+      <div>
+        <div class="related-insights-head" style="margin-bottom: 14px;">
+          <h2 class="section-title">Pillar Engineering Studies ({pillars.length})</h2>
+          <a href="/" class="mono related-all-link">Launch Interactive Calculator &rarr;</a>
+        </div>
+        <div class="press-card-grid">
+          {pillars.map((article) => (
+            <a href={`/insights/${article.slug}`} class="panel press-card">
+              <div class="press-card-meta mono">
+                <span class="badge badge-neutral">{article.category}</span>
+                <span>{article.readingMinutes} min read</span>
+              </div>
+              <h3 class="press-card-title">{article.h1}</h3>
+              <p class="press-card-desc">{article.subtitle}</p>
+              <div class="press-card-foot mono">
+                <span class="press-card-metric">{article.heroMetric}</span>
+                <span class="press-card-arrow">Read study &rarr;</span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

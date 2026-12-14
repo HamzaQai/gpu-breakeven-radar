@@ -1,0 +1,287 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getDisclosureText } from '../../lib/affiliates';
+import { getAllInsights, type InsightArticle, type InsightCallout } from '../../lib/insights';
+import { LIVE_PRICES } from '../../lib/prices-data';
+
+export function getStaticPaths() {
+  return getAllInsights().map((article) => ({
+    params: { slug: article.slug },
+    props: { article },
+  }));
+}
+
+interface Props {
+  article: InsightArticle;
+}
+
+const { article } = Astro.props;
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') ?? 'https://gpubreakeven.dev';
+const pageUrl = `${siteOrigin}/insights/${article.slug}`;
+const disclosure = getDisclosureText();
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'TechArticle',
+    headline: article.h1,
+    description: article.seoDescription,
+    url: pageUrl,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
+    datePublished: article.datePublished,
+    dateModified: article.dateModified,
+    author: {
+      '@type': 'Organization',
+      name: 'IntelliaCore (GPU Break-Even Radar)',
+      url: siteOrigin,
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'IntelliaCore (GPU Break-Even Radar)',
+      url: siteOrigin,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${siteOrigin}/og-image.png`,
+      },
+    },
+    image: `${siteOrigin}/og-image.png`,
+    inLanguage: 'en',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Calculator', item: siteOrigin },
+      { '@type': 'ListItem', position: 2, name: 'Insights', item: `${siteOrigin}/insights` },
+      { '@type': 'ListItem', position: 3, name: article.h1, item: pageUrl },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: article.faq.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+
+const renderCallout = (c: InsightCallout) => c;
+const mid = renderCallout(article.midCallout);
+const end = renderCallout(article.endCallout);
+---
+
+<BaseLayout
+  title={article.seoTitle}
+  description={article.seoDescription}
+  canonicalPath={`/insights/${article.slug}`}
+  jsonLd={jsonLd}
+  generatedAtUtc={LIVE_PRICES.generated_at_utc}
+  ogType="article"
+>
+  <article class="press-article-page">
+    <header class="press-article-header">
+      <div class="container press-article-container">
+        <nav class="eyebrow mono" aria-label="Breadcrumb">
+          <a href="/">Calculator</a> / <a href="/insights">Insights</a> / <span>{article.category}</span>
+        </nav>
+
+        <h1 class="press-h1">{article.h1}</h1>
+        <p class="press-subtitle">{article.subtitle}</p>
+
+        <div class="press-byline mono">
+          <span>IntelliaCore Research</span>
+          <span>&middot;</span>
+          <time datetime={article.dateModified}>Verified {article.dateModified}</time>
+          <span>&middot;</span>
+          <span>{article.readingMinutes} min read</span>
+          <span>&middot;</span>
+          <span class="press-metric-chip">{article.heroMetric}</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="container press-layout">
+      {/* Main Stripe Press Reading Column (68ch) */}
+      <div class="press-main">
+        {/* Position 0 / GEO Key Verdict Box (40-55 words) */}
+        <section class="press-verdict-box" aria-label="Key Verdict">
+          <div class="press-verdict-label mono">Key Verdict &middot; Verified {article.dateModified}</div>
+          <p class="press-verdict-text">{article.keyVerdict}</p>
+        </section>
+
+        {/* First-Screen Live Comparative Data Table (Featured Snippet + AI Citation Magnet) */}
+        <section class="panel press-table-panel" id="live-data-table" aria-label={article.primaryTable.caption}>
+          <div class="panel-header">
+            <h2 class="panel-title">{article.primaryTable.caption}</h2>
+            <a href="/api/prices.json" class="mono" style="font-size: 0.72rem; color: var(--text-muted); text-decoration: underline;">
+              JSON source
+            </a>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table press-data-table">
+              <thead>
+                <tr>
+                  {article.primaryTable.headers.map((h, i) => (
+                    <th class={article.primaryTable.numericCols.includes(i) ? 'num-col' : ''}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {article.primaryTable.rows.map((row, rIdx) => (
+                  <tr class={rIdx === 0 ? 'row-best' : ''}>
+                    {row.map((cell, cIdx) => (
+                      <td
+                        class={article.primaryTable.numericCols.includes(cIdx) ? 'num-col' : ''}
+                        style={cIdx === 0 ? 'font-weight: 600;' : undefined}
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {article.primaryTable.footnote && (
+            <div class="press-table-footnote">{article.primaryTable.footnote}</div>
+          )}
+        </section>
+
+        {/* Mid-Article Actionable Live Verdict & CTA Card */}
+        <aside class="panel press-callout" aria-label={mid.eyebrow}>
+          <div class="press-callout-body">
+            <div class="press-callout-eyebrow mono">{mid.eyebrow}</div>
+            <div class="press-callout-head">
+              <h3>{mid.headline}</h3>
+              <span class="press-callout-metric mono">{mid.metric}</span>
+            </div>
+            <p class="press-callout-detail">{mid.detail}</p>
+            <div class="press-callout-actions">
+              <a href={mid.calcHref} class="btn btn-sm btn-primary">
+                {mid.calcLabel}&nbsp;&rarr;
+              </a>
+              {mid.partnerHref && mid.partnerLabel && (
+                <a
+                  href={mid.partnerHref}
+                  target="_blank"
+                  rel={mid.partnerRel}
+                  data-track-provider={mid.partnerProvider}
+                  data-track-placement={mid.partnerPlacement}
+                  data-track-item={mid.partnerItem}
+                  class="btn btn-sm btn-win"
+                >
+                  {mid.partnerLabel}&nbsp;&rarr;
+                </a>
+              )}
+            </div>
+            {mid.partnerNote && <div class="press-callout-note mono">{mid.partnerNote}</div>}
+          </div>
+        </aside>
+
+        {/* Deep Engineering Sections (68ch Stripe Press Typography) */}
+        {article.sections.map((sec) => (
+          <section class="press-section" id={sec.id}>
+            <h2>{sec.heading}</h2>
+            {sec.paragraphs.map((p) => (
+              <p>{p}</p>
+            ))}
+            {sec.bullets && sec.bullets.length > 0 && (
+              <ul class="press-bullets">
+                {sec.bullets.map((b) => (
+                  <li>{b}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+
+        {/* End-of-Article Actionable Verdict & Partner CTA Card */}
+        <aside class="panel press-callout press-callout-end" aria-label={end.eyebrow}>
+          <div class="press-callout-body">
+            <div class="press-callout-eyebrow mono">{end.eyebrow}</div>
+            <div class="press-callout-head">
+              <h3>{end.headline}</h3>
+              <span class="press-callout-metric mono">{end.metric}</span>
+            </div>
+            <p class="press-callout-detail">{end.detail}</p>
+            <div class="press-callout-actions">
+              <a href={end.calcHref} class="btn btn-sm btn-primary">
+                {end.calcLabel}&nbsp;&rarr;
+              </a>
+              {end.partnerHref && end.partnerLabel && (
+                <a
+                  href={end.partnerHref}
+                  target="_blank"
+                  rel={end.partnerRel}
+                  data-track-provider={end.partnerProvider}
+                  data-track-placement={end.partnerPlacement}
+                  data-track-item={end.partnerItem}
+                  class="btn btn-sm btn-win"
+                >
+                  {end.partnerLabel}&nbsp;&rarr;
+                </a>
+              )}
+            </div>
+            {end.partnerNote && <div class="press-callout-note mono">{end.partnerNote}</div>}
+          </div>
+        </aside>
+
+        {/* Non-Redundant Technical FAQ (FAQPage JSON-LD synced) */}
+        <section class="press-section" id="faq">
+          <h2>Frequently Asked Questions</h2>
+          <div class="faq-list" style="margin-top: 12px;">
+            {article.faq.map((f) => (
+              <details class="faq-accordion" open>
+                <summary class="faq-q">{f.q}</summary>
+                <p class="faq-a">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        {/* Bidirectional Silo Links to High-Intent Calculators & Duels */}
+        <section class="press-section" id="related-tools">
+          <h2>Run the Live Numbers</h2>
+          <div class="press-related-tools">
+            {article.relatedTools.map((t) => (
+              <a href={t.href} class="panel press-tool-link">
+                <span class="press-tool-title">{t.label}</span>
+                <span class="press-tool-meta mono">{t.meta} &rarr;</span>
+              </a>
+            ))}
+          </div>
+        </section>
+
+        <div class="press-disclosure mono">
+          {disclosure} Published by Hamza Qaissi — EI (IntelliaCore), SIREN 943 851 030.{' '}
+          <a href="/methodology">Methodology</a> &middot; <a href="/legal">Legal</a>
+        </div>
+      </div>
+
+      {/* Subtle Sticky Desktop Table of Contents */}
+      <aside class="press-toc" aria-label="On this page">
+        <div class="press-toc-inner">
+          <div class="press-toc-title mono">On this page</div>
+          <ol class="press-toc-list">
+            <li><a href="#live-data-table">Live Data Table</a></li>
+            {article.sections.map((sec) => (
+              <li><a href={`#${sec.id}`}>{sec.heading}</a></li>
+            ))}
+            <li><a href="#faq">FAQ ({article.faq.length})</a></li>
+            <li><a href="#related-tools">Interactive Tools</a></li>
+          </ol>
+          <div class="press-toc-box">
+            <div class="mono" style="font-size: 0.7rem; color: var(--text-muted); margin-bottom: 6px;">
+              LIVE TOOL
+            </div>
+            <a href={mid.calcHref} class="btn btn-sm btn-primary" style="width: 100%; justify-content: center;">
+              {mid.calcLabel}&nbsp;&rarr;
+            </a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </article>
+</BaseLayout>

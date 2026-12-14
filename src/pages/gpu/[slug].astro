@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import CalculatorApp from '../../components/CalculatorApp';
+import RelatedInsights from '../../components/RelatedInsights.astro';
 import { LIVE_PRICES } from '../../lib/prices-data';
 import { GPU_SPECS } from '../../lib/catalog';
 import { GPU_PAGES } from '../../lib/seo-pages';
@@ -190,4 +191,6 @@ const jsonLd = [
       </div>
     </div>
   </section>
+
+  <RelatedInsights tag={`gpu:${page.slug}`} heading={`Related ${spec.shortName} Research & Live Benchmarks`} />
 </BaseLayout>

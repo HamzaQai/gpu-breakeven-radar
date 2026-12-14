@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import rawHistory from '../../data/price_history.json';
 import { GPU_SPECS } from '../lib/catalog';
+import { getAllPillarInsights, getAllWeeklyBulletinInsights } from '../lib/insights';
 import { LIVE_PRICES } from '../lib/prices-data';
 import type { GpuSlug } from '../lib/types';
 
@@ -21,7 +22,8 @@ function escapeXml(str: string): string {
 }
 
 function toRfc822(iso: string): string {
-  const d = new Date(iso);
+  const normalized = iso.length === 10 ? `${iso}T09:00:00Z` : iso;
+  const d = new Date(normalized);
   return Number.isNaN(d.getTime()) ? new Date().toUTCString() : d.toUTCString();
 }
 
@@ -31,7 +33,33 @@ export const GET: APIRoute = ({ site }) => {
 
   const items: { title: string; link: string; guid: string; pubDate: string; sortTs: number; description: string }[] = [];
 
-  // 1. Emit dedicated RSS items for every verified GPU or API price drop between consecutive days
+  // 1. Living Data Weekly Bulletins
+  for (const bulletin of getAllWeeklyBulletinInsights()) {
+    const ts = Date.parse(`${bulletin.datePublished}T09:05:00Z`) || Date.parse(LIVE_PRICES.generated_at_utc) || 0;
+    items.push({
+      title: `${bulletin.h1} — ${bulletin.heroMetric}`,
+      link: `${origin}/insights/${bulletin.slug}`,
+      guid: `bulletin-${bulletin.slug}`,
+      pubDate: toRfc822(`${bulletin.datePublished}T09:05:00Z`),
+      sortTs: ts + 10,
+      description: `${bulletin.keyVerdict} Full live table: ${origin}/insights/${bulletin.slug}`,
+    });
+  }
+
+  // 2. Pillar Engineering Research Studies
+  for (const pillar of getAllPillarInsights()) {
+    const ts = Date.parse(`${pillar.dateModified}T08:00:00Z`) || 0;
+    items.push({
+      title: `Research: ${pillar.seoTitle}`,
+      link: `${origin}/insights/${pillar.slug}`,
+      guid: `insight-${pillar.slug}-${pillar.dateModified}`,
+      pubDate: toRfc822(`${pillar.dateModified}T08:00:00Z`),
+      sortTs: ts,
+      description: `${pillar.keyVerdict} Read study: ${origin}/insights/${pillar.slug}`,
+    });
+  }
+
+  // 3. Emit dedicated RSS items for every verified GPU or API price drop between consecutive days
   for (let i = 1; i < history.length; i++) {
     const prev = history[i - 1];
     const curr = history[i];
@@ -69,8 +97,8 @@ export const GET: APIRoute = ({ site }) => {
     }
   }
 
-  // 2. Always include daily verified floor snapshots (most recent 14 days) so RSS readers always see fresh data
-  for (const entry of history.slice(-14)) {
+  // 4. Daily verified floor snapshots (most recent 10 days)
+  for (const entry of history.slice(-10)) {
     const summaryParts = Object.entries(entry.gpu_min_hourly)
       .map(([slug, p]) => `${GPU_SPECS[slug as GpuSlug]?.shortName ?? slug}: $${p.toFixed(2)}/hr`)
       .join(' | ');
@@ -84,20 +112,19 @@ export const GET: APIRoute = ({ site }) => {
     });
   }
 
-  // Sort strictly newest-first before capping to 40 so newest drops & snapshots never get evicted
   items.sort((a, b) => b.sortTs - a.sortTs || a.guid.localeCompare(b.guid));
 
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
     '  <channel>',
-    '    <title>GPU Break-Even Radar — Cloud GPU &amp; LLM API Price Drops</title>',
+    '    <title>GPU Break-Even Radar — Cloud GPU Price Drops &amp; Research Bulletins</title>',
     `    <link>${origin}/</link>`,
     `    <atom:link href="${origin}/feed.xml" rel="self" type="application/rss+xml" />`,
-    '    <description>Hourly source-verified cloud GPU price drops (B200, MI300X, H200, H100, A100, L40S, RTX 5090/4090) and LLM inference API rate changes.</description>',
+    '    <description>Source-verified cloud GPU price drops (B200, MI300X, H200, H100, A100, L40S, RTX 5090/4090), LLM inference API rate shifts, and weekly engineering bulletins.</description>',
     '    <language>en-us</language>',
     `    <lastBuildDate>${toRfc822(LIVE_PRICES.generated_at_utc)}</lastBuildDate>`,
-    ...items.slice(0, 40).map(
+    ...items.slice(0, 45).map(
       (it) =>
         `    <item>\n      <title>${escapeXml(it.title)}</title>\n      <link>${escapeXml(it.link)}</link>\n      <guid isPermaLink="false">${escapeXml(it.guid)}</guid>\n      <pubDate>${it.pubDate}</pubDate>\n      <description>${escapeXml(it.description)}</description>\n    </item>`
     ),

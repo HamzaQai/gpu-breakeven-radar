@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0",
+  "latest_week_key": "2026-W51",
+  "max_archived_weeks": 12,
+  "bulletins": [
+    {
+      "week_key": "2026-W51",
+      "slug": "weekly-gpu-price-index-2026-w51",
+      "snapshot_date_utc": "2026-12-14",
+      "generated_at_utc": "2026-12-14T09:02:31Z",
+      "compared_against_date_utc": "2026-12-13",
+      "gpu_offer_count": 48,
+      "api_model_count": 30,
+      "headline_stat": "NVIDIA RTX 5090 (32GB) fell 8.7% to $0.483/hr",
+      "key_floors": {
+        "h100_sxm": 2.69,
+        "h200_sxm": 3.59,
+        "b200": 5.98,
+        "mi300x": 2.39
+      },
+      "gpu_floors": {
+        "a100-80gb": {
+          "price_per_hour": 1.069,
+          "provider": "vastai",
+          "provider_name": "Vast.ai",
+          "tier": "Verified Marketplace (Median of 2)",
+          "billing_mode": "dedicated_hourly"
+        },
+        "b200": {
+          "price_per_hour": 5.98,
+          "provider": "runpod",
+          "provider_name": "RunPod",
+          "tier": "Community Cloud",
+          "billing_mode": "dedicated_hourly"
+        },
+        "h100-pcie": {
+          "price_per_hour": 1.99,
+          "provider": "runpod",
+          "provider_name": "RunPod",
+          "tier": "Community Cloud",
+          "billing_mode": "dedicated_hourly"
+        },
+        "h100-sxm": {
+          "price_per_hour": 2.69,
+          "provider": "runpod",
+          "provider_name": "RunPod",
+          "tier": "Community Cloud",
+          "billing_mode": "dedicated_hourly"
+        },
+        "h200-sxm": {
+          "price_per_hour": 3.59,
+          "provider": "runpod",
+          "provider_name": "RunPod",
+          "tier": "Community Cloud",
+          "billing_mode": "dedicated_hourly"
+        },
+        "l40s": {
+          "price_per_hour": 0.79,
+          "provider": "runpod",
+          "provider_name": "RunPod",
+          "tier": "Community Cloud",
+          "billing_mode": "dedicated_hourly"
+        },
+        "mi300x": {
+          "price_per_hour": 2.39,
+          "provider": "runpod",
+          "provider_name": "RunPod",
+          "tier": "Secure Cloud",
+          "billing_mode": "dedicated_hourly"
+        },
+        "rtx-4090": {
+          "price_per_hour": 0.34,
+          "provider": "runpod",
+          "provider_name": "RunPod",
+          "tier": "Community Cloud",
+          "billing_mode": "dedicated_hourly"
+        },
+        "rtx-5090": {
+          "price_per_hour": 0.483,
+          "provider": "vastai",
+          "provider_name": "Vast.ai",
+          "tier": "Verified Marketplace (Median of 2)",
+          "billing_mode": "dedicated_hourly"
+        }
+      },
+      "gpu_moves": [
+        {
+          "gpu_slug": "rtx-5090",
+          "gpu_name": "NVIDIA RTX 5090 (32GB)",
+          "prev_hourly": 0.529,
+          "curr_hourly": 0.483,
+          "delta_usd_hr": -0.046,
+          "delta_pct": -8.7,
+          "provider": "vastai",
+          "provider_name": "Vast.ai"
+        },
+        {
+          "gpu_slug": "a100-80gb",
+          "gpu_name": "NVIDIA A100 80GB",
+          "prev_hourly": 1.11,
+          "curr_hourly": 1.069,
+          "delta_usd_hr": -0.041,
+          "delta_pct": -3.69,
+          "provider": "vastai",
+          "provider_name": "Vast.ai"
+        }
+      ],
+      "api_moves": [
+        {
+          "model_slug": "deepseek-v4-flash",
+          "display_name": "DeepSeek V4.1 Flash",
+          "prev_blended_1m": 0.21,
+          "curr_blended_1m": 0.1575,
+          "delta_pct": -25.0
+        }
+      ],
+      "newly_tracked_gpus": [
+        "mi300x"
+      ],
+      "has_verified_moves": true,
+      "last_checked_utc": "2026-12-14T09:02:31Z"
+    }
+  ]
+}

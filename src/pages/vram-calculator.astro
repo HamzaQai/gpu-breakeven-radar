@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import VramCalculatorApp from '../components/VramCalculatorApp';
+import RelatedInsights from '../components/RelatedInsights.astro';
 import { LIVE_PRICES } from '../lib/prices-data';
 import { BREAKEVEN_PAGES, GPU_PAGES } from '../lib/seo-pages';
 
@@ -121,4 +122,6 @@ const jsonLd = [
       </div>
     </div>
   </section>
+
+  <RelatedInsights tag="vram" heading="Related VRAM, KV-Cache & Cloud Pricing Studies" />
 </BaseLayout>

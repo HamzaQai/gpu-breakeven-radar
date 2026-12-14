@@ -45,13 +45,14 @@ describe('Shareable URL State Round-Trip', () => {
 });
 
 describe('Programmatic SEO & Super Board Affiliate Honesty Guard', () => {
-  it('generates between 55 and 75 unique static routes with >= 4 FAQs and valid default configs on every programmatic page', () => {
+  it('generates between 65 and 95 unique static routes with >= 4 FAQs and valid default configs on every programmatic page', () => {
     const routes = getAllStaticRoutes();
     const unique = new Set(routes);
     expect(unique.size).toBe(routes.length);
-    expect(routes.length).toBeGreaterThanOrEqual(55);
-    expect(routes.length).toBeLessThanOrEqual(75);
+    expect(routes.length).toBeGreaterThanOrEqual(65);
+    expect(routes.length).toBeLessThanOrEqual(95);
     expect(routes).toContain('/vram-calculator');
+    expect(routes).toContain('/insights');
     expect(routes).toContain('/legal');
     expect(GPU_PAGES.length).toBe(9);
     expect(BREAKEVEN_PAGES.length).toBeGreaterThanOrEqual(24);

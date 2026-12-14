@@ -1,0 +1,87 @@
+name: Weekly SEO & GEO GPU Price Bulletin
+
+on:
+  schedule:
+    # Runs once per week (Monday 06:25 UTC, ~4 builds/month) to stay safely within Cloudflare Pages 500 builds/mo budget
+    - cron: '25 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  weekly-bulletin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Refresh live public GPU & LLM API prices
+        run: |
+          python scripts/fetch_prices.py
+          python scripts/validate_prices.py data/prices.json
+
+      - name: Generate deterministic weekly bulletin snapshot
+        run: python scripts/generate_weekly_bulletin.py --changed-urls-out /tmp/weekly_changed_urls.txt
+
+      - name: Install dependencies & run full test + static build gate
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          python -m unittest discover -s tests -p "test_*.py"
+          npm run build
+
+      - name: Commit & push weekly bulletin only when verified data changed
+        id: commit
+        run: |
+          git config user.name "gpu-breakeven-bot"
+          git config user.email "bot@gpubreakeven.dev"
+          if git diff --quiet data/prices.json data/price_history.json data/history/; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No weekly price or bulletin changes detected."
+          else
+            git add data/prices.json data/price_history.json data/history/
+            git commit -m "chore(seo): publish weekly verified GPU price bulletin"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Wait for live canonical HTTP 200 on Cloudflare Pages & ping IndexNow
+        if: steps.commit.outputs.changed == 'true'
+        run: |
+          python - << 'PY'
+          import sys, time, urllib.request
+          from pathlib import Path
+
+          raw = [l.strip() for l in Path("/tmp/weekly_changed_urls.txt").read_text(encoding="utf-8").splitlines() if l.strip()]
+          target_path = next((u for u in raw if u.startswith("/insights/weekly-")), raw[0] if raw else "/insights")
+          target_url = target_path if target_path.startswith("https://") else f"https://gpubreakeven.dev{target_path}"
+          expected_canon = f'<link rel="canonical" href="{target_url}"'
+
+          for attempt in range(1, 37):  # up to 180s (36 * 5s)
+              try:
+                  req = urllib.request.Request(target_url, headers={"Cache-Control": "no-cache", "User-Agent": "GPUBreakEven-DeployCheck/1.0"})
+                  with urllib.request.urlopen(req, timeout=10) as resp:
+                      body = resp.read().decode("utf-8", errors="ignore")
+                      if resp.status == 200 and expected_canon in body:
+                          print(f"Live canonical verified on attempt {attempt}: {target_url}")
+                          sys.exit(0)
+              except Exception as exc:
+                  print(f"Waiting for {target_url} (attempt {attempt}): {exc}")
+              time.sleep(5)
+          print(f"ERROR: Live canonical {target_url} not available after 180s; skipping IndexNow ping.", file=sys.stderr)
+          sys.exit(1)
+          PY
+          python scripts/ping_indexnow.py --urls-file /tmp/weekly_changed_urls.txt --soft-fail
