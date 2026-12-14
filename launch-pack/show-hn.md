@@ -14,7 +14,7 @@ Hi HN,
 
 I kept seeing "just self-host it" vs. "APIs are cheaper" threads with no numbers, so I built the calculator.
 
-It pulls live $/hr hourly via GitHub Actions (RunPod GraphQL, Vast.ai verified 1-GPU median, Vultr REST v2, OpenRouter) plus dated rate cards (Modal, DigitalOcean, Lambda, Together, Fireworks, Groq), and models throughput from HBM memory bandwidth, traffic duty cycle, and prompt cache hits.
+It pulls live $/hr every 4 hours via GitHub Actions (RunPod GraphQL, Vast.ai verified 1-GPU median, Vultr REST v2, OpenRouter) plus dated rate cards (Modal, DigitalOcean, Lambda, Together, Fireworks, Groq), and models throughput from HBM memory bandwidth, traffic duty cycle, and prompt cache hits.
 
 Three surprises that popped out of the live data today (`2026-12-14`, apples-to-apples **Llama 3.3 70B FP8 vs. Together AI at $1.04/$1.04**):
 - **Default 80M tok/day at 50% duty cycle:** Together API is **$2,532/mo**, Modal 1x B200 Serverless (with a 40% warm-tail floor = 255.2h/mo billed) beats it at **$1,911/mo (-25%; +32.5% extra overhead flips back to API)**, while always-on **2x H100 SXM ($3,942/mo)** and **2x H200 SXM ($5,269/mo)** both lose badly — because squeezing 80M/d into a 12h workday burst pushes 1x H200 past sustained decode roofline.
@@ -25,4 +25,4 @@ Also included:
 - Dedicated VRAM & KV-cache sizer (`/vram-calculator`, supports custom model dimensions + strict 2x PCIe TP cap blocking impossible 8x RTX 4090 rigs).
 - 1-click **Copy Markdown Report** (RFC/Jira/Slack ready), shareable URL permalinks, copyable two-terminal `vllm serve` + `vllm bench serve` commands to test real silicon in a 1-hour pod, plus open `/api/prices.json` and `/feed.xml` price-drop RSS.
 
-**Disclosure:** RunPod and DigitalOcean links are referral links; Modal and Lambda aren't, and rankings are 100% formula-driven regardless. Every formula is open on `/methodology` — tell me where our roofline model or warm-tail assumptions are wrong against your production vLLM/SGLang numbers.
+**Disclosure:** RunPod, DigitalOcean, and Vultr links are referral links; Modal and Lambda aren't, and rankings are 100% formula-driven regardless. Every formula is open on `/methodology` — tell me where our roofline model or warm-tail assumptions are wrong against your production vLLM/SGLang numbers.
