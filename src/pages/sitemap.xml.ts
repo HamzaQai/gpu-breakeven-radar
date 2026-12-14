@@ -15,6 +15,8 @@ export const GET: APIRoute = ({ site }) => {
       const priority =
         route === '/'
           ? '1.0'
+          : route === '/vram-calculator'
+          ? '0.95'
           : route === '/prices' || route.startsWith('/breakeven/')
           ? '0.9'
           : '0.8';

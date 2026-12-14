@@ -58,7 +58,7 @@ est_output_tok_s = B / (max(step_bw_sec, step_compute_sec) + 0.20 * min(...) + 0
         All throughput figures are explicitly labeled as <strong>roofline estimates (<code>~est. tok/s</code>)</strong>, never fabricated benchmarks. Every calculator state generates a copy-paste <code>vllm bench serve</code> command so you can verify real tok/s in a 1-hour test pod.
       </p>
       <p>
-        <strong>Hardware &amp; Topology Guards:</strong> NVIDIA A100 (Ampere) lacks native FP8 Tensor Cores (flagged with dequantization penalty). Consumer PCIe cards (RTX 4090 / RTX 5090) are strictly capped at <code>maxTpPerNode = 2</code>, and single-GPU marketplace feeds (Vast.ai 1-GPU sample) are never extrapolated to unverified 4x/8x clusters.
+        <strong>Hardware &amp; Topology Guards:</strong> NVIDIA A100 (Ampere) lacks native FP8 Tensor Cores (flagged with dequantization penalty). AMD Instinct MI300X (192GB HBM3, CDNA 3) is modeled with an explicit <code>0.85x</code> ROCm/vLLM kernel efficiency factor vs. CUDA Hopper/Blackwell and flagged to verify custom quantization kernels before cutover. Consumer PCIe cards (RTX 4090 / RTX 5090) are strictly capped at <code>maxTpPerNode = 2</code>, and single-GPU marketplace feeds (Vast.ai 1-GPU sample) are never extrapolated to unverified 4x/8x clusters.
       </p>
 
       <h2>3. Three-Zone Monthly Cost &amp; Serverless Warm-Tail Floor</h2>
@@ -102,6 +102,24 @@ Serverless_GPU_monthly (Modal / RunPod Serverless Flex) =
       </p>
       <p>
         <strong>Privacy:</strong> This site is 100% static HTML + client-side JavaScript. We store zero personal data (0 PII), zero cookies for tracking, and zero server-side logs of your workload parameters.
+      </p>
+
+      <h2 id="public-api">6. Open JSON API, RSS Price-Drop Feed &amp; AI Agent Index</h2>
+      <p>
+        Developers, FinOps pipelines, newsletters, and AI coding agents can consume our hourly verified cloud GPU and LLM API snapshot directly with zero authentication or rate limits (CORS enabled):
+      </p>
+      <div class="formula-box">
+# Live hourly JSON snapshot (48+ GPU offers across 6 clouds + 30 LLM APIs)
+curl -s https://gpubreakeven.dev/api/prices.json | jq '.gpu_offers[0]'
+
+# RSS 2.0 feed of verified GPU &amp; LLM API price drops
+curl -s https://gpubreakeven.dev/feed.xml
+
+# Structured Markdown index for ChatGPT / Perplexity / Claude / MCP agents
+curl -s https://gpubreakeven.dev/llms.txt
+      </div>
+      <p>
+        Attribution: free to cite in engineering RFCs, benchmarks, blogs, and automated FinOps dashboards with a link back to <code>https://gpubreakeven.dev</code>.
       </p>
     </div>
   </section>

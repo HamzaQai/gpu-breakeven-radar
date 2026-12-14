@@ -1,0 +1,124 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import VramCalculatorApp from '../components/VramCalculatorApp';
+import { LIVE_PRICES } from '../lib/prices-data';
+import { BREAKEVEN_PAGES, GPU_PAGES } from '../lib/seo-pages';
+
+const vramFaq = [
+  {
+    q: 'How much VRAM is needed to run Llama 3.3 70B in FP8 vs. INT4 with KV cache?',
+    a: 'Llama 3.3 70B weights consume ~69.0 GB in FP8 (1.05 bytes/param) or ~38.1 GB in INT4 AWQ (0.58 bytes/param). Adding 16 concurrent 4k-context requests in FP8 KV cache adds ~10.0 GB plus ~11.0 GB CUDA/activation overhead (~90 GB total in FP8 -> 1x MI300X 192GB, 1x H200 141GB, or 2x H100 80GB; ~55 GB total in INT4 -> 1x H100/A100 80GB).',
+  },
+  {
+    q: 'Why does DeepSeek-V3 671B use far less KV-cache VRAM than Llama 3.3 70B?',
+    a: 'DeepSeek-V3/R1 uses Multi-head Latent Attention (MLA), compressing KV cache into a 576-dim latent vector across 61 layers (68.6 KB/token in FP16 vs. 320 KB/token for Llama 3.3 70B GQA). Even though weights take ~656 GB in FP8, MLA keeps long-context concurrent KV memory remarkably small.',
+  },
+  {
+    q: 'Why does the calculator reserve 10% GPU memory headroom and 12% CUDA overhead?',
+    a: 'Production engines like vLLM and SGLang default to --gpu-memory-utilization 0.90 to leave headroom for PyTorch allocator fragmentation, CUDA graphs, and intermediate activation buffers. Ignoring that ~20% combined buffer causes OOM crashes as soon as concurrency spikes.',
+  },
+  {
+    q: 'Can I run a 70B FP8 model on 4x or 8x consumer RTX 4090 / RTX 5090 GPUs?',
+    a: 'We strictly block >2x tensor parallelism on consumer PCIe GPUs (RTX 4090 / RTX 5090) because PCIe all-reduce latency collapses token speed and 8-card consumer nodes are rare in production. For 70B FP8, use datacenter NVLink/Infinity Fabric GPUs (1x MI300X, 1x H200, or 2x H100 SXM) or quantize to INT4.',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'LLM VRAM & Multi-GPU Calculator (GQA, MLA KV-Cache, BF16/FP8/INT4)',
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Web',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    description:
+      'Calculate exact GPU VRAM requirements and minimum H100, H200, B200, MI300X, A100, L40S, RTX 5090, or RTX 4090 GPU count for Llama 3.3, DeepSeek-V3/R1, Qwen 3, Mistral Large, and custom LLMs.',
+    url: 'https://gpubreakeven.dev/vram-calculator',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: vramFaq.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title="LLM VRAM & GPU Sizing Calculator (BF16 / FP8 / INT4 + KV-Cache) — GPU Break-Even Radar"
+  description="How much VRAM and how many H100, H200, B200, MI300X, A100, L40S, or RTX 5090/4090 GPUs do you need to run Llama 3.3 70B, DeepSeek-V3/R1, Qwen 3, or custom LLMs with real KV-cache?"
+  canonicalPath="/vram-calculator"
+  jsonLd={jsonLd}
+  generatedAtUtc={LIVE_PRICES.generated_at_utc}
+>
+  <section class="hero-compact">
+    <div class="container">
+      <div class="eyebrow mono">
+        <a href="/">Break-Even Calculator</a> / VRAM &amp; KV-Cache Sizing Tool
+      </div>
+      <h1>LLM VRAM &amp; Multi-GPU Sizing Calculator</h1>
+      <p class="hero-lead">
+        Calculate exact GPU memory for weights, GQA/MLA KV-cache, and CUDA overhead across BF16, FP8, and INT4 — then compare live hourly cloud rates across 9 datacenter &amp; consumer GPUs.
+      </p>
+    </div>
+  </section>
+
+  <section class="calc-section">
+    <div class="container">
+      <VramCalculatorApp client:load prices={LIVE_PRICES} />
+    </div>
+  </section>
+
+  <section class="section-block">
+    <div class="container">
+      <h2 class="section-title">Jump Directly to Model Break-Even Math</h2>
+      <p class="section-desc">
+        Once you know your exact GPU count, check whether self-hosting beats pay-per-token APIs at your daily volume.
+      </p>
+      <div class="card-grid-4">
+        {BREAKEVEN_PAGES.slice(0, 8).map((p) => (
+          <a href={`/breakeven/${p.slug}`} class="link-card">
+            <div>
+              <h3 class="link-card-title">{p.h1.split(':')[0]}</h3>
+              <p class="link-card-meta" style="margin-top: 4px;">{p.seoDescription.slice(0, 92)}...</p>
+            </div>
+            <span class="mono" style="font-size: 0.74rem; color: var(--win-text);">
+              Break-even math &rarr;
+            </span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section-block">
+    <div class="container">
+      <h2 class="section-title">VRAM &amp; Multi-GPU Sizing FAQ</h2>
+      <div class="faq-list" style="margin-top: 14px;">
+        {vramFaq.map((f) => (
+          <article class="faq-item">
+            <h3 class="faq-q">{f.q}</h3>
+            <p class="faq-a">{f.a}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section-block">
+    <div class="container">
+      <h2 class="section-title">Explore Live Pricing by GPU Hardware</h2>
+      <div class="card-grid-4" style="margin-top: 12px;">
+        {GPU_PAGES.map((g) => (
+          <a href={`/gpu/${g.slug}`} class="link-card">
+            <h3 class="link-card-title">{g.h1.split(' Pricing')[0].split(' Cloud')[0]}</h3>
+            <span class="mono" style="font-size: 0.74rem; color: var(--text-secondary);">Live rates &rarr;</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

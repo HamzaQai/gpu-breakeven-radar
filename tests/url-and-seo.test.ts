@@ -6,6 +6,8 @@ import {
 } from '../src/lib/affiliates';
 import { decodeStateFromQuery, encodeStateToQuery, sanitizeInput } from '../src/lib/calculator';
 import { BREAKEVEN_PAGES, COMPARE_PAGES, GPU_PAGES, getAllStaticRoutes } from '../src/lib/seo-pages';
+import { SELF_HOSTED_MODELS } from '../src/lib/catalog';
+import { LIVE_PRICES } from '../src/lib/prices-data';
 
 describe('Shareable URL State Round-Trip', () => {
   it('encodes and decodes full calculator state losslessly', () => {
@@ -17,6 +19,7 @@ describe('Shareable URL State Round-Trip', () => {
       cacheHitRate: 0.2,
       utilizationPct: 65,
       quantization: 'int4',
+      kvPrecision: 'fp16',
       avgContextTokens: 16384,
       peakConcurrency: 32,
       autoStopOffHours: true,
@@ -39,15 +42,29 @@ describe('Shareable URL State Round-Trip', () => {
 });
 
 describe('Programmatic SEO & Super Board Affiliate Honesty Guard', () => {
-  it('generates between 25 and 40 unique static routes', () => {
+  it('generates between 55 and 75 unique static routes with >= 4 FAQs and valid default configs on every programmatic page', () => {
     const routes = getAllStaticRoutes();
     const unique = new Set(routes);
     expect(unique.size).toBe(routes.length);
-    expect(routes.length).toBeGreaterThanOrEqual(25);
-    expect(routes.length).toBeLessThanOrEqual(40);
-    expect(GPU_PAGES.length).toBe(8);
-    expect(BREAKEVEN_PAGES.length).toBe(12);
-    expect(COMPARE_PAGES.length).toBe(10);
+    expect(routes.length).toBeGreaterThanOrEqual(55);
+    expect(routes.length).toBeLessThanOrEqual(75);
+    expect(routes).toContain('/vram-calculator');
+    expect(GPU_PAGES.length).toBe(9);
+    expect(BREAKEVEN_PAGES.length).toBeGreaterThanOrEqual(24);
+    expect(COMPARE_PAGES.length).toBeGreaterThanOrEqual(22);
+
+    const validModels = new Set(SELF_HOSTED_MODELS.map((m) => m.slug));
+    const validApis = new Set(LIVE_PRICES.api_models.map((a) => a.id));
+
+    for (const p of [...GPU_PAGES, ...BREAKEVEN_PAGES, ...COMPARE_PAGES]) {
+      expect(p.faq.length).toBeGreaterThanOrEqual(4);
+      if (p.defaultCalculator.selfHostedModelSlug) {
+        expect(validModels.has(p.defaultCalculator.selfHostedModelSlug)).toBe(true);
+      }
+      if (p.defaultCalculator.apiModelId) {
+        expect(validApis.has(p.defaultCalculator.apiModelId)).toBe(true);
+      }
+    }
   });
 
   it('NEVER emits rel="sponsored" for REPLACE_* placeholder IDs and emits rel="sponsored" strictly when a real partner ID is configured', () => {

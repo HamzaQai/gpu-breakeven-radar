@@ -27,9 +27,10 @@ const disclosure = getDisclosureText();
       <div class="footer-col">
         <h4>Cloud GPUs</h4>
         <ul>
-          <li><a href="/gpu/h100-sxm">NVIDIA H100 SXM (80GB)</a></li>
-          <li><a href="/gpu/h200-sxm">NVIDIA H200 SXM (141GB)</a></li>
           <li><a href="/gpu/b200">NVIDIA B200 (180GB)</a></li>
+          <li><a href="/gpu/mi300x">AMD MI300X (192GB)</a></li>
+          <li><a href="/gpu/h200-sxm">NVIDIA H200 SXM (141GB)</a></li>
+          <li><a href="/gpu/h100-sxm">NVIDIA H100 SXM (80GB)</a></li>
           <li><a href="/gpu/a100-80gb">NVIDIA A100 80GB</a></li>
           <li><a href="/gpu/l40s">NVIDIA L40S (48GB)</a></li>
           <li><a href="/gpu/rtx-5090">NVIDIA RTX 5090 (32GB)</a></li>
@@ -40,26 +41,27 @@ const disclosure = getDisclosureText();
       <div class="footer-col">
         <h4>Model Break-Even</h4>
         <ul>
+          <li><a href="/vram-calculator">VRAM &amp; KV-Cache Calculator</a></li>
           <li><a href="/breakeven/llama-3-3-70b">Llama 3.3 70B Instruct</a></li>
           <li><a href="/breakeven/deepseek-v3">DeepSeek-V3 (671B MoE)</a></li>
           <li><a href="/breakeven/deepseek-r1">DeepSeek-R1 Reasoning</a></li>
-          <li><a href="/breakeven/qwen-2-5-72b">Qwen 2.5 72B Instruct</a></li>
-          <li><a href="/breakeven/qwen-3-32b">Qwen 3 32B Dense</a></li>
-          <li><a href="/breakeven/claude-sonnet-5-5-vs-self-hosted">Claude Sonnet 5.5 vs. GPU</a></li>
-          <li><a href="/breakeven/gpt-6-2-sol-vs-self-hosted">GPT-6.2 Sol vs. GPU</a></li>
+          <li><a href="/breakeven/openai-vs-self-host">OpenAI API vs. Self-Host</a></li>
+          <li><a href="/breakeven/claude-vs-self-host">Claude API vs. Self-Host</a></li>
+          <li><a href="/breakeven/gemini-vs-self-host">Gemini API vs. Self-Host</a></li>
+          <li><a href="/breakeven/coding-agents-api-vs-gpu">Coding Agents Team Math</a></li>
         </ul>
       </div>
 
       <div class="footer-col">
-        <h4>Comparisons &amp; Data</h4>
+        <h4>Comparisons &amp; Open Data</h4>
         <ul>
-          <li><a href="/compare/api-vs-self-hosted-gpu">API vs. Self-Hosted Guide</a></li>
+          <li><a href="/compare/serverless-vs-dedicated-gpu">Serverless vs. Dedicated GPU</a></li>
           <li><a href="/compare/runpod-vs-vast-ai">RunPod vs. Vast.ai</a></li>
-          <li><a href="/compare/runpod-vs-modal">RunPod vs. Modal</a></li>
-          <li><a href="/compare/runpod-vs-lambda">RunPod vs. Lambda Labs</a></li>
-          <li><a href="/compare/h100-vs-h200">H100 vs. H200</a></li>
+          <li><a href="/compare/runpod-vs-digitalocean">RunPod vs. DigitalOcean</a></li>
+          <li><a href="/compare/mi300x-vs-h200">AMD MI300X vs. NVIDIA H200</a></li>
           <li><a href="/prices">Full Live Price Index</a></li>
-          <li><a href="/methodology">Methodology &amp; Disclosure</a></li>
+          <li><a href="/api/prices.json">Public JSON API (/api/prices.json)</a></li>
+          <li><a href="/feed.xml">Price-Drop RSS Feed (/feed.xml)</a></li>
           <li><a href="/llms.txt">llms.txt (AI Agents)</a></li>
         </ul>
       </div>

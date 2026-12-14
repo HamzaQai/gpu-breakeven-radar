@@ -101,7 +101,12 @@ const jsonLd = [
             </thead>
             <tbody>
               {offers.map((o, idx) => {
-                const link = buildProviderOutboundLink(o.provider, `gpu_${page.slug}`, o.gpu_slug);
+                const link = buildProviderOutboundLink(
+                  o.provider,
+                  `gpu_${page.slug}`,
+                  o.gpu_slug,
+                  o.billing_mode
+                );
                 const monthly247 = Math.round(o.price_per_hour * 730.5 * o.min_gpus);
                 return (
                   <tr class={idx === 0 ? 'row-best' : ''}>
@@ -126,7 +131,12 @@ const jsonLd = [
                     </td>
                     <td class="num-col">
                       <a href={link.href} target="_blank" rel={link.rel} class={`btn btn-sm ${idx === 0 ? 'btn-primary' : ''}`}>
-                        Launch &rarr;
+                        {o.provider === 'modal' || o.provider === 'lambda'
+                          ? 'Pricing'
+                          : o.billing_mode === 'serverless_per_sec'
+                          ? 'Serverless'
+                          : 'Launch'}{' '}
+                        &rarr;
                       </a>
                     </td>
                   </tr>

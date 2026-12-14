@@ -22,7 +22,8 @@ const shortDate = generatedAtUtc.slice(0, 16).replace('T', ' ') + ' UTC';
     </a>
 
     <nav class="nav-links" aria-label="Main navigation">
-      <a href="/" class={`nav-link ${currentPath === '/' ? 'active' : ''}`}>Calculator</a>
+      <a href="/" class={`nav-link ${currentPath === '/' ? 'active' : ''}`}>Break-Even</a>
+      <a href="/vram-calculator" class={`nav-link ${currentPath === '/vram-calculator' ? 'active' : ''}`}>VRAM Calc</a>
       <a href="/prices" class={`nav-link ${currentPath === '/prices' ? 'active' : ''}`}>Live Prices</a>
       <a href="/compare/api-vs-self-hosted-gpu" class={`nav-link ${currentPath.startsWith('/compare') ? 'active' : ''}`}>Duels</a>
       <a href="/methodology" class={`nav-link ${currentPath === '/methodology' ? 'active' : ''}`}>Methodology</a>

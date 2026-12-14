@@ -7,6 +7,7 @@ import { BREAKEVEN_PAGES, COMPARE_PAGES, GPU_PAGES } from '../lib/seo-pages';
 
 const h100Min = getLowestPriceByGpu('h100-sxm');
 const h200Min = getLowestPriceByGpu('h200-sxm');
+const mi300xMin = getLowestPriceByGpu('mi300x');
 const b200Min = getLowestPriceByGpu('b200');
 const l40sMin = getLowestPriceByGpu('l40s');
 
@@ -75,6 +76,12 @@ const jsonLd = [
           </p>
         </div>
         <div class="telemetry-strip mono">
+          {mi300xMin && (
+            <a href="/gpu/mi300x" class="telemetry-item">
+              <span>MI300X 192GB</span>
+              <strong>${mi300xMin.toFixed(2)}/hr</strong>
+            </a>
+          )}
           {h100Min && (
             <a href="/gpu/h100-sxm" class="telemetry-item">
               <span>H100 SXM</span>

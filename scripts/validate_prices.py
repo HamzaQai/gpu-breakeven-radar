@@ -10,6 +10,7 @@ from typing import Any
 
 VALID_GPU_SLUGS = {
     "b200",
+    "mi300x",
     "h200-sxm",
     "h100-sxm",
     "h100-pcie",

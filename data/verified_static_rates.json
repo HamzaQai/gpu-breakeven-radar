@@ -252,6 +252,22 @@
       "notes": "DigitalOcean HGX H100 on-demand per-GPU hourly rate."
     },
     {
+      "id": "digitalocean-mi300x",
+      "provider": "digitalocean",
+      "provider_name": "DigitalOcean",
+      "tier": "GPU Droplet (AMD Instinct)",
+      "billing_mode": "dedicated_hourly",
+      "gpu_slug": "mi300x",
+      "gpu_name": "AMD Instinct MI300X",
+      "vram_gb": 192,
+      "price_per_hour": 2.59,
+      "min_gpus": 1,
+      "source_type": "verified_list",
+      "source_url": "https://www.digitalocean.com/pricing/gpu-droplets",
+      "last_verified_utc": "2026-12-14T09:00:00Z",
+      "notes": "DigitalOcean AMD Instinct MI300X 192GB HBM3 on-demand per-GPU hourly rate (ROCm / vLLM)."
+    },
+    {
       "id": "digitalocean-l40s",
       "provider": "digitalocean",
       "provider_name": "DigitalOcean",

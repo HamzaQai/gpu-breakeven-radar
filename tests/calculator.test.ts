@@ -9,7 +9,7 @@ import {
   computeVramBreakdown,
   solveBreakEvenDailyTokensM,
 } from '../src/lib/calculator';
-import { GPU_SPECS, getSelfHostedModel } from '../src/lib/catalog';
+import { GPU_SPECS, WORKLOAD_PRESETS, getSelfHostedModel } from '../src/lib/catalog';
 import { LIVE_PRICES } from '../src/lib/prices-data';
 
 describe('VRAM & KV-Cache Sizing', () => {
@@ -271,5 +271,92 @@ describe('Edge-Case Resilience', () => {
     );
     expect(res.evaluations.length).toBeGreaterThan(0);
     expect(res.evaluations[0].warning).toContain('No native FP8');
+  });
+
+  it('models AMD MI300X 192GB with honest 0.85x ROCm warning and fits 123B FP8 on 1 GPU', () => {
+    const res = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'mistral-large-4',
+        apiModelId: 'openrouter-mistral-large-4',
+        dailyTokensM: 80,
+        quantization: 'fp8',
+        preferredGpuSlug: 'mi300x',
+      },
+      LIVE_PRICES
+    );
+    expect(res.evaluations.length).toBeGreaterThanOrEqual(2);
+    const runpodMi300x = res.evaluations.find((e) => e.offer.provider === 'runpod');
+    expect(runpodMi300x).toBeDefined();
+    expect(runpodMi300x!.tpSize).toBe(1);
+    expect(runpodMi300x!.warning).toContain('ROCm');
+  });
+
+  it('evaluates all 4 real-world 2027 workload presets cleanly without NaN or broken invariants', () => {
+    expect(WORKLOAD_PRESETS.length).toBe(4);
+    const ids = WORKLOAD_PRESETS.map((p) => p.id);
+    expect(ids).toEqual([
+      'coding-agents-team',
+      'rag-support-bot',
+      'batch-extraction-ocr',
+      'realtime-voice-chat',
+    ]);
+    for (const preset of WORKLOAD_PRESETS) {
+      const res = calculateBreakEven(
+        {
+          dailyTokensM: preset.dailyTokensM,
+          inputRatio: preset.inputRatio,
+          cacheHitRate: preset.cacheHitRate,
+          avgContextTokens: preset.avgContextTokens,
+          peakConcurrency: preset.peakConcurrency,
+          utilizationPct: preset.utilizationPct,
+        },
+        LIVE_PRICES
+      );
+      expect(Number.isFinite(res.apiMonthlyCost)).toBe(true);
+      expect(res.evaluations.length).toBeGreaterThan(5);
+      expect(res.vram.totalRequiredGb).toBeGreaterThan(50);
+    }
+  });
+
+  it('CODEX REGRESSION: serverless peak replicas include 1.15x overhead and never discard required compute hours at 153M tok/day 100% duty', () => {
+    const res = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'llama-3-3-70b',
+        apiModelId: 'together-llama-3-3-70b',
+        dailyTokensM: 153,
+        utilizationPct: 100,
+        quantization: 'fp8',
+        preferredGpuSlug: 'h200-sxm',
+      },
+      LIVE_PRICES
+    );
+    const modalH200 = res.evaluations.find((e) => e.offer.id === 'modal-h200-sxm');
+    expect(modalH200).toBeDefined();
+    expect(modalH200!.replicas).toBe(2);
+    expect(modalH200!.billedHoursPerMonth).toBeGreaterThanOrEqual(835.4);
+  });
+
+  it('CODEX REGRESSION: explicit kvPrecision fp16 doubles KV cache VRAM AND slows decode throughput consistently', () => {
+    const llama = getSelfHostedModel('llama-3-3-70b');
+    const vramFp8Kv = computeVramBreakdown(llama, 'fp8', 8192, 16, 'fp8');
+    const vramFp16Kv = computeVramBreakdown(llama, 'fp8', 8192, 16, 'fp16');
+    expect(vramFp16Kv.kvCacheGb).toBeCloseTo(vramFp8Kv.kvCacheGb * 2, 1);
+
+    const perfFp8Kv = computeReplicaThroughput(llama, GPU_SPECS['h200-sxm'], 'fp8', 1, 16, 8192, 'fp8');
+    const perfFp16Kv = computeReplicaThroughput(llama, GPU_SPECS['h200-sxm'], 'fp8', 1, 16, 8192, 'fp16');
+    expect(perfFp16Kv.outputTokSec).toBeLessThan(perfFp8Kv.outputTokSec);
+
+    const calcFp16 = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'llama-3-3-70b',
+        quantization: 'fp8',
+        kvPrecision: 'fp16',
+        avgContextTokens: 8192,
+        peakConcurrency: 16,
+      },
+      LIVE_PRICES
+    );
+    expect(calcFp16.vram.kvCacheGb).toBeGreaterThan(39);
+    expect(calcFp16.vllmVerifyCommand).not.toContain('--kv-cache-dtype fp8');
   });
 });

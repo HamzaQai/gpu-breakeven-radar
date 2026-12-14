@@ -2,6 +2,7 @@ import type { GpuSlug, PricesPayload } from './types';
 
 const VALID_GPU_SLUGS = new Set<GpuSlug>([
   'b200',
+  'mi300x',
   'h200-sxm',
   'h100-sxm',
   'h100-pcie',

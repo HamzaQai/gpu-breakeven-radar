@@ -41,6 +41,7 @@ RUNPOD_GPU_MAP: dict[str, tuple[str, str]] = {
     "NVIDIA L40S": ("l40s", "NVIDIA L40S"),
     "NVIDIA GeForce RTX 5090": ("rtx-5090", "NVIDIA RTX 5090"),
     "NVIDIA GeForce RTX 4090": ("rtx-4090", "NVIDIA RTX 4090"),
+    "AMD Instinct MI300X OAM": ("mi300x", "AMD Instinct MI300X"),
 }
 
 VAST_GPU_MAP: dict[str, tuple[str, str, int, int]] = {
@@ -408,6 +409,7 @@ def fetch_vultr(now_iso: str) -> list[dict[str, Any]]:
         "vbm-48c-1024gb-4-a100-gpu": ("a100-80gb", "NVIDIA A100 80GB PCIe", 80, 4),
         "vbm-112c-2048gb-8-h100-gpu": ("h100-sxm", "NVIDIA H100 SXM", 80, 8),
         "vbm-256c-3072gb-8-b200-gpu": ("b200", "NVIDIA B200", 192, 8),
+        "vbm-256c-2048gb-8-mi300x-gpu": ("mi300x", "AMD Instinct MI300X", 192, 8),
     }
     for p in vbm:
         pid = p.get("id", "")

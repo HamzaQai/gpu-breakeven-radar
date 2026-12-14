@@ -7,6 +7,7 @@ import type {
   GpuHardwareSpec,
   GpuOffer,
   GpuSlug,
+  KvPrecision,
   OfferEvaluation,
   PricesPayload,
   Quantization,
@@ -35,6 +36,12 @@ const KV_SCALE_BY_QUANT: Record<Quantization, number> = {
   int4: 0.5, // FP8 KV cache paired with W4A16/AWQ
 };
 
+export function resolveKvScale(quantization: Quantization, kvPrecision: KvPrecision = 'auto'): number {
+  if (kvPrecision === 'fp16') return 1.0;
+  if (kvPrecision === 'fp8') return 0.5;
+  return KV_SCALE_BY_QUANT[quantization];
+}
+
 // Super Board Decision #1: Default to apples-to-apples same-model hosted API (Llama 3.3 70B vs Together Llama 3.3 70B)
 export const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   selfHostedModelSlug: 'llama-3-3-70b',
@@ -44,6 +51,7 @@ export const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   cacheHitRate: 0.25,
   utilizationPct: 50,
   quantization: 'fp8',
+  kvPrecision: 'auto',
   avgContextTokens: 4096,
   peakConcurrency: 16,
   autoStopOffHours: false,
@@ -61,6 +69,7 @@ export function sanitizeInput(raw: Partial<CalculatorInput>): CalculatorInput {
     ...raw,
   };
   const validQuants: Quantization[] = ['bf16', 'fp8', 'int4'];
+  const validKv: KvPrecision[] = ['auto', 'fp16', 'fp8'];
   return {
     selfHostedModelSlug: merged.selfHostedModelSlug || DEFAULT_CALCULATOR_INPUT.selfHostedModelSlug,
     apiModelId: merged.apiModelId || DEFAULT_CALCULATOR_INPUT.apiModelId,
@@ -69,6 +78,7 @@ export function sanitizeInput(raw: Partial<CalculatorInput>): CalculatorInput {
     cacheHitRate: clamp(Number(merged.cacheHitRate), 0, 0.95),
     utilizationPct: clamp(Number(merged.utilizationPct), 5, 100),
     quantization: validQuants.includes(merged.quantization) ? merged.quantization : 'fp8',
+    kvPrecision: merged.kvPrecision && validKv.includes(merged.kvPrecision) ? merged.kvPrecision : 'auto',
     avgContextTokens: clamp(Math.round(Number(merged.avgContextTokens)), 512, 262_144),
     peakConcurrency: clamp(Math.round(Number(merged.peakConcurrency)), 1, 512),
     autoStopOffHours: Boolean(merged.autoStopOffHours),
@@ -83,13 +93,14 @@ export function computeVramBreakdown(
   model: SelfHostedModelSpec,
   quantization: Quantization,
   avgContextTokens: number,
-  peakConcurrency: number
+  peakConcurrency: number,
+  kvPrecision: KvPrecision = 'auto'
 ): VramBreakdown {
   const safeCtx = Math.max(128, avgContextTokens);
   const safeConc = Math.max(1, peakConcurrency);
 
   const weightsGb = (model.totalParamsB * 1e9 * BYTES_PER_WEIGHT[quantization]) / 1024 ** 3;
-  const kvBytesPerTok = model.kvBytesPerTokenFp16 * KV_SCALE_BY_QUANT[quantization];
+  const kvBytesPerTok = model.kvBytesPerTokenFp16 * resolveKvScale(quantization, kvPrecision);
   const kvCacheGb = (kvBytesPerTok * safeCtx * safeConc) / 1024 ** 3;
 
   const subtotal = weightsGb + kvCacheGb;
@@ -187,7 +198,8 @@ export function computeReplicaThroughput(
   quantization: Quantization,
   tpSize: number,
   peakConcurrency: number,
-  avgContextTokens = 4096
+  avgContextTokens = 4096,
+  kvPrecision: KvPrecision = 'auto'
 ): { outputTokSec: number; prefillTokSec: number; warning: string | null } {
   const safeB = clamp(peakConcurrency, 1, 128);
   const safeCtx = clamp(avgContextTokens, 128, 262_144);
@@ -202,19 +214,23 @@ export function computeReplicaThroughput(
     quantEfficiency = 0.84;
   }
 
-  const isNvlink = gpuSpec.interconnect.toLowerCase().includes('nvlink');
+  const isNvlink =
+    gpuSpec.interconnect.toLowerCase().includes('nvlink') ||
+    gpuSpec.interconnect.toLowerCase().includes('infinity fabric');
   const tpLog = Math.log2(Math.max(1, tpSize));
   const tpScaleEfficiency = Math.pow(isNvlink ? 0.9 : 0.78, tpLog);
+  // Honest ROCm vLLM kernel efficiency factor vs CUDA Hopper/Blackwell (~0.85x realized HBM efficiency)
+  const rocmEfficiency = gpuSpec.isRocm ? 0.85 : 1.0;
 
   // 1. Batched step memory read in exact SI bytes vs SI bytes/sec (avoids GiB vs decimal GB/s 6.87% bias)
   const stepParamsB = computeBatchedStepParamsB(model, safeB);
   const stepWeightsBytes = stepParamsB * 1e9 * BYTES_PER_WEIGHT[quantization];
-  const kvBytesPerTok = model.kvBytesPerTokenFp16 * KV_SCALE_BY_QUANT[quantization];
+  const kvBytesPerTok = model.kvBytesPerTokenFp16 * resolveKvScale(quantization, kvPrecision);
   const stepKvBytes = kvBytesPerTok * safeCtx * safeB;
 
   // Practical vLLM/SGLang HBM decode bandwidth efficiency ~65% of theoretical peak (TB/s * 1e12 bytes/s)
   const effectiveBwBytesPerSec =
-    gpuSpec.memBandwidthTBs * 1e12 * 0.65 * tpSize * tpScaleEfficiency * quantEfficiency;
+    gpuSpec.memBandwidthTBs * 1e12 * 0.65 * tpSize * tpScaleEfficiency * quantEfficiency * rocmEfficiency;
   const bwStepSec = (stepWeightsBytes + stepKvBytes) / Math.max(1, effectiveBwBytesPerSec);
 
   // 2. Compute step time (2 * activeParamsB GFLOPs per generated token * B tokens)
@@ -226,6 +242,7 @@ export function computeReplicaThroughput(
     0.35 *
     tpSize *
     tpScaleEfficiency *
+    rocmEfficiency *
     (model.architecture === 'moe' ? 0.78 : 1.0);
   const computeStepSec = (safeB * 2 * model.activeParamsB) / Math.max(1, effectiveGflops);
 
@@ -237,11 +254,13 @@ export function computeReplicaThroughput(
   // Prefill is compute-bound (~52% MFU)
   const prefillTokSec = Math.max(
     outputTokSec * 2.5,
-    ((effectiveTflops * 1000 * 0.52 * tpSize * tpScaleEfficiency) / (2 * model.activeParamsB)) *
+    ((effectiveTflops * 1000 * 0.52 * tpSize * tpScaleEfficiency * rocmEfficiency) / (2 * model.activeParamsB)) *
       (model.architecture === 'moe' ? 0.72 : 1.0)
   );
 
-  if (tpSize > 8 && !warning) {
+  if (gpuSpec.isRocm && !warning) {
+    warning = 'AMD ROCm / vLLM (modeled at 0.85x CUDA kernel efficiency) — verify FP8/INT4 kernel parity before cutover.';
+  } else if (tpSize > 8 && !warning) {
     warning = `Requires multi-node (${tpSize}x GPUs) — factor in InfiniBand networking and ops.`;
   } else if (!isNvlink && tpSize >= 4 && !warning) {
     warning = `${tpSize}x PCIe tensor parallelism incurs higher inter-GPU latency than NVLink SXM.`;
@@ -321,24 +340,23 @@ function computeOfferCostAtVolume(
       SERVERLESS_ACTIVE_OVERHEAD;
     const pureComputeHoursPerMonth = (activeSecondsPerDay / 3600) * DAYS_PER_MONTH;
 
-    const peakActiveLoad =
-      dailyOutputTok / (SECONDS_PER_DAY * utilFrac * replicaOutputTokSec) +
-      dailyInputTok / (SECONDS_PER_DAY * utilFrac * replicaPrefillTokSec);
-    const peakReplicas = Math.max(1, Math.ceil(peakActiveLoad));
+    // Include autoscaling overhead in peak replica sizing so required compute hours are never silently capped
+    const peakReplicas = Math.max(1, Math.ceil(activeSecondsPerDay / (SECONDS_PER_DAY * utilFrac)));
 
     // Warm-container idle tail floor across active traffic duty cycle (scaledown_window reality)
     const warmTailHoursPerReplica = utilFrac * HOURS_PER_MONTH * warmFloorFactor;
-    const billedHoursPerReplica = Math.min(
+    const aggregateWarmTailHours = peakReplicas * warmTailHoursPerReplica;
+    const billedReplicaHours = Math.min(
       peakReplicas * HOURS_PER_MONTH,
-      Math.max(pureComputeHoursPerMonth, warmTailHoursPerReplica)
+      Math.max(pureComputeHoursPerMonth, aggregateWarmTailHours)
     );
-    const billedGpuHours = billedHoursPerReplica * tpSize;
+    const billedGpuHours = billedReplicaHours * tpSize;
     const monthlyCost = billedGpuHours * offer.price_per_hour;
 
     return {
       replicas: peakReplicas,
       totalGpus: peakReplicas * tpSize,
-      billedHoursPerMonth: Number(billedHoursPerReplica.toFixed(1)),
+      billedHoursPerMonth: Number(billedReplicaHours.toFixed(1)),
       monthlyCost,
     };
   }
@@ -430,15 +448,22 @@ function buildVllmVerifyCommand(
   quantization: Quantization,
   tpSize: number,
   avgContextTokens: number,
-  peakConcurrency: number
+  peakConcurrency: number,
+  kvPrecision: KvPrecision = 'auto'
 ): string {
-  const quantFlag =
+  const qFlag =
     quantization === 'fp8'
-      ? ' --quantization fp8 --kv-cache-dtype fp8'
+      ? ' --quantization fp8'
       : quantization === 'int4'
-      ? ' --quantization awq_marlin --kv-cache-dtype fp8'
+      ? ' --quantization awq_marlin'
       : '';
-  const serverCmd = `vllm serve ${model.hfRepoId} --tensor-parallel-size ${tpSize} --gpu-memory-utilization 0.90${quantFlag}`;
+  const kvFlag =
+    kvPrecision === 'fp16'
+      ? ''
+      : kvPrecision === 'fp8' || quantization !== 'bf16'
+      ? ' --kv-cache-dtype fp8'
+      : '';
+  const serverCmd = `vllm serve ${model.hfRepoId} --tensor-parallel-size ${tpSize} --gpu-memory-utilization 0.90${qFlag}${kvFlag}`;
   const benchCmd =
     `vllm bench serve --model ${model.hfRepoId} --num-prompts ${Math.max(32, peakConcurrency * 4)}` +
     ` --max-concurrency ${peakConcurrency} --random-input-len ${Math.round(avgContextTokens * 0.75)}` +
@@ -451,6 +476,7 @@ export function calculateBreakEven(
   prices: PricesPayload
 ): CalculationResult {
   const input = sanitizeInput(rawInput);
+  const kvPrecision: KvPrecision = input.kvPrecision ?? 'auto';
   const model = getSelfHostedModel(input.selfHostedModelSlug);
   const apiModel =
     prices.api_models.find((m) => m.id === input.apiModelId) ??
@@ -463,7 +489,8 @@ export function calculateBreakEven(
     model,
     input.quantization,
     input.avgContextTokens,
-    input.peakConcurrency
+    input.peakConcurrency,
+    kvPrecision
   );
   const warmFloorFactor = computeServerlessWarmFloor(vram.weightsGb);
 
@@ -504,7 +531,8 @@ export function calculateBreakEven(
       input.quantization,
       tpSize,
       input.peakConcurrency,
-      input.avgContextTokens
+      input.avgContextTokens,
+      kvPrecision
     );
 
     const costEval = computeOfferCostAtVolume(
@@ -681,7 +709,8 @@ export function calculateBreakEven(
     input.quantization,
     verifyTestOffer?.tpSize ?? 1,
     input.avgContextTokens,
-    input.peakConcurrency
+    input.peakConcurrency,
+    kvPrecision
   );
 
   // Build 40-point chart framing current volume + first crossover
@@ -770,6 +799,9 @@ export function encodeStateToQuery(input: CalculatorInput): string {
   params.set('tokens', String(input.dailyTokensM));
   params.set('util', String(input.utilizationPct));
   params.set('quant', input.quantization);
+  if (input.kvPrecision && input.kvPrecision !== 'auto') {
+    params.set('kv', input.kvPrecision);
+  }
   params.set('cache', String(Math.round(input.cacheHitRate * 100)));
   params.set('in', String(Math.round(input.inputRatio * 100)));
   params.set('ctx', String(input.avgContextTokens));
@@ -803,6 +835,11 @@ export function decodeStateFromQuery(
   const quant = params.get('quant');
   if (quant === 'bf16' || quant === 'fp8' || quant === 'int4') {
     parsed.quantization = quant;
+  }
+
+  const kv = params.get('kv');
+  if (kv === 'auto' || kv === 'fp16' || kv === 'fp8') {
+    parsed.kvPrecision = kv;
   }
 
   const cache = params.get('cache');

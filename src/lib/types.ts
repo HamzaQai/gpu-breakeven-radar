@@ -1,5 +1,6 @@
 export type GpuSlug =
   | 'b200'
+  | 'mi300x'
   | 'h200-sxm'
   | 'h100-sxm'
   | 'h100-pcie'
@@ -19,6 +20,7 @@ export type ProviderId =
 export type BillingMode = 'dedicated_hourly' | 'serverless_per_sec';
 export type SourceType = 'live_api' | 'verified_list';
 export type Quantization = 'bf16' | 'fp8' | 'int4';
+export type KvPrecision = 'auto' | 'fp16' | 'fp8';
 
 export interface GpuOffer {
   id: string;
@@ -92,6 +94,7 @@ export interface GpuHardwareSpec {
   interconnect: string;
   maxTpPerNode: number;
   tdpWatts: number;
+  isRocm?: boolean;
   bestFor: string;
 }
 
@@ -135,6 +138,8 @@ export interface CalculatorInput {
   utilizationPct: number;
   /** Weight & KV quantization level */
   quantization: Quantization;
+  /** Optional explicit KV-cache dtype override ('auto' derives from quantization: FP16 for BF16, FP8 for FP8/INT4) */
+  kvPrecision?: KvPrecision;
   /** Average active context length per concurrent request (tokens) */
   avgContextTokens: number;
   /** Peak concurrent active requests */

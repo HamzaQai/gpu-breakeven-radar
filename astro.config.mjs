@@ -7,6 +7,6 @@ export default defineConfig({
   trailingSlash: 'never',
   integrations: [preact()],
   build: {
-    format: 'directory',
+    format: 'file',
   },
 });
