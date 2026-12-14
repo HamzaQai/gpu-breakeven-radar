@@ -994,3 +994,152 @@ export function computeVramGpuMatrix(
     return ca - cb;
   });
 }
+
+function buildVllmArgsList(
+  model: SelfHostedModelSpec,
+  tpSize: number,
+  maxModelLen: number,
+  quantization: Quantization,
+  kvPrecision: KvPrecision = 'auto'
+): string[] {
+  const args = [
+    model.hfRepoId,
+    '--tensor-parallel-size',
+    String(tpSize),
+    '--max-model-len',
+    String(maxModelLen),
+    '--gpu-memory-utilization',
+    '0.90',
+  ];
+  if (quantization === 'fp8') {
+    args.push('--quantization', 'fp8');
+  } else if (quantization === 'int4') {
+    args.push('--quantization', 'awq_marlin');
+  }
+  if (kvPrecision !== 'fp16' && (kvPrecision === 'fp8' || quantization !== 'bf16')) {
+    args.push('--kv-cache-dtype', 'fp8');
+  }
+  return args;
+}
+
+/**
+ * Deterministic Docker Compose deployment manifest for the calculated vLLM cluster.
+ * Automatically adapts runtime config for NVIDIA CUDA vs. AMD ROCm (MI300X).
+ */
+export function buildDockerComposeYaml(params: {
+  model: SelfHostedModelSpec;
+  gpuSpec: GpuHardwareSpec;
+  tpSize: number;
+  maxModelLen: number;
+  quantization: Quantization;
+  kvPrecision?: KvPrecision;
+  providerName?: string;
+  hourlyRatePerGpu?: number;
+}): string {
+  const { model, gpuSpec, tpSize, maxModelLen, quantization, kvPrecision = 'auto', providerName, hourlyRatePerGpu } = params;
+  const vllmArgs = buildVllmArgsList(model, tpSize, maxModelLen, quantization, kvPrecision);
+  const fleetHr = hourlyRatePerGpu ? `$${(tpSize * hourlyRatePerGpu).toFixed(2)}/hr` : 'live cloud rate';
+  const isRocm = Boolean(gpuSpec.isRocm);
+  const image = isRocm ? 'rocm/vllm:latest' : 'vllm/vllm-openai:latest';
+
+  const lines = [
+    `# Generated via https://gpubreakeven.dev`,
+    `# Topology: ${tpSize}x ${gpuSpec.shortName}${providerName ? ` (${providerName}, ${fleetHr})` : ''} · ${model.name} (${quantization.toUpperCase()})`,
+    `services:`,
+    `  vllm:`,
+    `    image: ${image}`,
+    `    ipc: host`,
+    `    ports:`,
+    `      - "8000:8000"`,
+    `    environment:`,
+    `      - HF_TOKEN=\${HF_TOKEN:-}`,
+    ...(isRocm
+      ? [
+          `      - HIP_VISIBLE_DEVICES=${Array.from({ length: tpSize }, (_, i) => i).join(',')}`,
+          `    devices:`,
+          `      - /dev/kfd:/dev/kfd`,
+          `      - /dev/dri:/dev/dri`,
+          `    group_add:`,
+          `      - video`,
+          `    security_opt:`,
+          `      - seccomp:unconfined`,
+        ]
+      : [
+          `    deploy:`,
+          `      resources:`,
+          `        reservations:`,
+          `          devices:`,
+          `            - driver: nvidia`,
+          `              count: ${tpSize}`,
+          `              capabilities: [gpu]`,
+        ]),
+    `    volumes:`,
+    `      - hf-cache:/root/.cache/huggingface`,
+    `    command:`,
+    ...vllmArgs.map((a) => `      - "${a}"`),
+    `volumes:`,
+    `  hf-cache:`,
+  ];
+  return lines.join('\n');
+}
+
+const SKYPILOT_ACCEL_MAP: Record<GpuSlug, string> = {
+  b200: 'B200',
+  mi300x: 'MI300X',
+  'h200-sxm': 'H200',
+  'h100-sxm': 'H100',
+  'h100-pcie': 'H100',
+  'a100-80gb': 'A100-80GB',
+  l40s: 'L40S',
+  'rtx-5090': 'RTX5090',
+  'rtx-4090': 'RTX4090',
+};
+
+/**
+ * Deterministic SkyPilot YAML manifest for 1-command multi-cloud GPU launch (`sky launch`).
+ */
+export function buildSkyPilotYaml(params: {
+  model: SelfHostedModelSpec;
+  gpuSpec: GpuHardwareSpec;
+  tpSize: number;
+  maxModelLen: number;
+  quantization: Quantization;
+  kvPrecision?: KvPrecision;
+  providerName?: string;
+  hourlyRatePerGpu?: number;
+}): string {
+  const { model, gpuSpec, tpSize, maxModelLen, quantization, kvPrecision = 'auto', providerName, hourlyRatePerGpu } = params;
+  const accel = SKYPILOT_ACCEL_MAP[gpuSpec.slug] ?? gpuSpec.shortName;
+  const vllmArgs = buildVllmArgsList(model, tpSize, maxModelLen, quantization, kvPrecision).join(' ');
+  const fleetHr = hourlyRatePerGpu ? `$${(tpSize * hourlyRatePerGpu).toFixed(2)}/hr` : 'live cloud rate';
+  const cloudHint =
+    providerName?.toLowerCase().includes('runpod')
+      ? 'runpod'
+      : providerName?.toLowerCase().includes('lambda')
+      ? 'lambda'
+      : providerName?.toLowerCase().includes('vast')
+      ? 'vast'
+      : 'runpod';
+
+  return [
+    `# Generated via https://gpubreakeven.dev`,
+    `# Topology: ${tpSize}x ${gpuSpec.shortName}${providerName ? ` (${providerName}, ${fleetHr})` : ''} · ${model.name} (${quantization.toUpperCase()})`,
+    `# Launch: sky launch -c vllm-${model.slug} skypilot.yaml --env HF_TOKEN`,
+    `name: vllm-${model.slug}`,
+    ``,
+    `resources:`,
+    `  cloud: ${cloudHint}`,
+    `  accelerators: ${accel}:${tpSize}`,
+    `  ports: 8000`,
+    `  disk_size: 256`,
+    ``,
+    `envs:`,
+    `  HF_TOKEN: ""`,
+    ``,
+    `setup: |`,
+    `  pip install -U vllm`,
+    ``,
+    `run: |`,
+    `  vllm serve ${vllmArgs} --host 0.0.0.0 --port 8000`,
+  ].join('\n');
+}

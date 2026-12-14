@@ -20,8 +20,8 @@ export default function BreakEvenChart({ result }: Props) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const width = 720;
-  const height = 224;
-  const pad = { top: 22, right: 18, bottom: 30, left: 58 };
+  const height = 202;
+  const pad = { top: 20, right: 16, bottom: 26, left: 56 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 

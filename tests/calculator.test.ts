@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_CALCULATOR_INPUT,
+  buildDockerComposeYaml,
+  buildSkyPilotYaml,
   calculateBreakEven,
   computeApiMonthlyCost,
   computeBatchedStepParamsB,
@@ -378,5 +380,48 @@ describe('Edge-Case Resilience', () => {
     expect(a100Row!.tpSize).toBe(4);
     expect(a100Row!.requiredVramGb).toBeGreaterThan(180);
     expect(matrix.findIndex((g) => g.spec.slug === 'a100-80gb')).toBeGreaterThan(0);
+  });
+
+  it('generates deterministic Docker Compose (CUDA & ROCm) and SkyPilot YAML with gpubreakeven.dev attribution', () => {
+    const llama = getSelfHostedModel('llama-3-3-70b');
+    const rocmCompose = buildDockerComposeYaml({
+      model: llama,
+      gpuSpec: GPU_SPECS['mi300x'],
+      tpSize: 1,
+      maxModelLen: 8192,
+      quantization: 'fp8',
+      kvPrecision: 'auto',
+      providerName: 'RunPod',
+      hourlyRatePerGpu: 2.39,
+    });
+    expect(rocmCompose).toContain('# Generated via https://gpubreakeven.dev');
+    expect(rocmCompose).toContain('rocm/vllm:latest');
+    expect(rocmCompose).toContain('/dev/kfd:/dev/kfd');
+    expect(rocmCompose).toContain('--quantization');
+
+    const cudaCompose = buildDockerComposeYaml({
+      model: llama,
+      gpuSpec: GPU_SPECS['h200-sxm'],
+      tpSize: 2,
+      maxModelLen: 8192,
+      quantization: 'fp8',
+    });
+    expect(cudaCompose).toContain('vllm/vllm-openai:latest');
+    expect(cudaCompose).toContain('driver: nvidia');
+    expect(cudaCompose).toContain('count: 2');
+
+    const skyYaml = buildSkyPilotYaml({
+      model: llama,
+      gpuSpec: GPU_SPECS['mi300x'],
+      tpSize: 1,
+      maxModelLen: 8192,
+      quantization: 'fp8',
+      providerName: 'RunPod',
+      hourlyRatePerGpu: 2.39,
+    });
+    expect(skyYaml).toContain('# Generated via https://gpubreakeven.dev');
+    expect(skyYaml).toContain('cloud: runpod');
+    expect(skyYaml).toContain('accelerators: MI300X:1');
+    expect(skyYaml).toContain('vllm serve ');
   });
 });

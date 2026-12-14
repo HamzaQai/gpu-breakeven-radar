@@ -6,6 +6,8 @@ import {
 } from '../lib/affiliates';
 import {
   DEFAULT_CALCULATOR_INPUT,
+  buildDockerComposeYaml,
+  buildSkyPilotYaml,
   calculateBreakEven,
   decodeStateFromQuery,
   encodeStateToQuery,
@@ -20,7 +22,7 @@ import type {
   Quantization,
 } from '../lib/types';
 import BreakEvenChart from './BreakEvenChart';
-import ProviderBadge, { GpuChipBadge, ParadigmIcon } from './ProviderBadge';
+import ProviderBadge, { GpuChipBadge, ParadigmIcon, SelectChevron } from './ProviderBadge';
 
 interface Props {
   prices: PricesPayload;
@@ -88,7 +90,7 @@ export default function CalculatorApp({
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
   const [showAllOffers, setShowAllOffers] = useState<boolean>(false);
   const [presetPulse, setPresetPulse] = useState<boolean>(false);
-  const [copiedState, setCopiedState] = useState<'none' | 'url' | 'md' | 'vllm'>('none');
+  const [copiedState, setCopiedState] = useState<'none' | 'url' | 'md' | 'vllm' | 'docker' | 'skypilot'>('none');
   const activePresetSpec = useMemo(
     () => WORKLOAD_PRESETS.find((w) => w.id === activePreset) ?? null,
     [activePreset]
@@ -228,6 +230,29 @@ export default function CalculatorApp({
     }
   };
 
+  const handleCopyDeployYaml = async (kind: 'docker' | 'skypilot') => {
+    const target = result.verifyTestOffer ?? result.bestDedicated ?? result.winningOffer;
+    if (!target) return;
+    const payload = {
+      model: result.model,
+      gpuSpec: target.gpuSpec,
+      tpSize: target.tpSize,
+      maxModelLen: input.avgContextTokens,
+      quantization: input.quantization,
+      kvPrecision: input.kvPrecision ?? 'auto',
+      providerName: target.offer.provider_name,
+      hourlyRatePerGpu: target.offer.price_per_hour,
+    };
+    const yaml = kind === 'docker' ? buildDockerComposeYaml(payload) : buildSkyPilotYaml(payload);
+    try {
+      await navigator.clipboard.writeText(yaml);
+      setCopiedState(kind);
+      setTimeout(() => setCopiedState('none'), 2200);
+    } catch {
+      window.prompt(kind === 'docker' ? 'Copy docker-compose.yml:' : 'Copy skypilot.yaml:', yaml);
+    }
+  };
+
   const handleCopyMarkdown = async () => {
     const qs = encodeStateToQuery({ ...input, preferredGpuSlug: gpuFilter });
     const shareUrl =
@@ -330,17 +355,9 @@ export default function CalculatorApp({
 
   return (
     <div>
-      {/* 2027 REAL-WORLD WORKLOAD PRESETS STRIP (1-Click Above Calculator) */}
+      {/* 2027 REAL-WORLD WORKLOAD PRESETS STRIP (Compact 1-Click Row Above Calculator) */}
       <div class="workload-preset-wrap">
-        <div class="workload-preset-head">
-          <span class="control-label mono" style={{ fontSize: '0.73rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            1-Click Real-World Workload Presets
-          </span>
-          <span class="panel-sub">
-            Pre-fills realistic daily volume, input/output ratio, prompt caching &amp; duty cycle
-          </span>
-        </div>
-        <div class="workload-preset-strip" role="group" aria-label="Real-world workload presets">
+        <div class="workload-preset-strip" role="group" aria-label="1-Click Real-World Workload Presets">
           {WORKLOAD_PRESETS.map((p) => (
             <button
               key={p.id}
@@ -398,19 +415,22 @@ export default function CalculatorApp({
                   {result.model.totalParamsB}B{result.model.architecture === 'moe' ? ` / ${result.model.activeParamsB}B act.` : ''}
                 </span>
               </div>
-              <select
-                id="self-hosted-model"
-                name="selfHostedModelSlug"
-                class="select-input"
-                value={input.selfHostedModelSlug}
-                onChange={(e) => handleModelChange((e.target as HTMLSelectElement).value)}
-              >
-                {SELF_HOSTED_MODELS.map((m) => (
-                  <option key={m.slug} value={m.slug}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
+              <span class="select-wrap">
+                <select
+                  id="self-hosted-model"
+                  name="selfHostedModelSlug"
+                  class="select-input"
+                  value={input.selfHostedModelSlug}
+                  onChange={(e) => handleModelChange((e.target as HTMLSelectElement).value)}
+                >
+                  {SELF_HOSTED_MODELS.map((m) => (
+                    <option key={m.slug} value={m.slug}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+                <SelectChevron />
+              </span>
             </div>
 
             <div class="control-group">
@@ -422,28 +442,31 @@ export default function CalculatorApp({
                   ${result.apiModel.input_per_1m}/${result.apiModel.output_per_1m}
                 </span>
               </div>
-              <select
-                id="api-benchmark-model"
-                name="apiModelId"
-                class="select-input"
-                value={result.apiModel.id}
-                onChange={(e) => updateField('apiModelId', (e.target as HTMLSelectElement).value)}
-              >
-                <optgroup label="Same-Class Open-Weight Hosted APIs (Apples-to-Apples)">
-                  {openWeightApis.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.display_name} (${m.input_per_1m} in / ${m.output_per_1m} out)
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Proprietary Frontier APIs (Cross-Tier Cost Comparison)">
-                  {proprietaryApis.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.display_name} (${m.input_per_1m} in / ${m.output_per_1m} out)
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
+              <span class="select-wrap">
+                <select
+                  id="api-benchmark-model"
+                  name="apiModelId"
+                  class="select-input"
+                  value={result.apiModel.id}
+                  onChange={(e) => updateField('apiModelId', (e.target as HTMLSelectElement).value)}
+                >
+                  <optgroup label="Same-Class Open-Weight Hosted APIs (Apples-to-Apples)">
+                    {openWeightApis.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.display_name} (${m.input_per_1m} in / ${m.output_per_1m} out)
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Proprietary Frontier APIs (Cross-Tier Cost Comparison)">
+                    {proprietaryApis.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.display_name} (${m.input_per_1m} in / ${m.output_per_1m} out)
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+                <SelectChevron />
+              </span>
             </div>
 
             {/* 2. Daily Volume & Prompt Cache */}
@@ -611,22 +634,25 @@ export default function CalculatorApp({
                       </label>
                       <span class="control-value">{(input.avgContextTokens / 1024).toFixed(0)}k</span>
                     </div>
-                    <select
-                      id="ctx-input"
-                      name="avgContextTokens"
-                      class="select-input mono"
-                      value={input.avgContextTokens}
-                      onChange={(e) =>
-                        updateField('avgContextTokens', Number((e.target as HTMLSelectElement).value))
-                      }
-                    >
-                      <option value={2048}>2,048 tok</option>
-                      <option value={4096}>4,096 tok</option>
-                      <option value={8192}>8,192 tok</option>
-                      <option value={16384}>16,384 tok</option>
-                      <option value={32768}>32,768 tok</option>
-                      <option value={65536}>65,536 tok</option>
-                    </select>
+                    <span class="select-wrap">
+                      <select
+                        id="ctx-input"
+                        name="avgContextTokens"
+                        class="select-input mono"
+                        value={input.avgContextTokens}
+                        onChange={(e) =>
+                          updateField('avgContextTokens', Number((e.target as HTMLSelectElement).value))
+                        }
+                      >
+                        <option value={2048}>2,048 tok</option>
+                        <option value={4096}>4,096 tok</option>
+                        <option value={8192}>8,192 tok</option>
+                        <option value={16384}>16,384 tok</option>
+                        <option value={32768}>32,768 tok</option>
+                        <option value={65536}>65,536 tok</option>
+                      </select>
+                      <SelectChevron />
+                    </span>
                   </div>
 
                   <div>
@@ -721,12 +747,14 @@ export default function CalculatorApp({
                     )}
                   </div>
                   <h2 class="verdict-headline">{result.headlineSummary}</h2>
-                  <p class="verdict-sub">{result.subHeadline}</p>
-                  {result.serverlessFlipMarginPct !== null && result.serverlessFlipNextLabel && (
-                    <p class="verdict-sub mono" style={{ marginTop: '4px', fontSize: '0.73rem', color: 'var(--warn-text)' }}>
-                      Sensitivity: +{result.serverlessFlipMarginPct}% extra serverless idle/cold overhead flips winner to {result.serverlessFlipNextLabel}.
-                    </p>
-                  )}
+                  <p class="verdict-sub">
+                    {result.subHeadline}
+                    {result.serverlessFlipMarginPct !== null && result.serverlessFlipNextLabel && (
+                      <span class="mono" style={{ color: 'var(--warn-text)', marginLeft: '6px' }}>
+                        (+{result.serverlessFlipMarginPct}% overhead flips to {result.serverlessFlipNextLabel})
+                      </span>
+                    )}
+                  </p>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px', maxWidth: '100%' }}>
@@ -792,28 +820,34 @@ export default function CalculatorApp({
                 );
               })()}
 
-              {/* Honest 1-Hour Throughput Verification Strip */}
+              {/* Honest 1-Hour Verification + 1-Click Docker Compose / SkyPilot YAML Strip */}
               {result.verifyTestOffer && verifyOutbound && (
-                <div class="vllm-strip" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                <div class="vllm-strip" style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
                   <span>
-                    <strong style={{ color: 'var(--text)' }}>Verify ~{result.verifyTestOffer.replicaOutputTokSec.toLocaleString('en-US')} est. tok/s on real silicon:</strong>{' '}
-                    1-hour {result.verifyTestOffer.tpSize}x {result.verifyTestOffer.gpuSpec.shortName} test on{' '}
+                    <strong style={{ color: 'var(--text)' }}>Deploy / bench ({result.verifyTestOffer.tpSize}x {result.verifyTestOffer.gpuSpec.shortName}):</strong>{' '}
+                    ~{result.verifyTestOffer.replicaOutputTokSec.toLocaleString('en-US')} est. tok/s &middot; 1h on{' '}
                     {result.verifyTestOffer.offer.provider_name} &asymp;{' '}
-                    <span class="mono" style={{ color: 'var(--text)', fontWeight: 600 }}>
+                    <span class="mono" style={{ color: 'var(--text)', fontWeight: 600, whiteSpace: 'nowrap' }}>
                       ${(result.verifyTestOffer.tpSize * result.verifyTestOffer.offer.price_per_hour).toFixed(2)}
                     </span>
                   </span>
-                  <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <button type="button" class="btn btn-sm" style={{ padding: '4px 10px', fontSize: '0.73rem' }} onClick={handleCopyVllm}>
-                      {copiedState === 'vllm' ? 'Copied vLLM cmd' : 'Copy vLLM bench cmd'}
+                  <span style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <button type="button" class="btn btn-xs" onClick={handleCopyVllm}>
+                      {copiedState === 'vllm' ? 'Copied vLLM' : 'Copy vLLM cmd'}
+                    </button>
+                    <button type="button" class="btn btn-xs" onClick={() => handleCopyDeployYaml('docker')}>
+                      {copiedState === 'docker' ? 'Copied Docker YAML' : 'Copy Docker Compose'}
+                    </button>
+                    <button type="button" class="btn btn-xs" onClick={() => handleCopyDeployYaml('skypilot')}>
+                      {copiedState === 'skypilot' ? 'Copied SkyPilot YAML' : 'Copy SkyPilot YAML'}
                     </button>
                     <a
                       href={verifyOutbound.href}
                       target="_blank"
                       rel={verifyOutbound.rel}
-                      style={{ color: 'var(--win-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                      style={{ color: 'var(--win-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
                     >
-                      1h test pod &rarr;
+                      1h test pod&nbsp;&rarr;
                     </a>
                   </span>
                 </div>
@@ -1061,42 +1095,48 @@ export default function CalculatorApp({
                 >
                   Serverless
                 </button>
-                <select
-                  id="gpu-filter-select"
-                  name="gpuFilter"
-                  aria-label="Filter by GPU model"
-                  class="select-input select-compact"
-                  value={gpuFilter}
-                  onChange={(e) => {
-                    setGpuFilter((e.target as HTMLSelectElement).value as GpuSlug | 'all');
-                    setShowAllOffers(false);
-                  }}
-                >
-                  <option value="all">All GPUs</option>
-                  {GPU_LIST.map((g) => (
-                    <option key={g.slug} value={g.slug}>
-                      {g.shortName} ({g.vramGb}GB)
-                    </option>
-                  ))}
-                </select>
-                <select
-                  id="mobile-sort-select"
-                  name="mobileSort"
-                  aria-label="Sort offers"
-                  class="select-input select-compact mobile-sort-select"
-                  value={`${sortField}:${sortAsc ? 'asc' : 'desc'}`}
-                  onChange={(e) => {
-                    const [field, dir] = (e.target as HTMLSelectElement).value.split(':') as [SortField, 'asc' | 'desc'];
-                    setSortField(field);
-                    setSortAsc(dir === 'asc');
-                  }}
-                >
-                  <option value="monthlyCost:asc">Sort: Est. Monthly (Low &rarr; High)</option>
-                  <option value="monthlyCost:desc">Sort: Est. Monthly (High &rarr; Low)</option>
-                  <option value="price_per_hour:asc">Sort: $/GPU-hr (Low &rarr; High)</option>
-                  <option value="effectiveCostPer1MTokens:asc">Sort: Eff. $/1M (Low &rarr; High)</option>
-                  <option value="breakEvenDailyTokensM:asc">Sort: Break-Even (Earliest)</option>
-                </select>
+                <span class="select-wrap select-wrap-compact">
+                  <select
+                    id="gpu-filter-select"
+                    name="gpuFilter"
+                    aria-label="Filter by GPU model"
+                    class="select-input select-compact"
+                    value={gpuFilter}
+                    onChange={(e) => {
+                      setGpuFilter((e.target as HTMLSelectElement).value as GpuSlug | 'all');
+                      setShowAllOffers(false);
+                    }}
+                  >
+                    <option value="all">All GPUs</option>
+                    {GPU_LIST.map((g) => (
+                      <option key={g.slug} value={g.slug}>
+                        {g.shortName} ({g.vramGb}GB)
+                      </option>
+                    ))}
+                  </select>
+                  <SelectChevron />
+                </span>
+                <span class="select-wrap select-wrap-compact mobile-sort-wrap">
+                  <select
+                    id="mobile-sort-select"
+                    name="mobileSort"
+                    aria-label="Sort offers"
+                    class="select-input select-compact mobile-sort-select"
+                    value={`${sortField}:${sortAsc ? 'asc' : 'desc'}`}
+                    onChange={(e) => {
+                      const [field, dir] = (e.target as HTMLSelectElement).value.split(':') as [SortField, 'asc' | 'desc'];
+                      setSortField(field);
+                      setSortAsc(dir === 'asc');
+                    }}
+                  >
+                    <option value="monthlyCost:asc">Sort: Monthly (Low &rarr; High)</option>
+                    <option value="monthlyCost:desc">Sort: Monthly (High &rarr; Low)</option>
+                    <option value="price_per_hour:asc">Sort: $/GPU-hr (Low &rarr; High)</option>
+                    <option value="effectiveCostPer1MTokens:asc">Sort: Eff. $/1M (Low &rarr; High)</option>
+                    <option value="breakEvenDailyTokensM:asc">Sort: Break-Even (Earliest)</option>
+                  </select>
+                  <SelectChevron />
+                </span>
               </div>
             </div>
 
@@ -1307,6 +1347,46 @@ export default function CalculatorApp({
         <span class="mono">
           <a href="/methodology">Methodology</a> &middot; <a href="/legal">Legal Notice</a>
         </span>
+      </div>
+
+      {/* Compact Sticky Bottom Verdict Bar on Mobile (<= 900px) */}
+      <div class="mobile-sticky-verdict" role="region" aria-label="Live verdict summary">
+        <div class="mobile-sticky-info">
+          <span class="mobile-sticky-winner">
+            {result.winningOffer ? result.winnerLabel : `${result.apiModel.display_name} API`}
+          </span>
+          <span class="mobile-sticky-meta mono">
+            {result.winningOffer ? (
+              <>
+                <strong>{fmtUsd(result.winningOffer.monthlyCost)}/mo</strong>
+                {result.winningOffer.monthlySavingsVsApi > 0 && (
+                  <span style={{ color: 'var(--win-text)', marginLeft: '6px' }}>
+                    -{fmtUsd(result.winningOffer.monthlySavingsVsApi)} (-{Math.abs(result.winningOffer.savingsPctVsApi).toFixed(0)}%)
+                  </span>
+                )}
+              </>
+            ) : (
+              <strong>{fmtUsd(result.apiMonthlyCost)}/mo · API wins</strong>
+            )}
+          </span>
+        </div>
+        {result.winningOffer && winnerOutbound ? (
+          <a
+            href={winnerOutbound.href}
+            target="_blank"
+            rel={winnerOutbound.rel}
+            class={`btn btn-sm ${winnerIsNeutral ? 'btn-primary' : 'btn-win'}`}
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+          >
+            {winnerIsNeutral
+              ? `View ${result.winningOffer.offer.provider_name}\u00A0→`
+              : `Rent on ${result.winningOffer.offer.provider_name}\u00A0→`}
+          </a>
+        ) : (
+          <a href="#calc-controls" class="btn btn-sm btn-primary" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+            Tune inputs&nbsp;&uarr;
+          </a>
+        )}
       </div>
     </div>
   );

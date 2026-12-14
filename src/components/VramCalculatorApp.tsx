@@ -6,13 +6,15 @@ import {
 } from '../lib/affiliates';
 import {
   HOURS_PER_MONTH,
+  buildDockerComposeYaml,
+  buildSkyPilotYaml,
   computeVramBreakdown,
   computeVramGpuMatrix,
   encodeStateToQuery,
 } from '../lib/calculator';
 import { SELF_HOSTED_MODELS, getSelfHostedModel } from '../lib/catalog';
 import type { KvPrecision, PricesPayload, Quantization, SelfHostedModelSpec } from '../lib/types';
-import ProviderBadge, { GpuChipBadge } from './ProviderBadge';
+import ProviderBadge, { GpuChipBadge, SelectChevron } from './ProviderBadge';
 
 interface Props {
   prices: PricesPayload;
@@ -34,7 +36,7 @@ export default function VramCalculatorApp({ prices }: Props) {
   const [kvPrecision, setKvPrecision] = useState<KvPrecision>('auto');
   const [contextTokens, setContextTokens] = useState<number>(8192);
   const [concurrency, setConcurrency] = useState<number>(16);
-  const [copiedCmd, setCopiedCmd] = useState<boolean>(false);
+  const [copiedCmd, setCopiedCmd] = useState<'none' | 'vllm' | 'docker' | 'skypilot'>('none');
 
   const activeModel: SelfHostedModelSpec = useMemo(() => {
     if (mode === 'catalog') return getSelfHostedModel(modelSlug);
@@ -108,10 +110,33 @@ export default function VramCalculatorApp({ prices }: Props) {
   const handleCopyCmd = async () => {
     try {
       await navigator.clipboard.writeText(vllmCmd);
-      setCopiedCmd(true);
-      setTimeout(() => setCopiedCmd(false), 2000);
+      setCopiedCmd('vllm');
+      setTimeout(() => setCopiedCmd('none'), 2000);
     } catch {
       // Ignore clipboard failure
+    }
+  };
+
+  const handleCopyYaml = async (kind: 'docker' | 'skypilot') => {
+    if (!bestFit) return;
+    const tp = bestFit.cheapest?.offerTp ?? bestFit.tpSize;
+    const payload = {
+      model: activeModel,
+      gpuSpec: bestFit.spec,
+      tpSize: tp,
+      maxModelLen: contextTokens,
+      quantization,
+      kvPrecision,
+      providerName: bestFit.cheapest?.offer.provider_name,
+      hourlyRatePerGpu: bestFit.cheapest?.offer.price_per_hour,
+    };
+    const yaml = kind === 'docker' ? buildDockerComposeYaml(payload) : buildSkyPilotYaml(payload);
+    try {
+      await navigator.clipboard.writeText(yaml);
+      setCopiedCmd(kind);
+      setTimeout(() => setCopiedCmd('none'), 2000);
+    } catch {
+      window.prompt(kind === 'docker' ? 'Copy docker-compose.yml:' : 'Copy skypilot.yaml:', yaml);
     }
   };
 
@@ -182,19 +207,22 @@ export default function VramCalculatorApp({ prices }: Props) {
                 </label>
                 <span class="control-value">{activeModel.totalParamsB}B</span>
               </div>
-              <select
-                id="vram-model-select"
-                name="vramModel"
-                class="select-input"
-                value={modelSlug}
-                onChange={(e) => setModelSlug((e.target as HTMLSelectElement).value)}
-              >
-                {SELF_HOSTED_MODELS.map((m) => (
-                  <option key={m.slug} value={m.slug}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
+              <span class="select-wrap">
+                <select
+                  id="vram-model-select"
+                  name="vramModel"
+                  class="select-input"
+                  value={modelSlug}
+                  onChange={(e) => setModelSlug((e.target as HTMLSelectElement).value)}
+                >
+                  {SELF_HOSTED_MODELS.map((m) => (
+                    <option key={m.slug} value={m.slug}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+                <SelectChevron />
+              </span>
               <div class="range-ticks" style={{ marginTop: '5px' }}>
                 <span>{activeModel.kvArchitectureNote}</span>
               </div>
@@ -303,21 +331,24 @@ export default function VramCalculatorApp({ prices }: Props) {
               </label>
               <span class="control-value">{(contextTokens / 1024).toFixed(0)}k tokens</span>
             </div>
-            <select
-              id="vram-ctx-select"
-              name="contextTokens"
-              class="select-input mono"
-              value={contextTokens}
-              onChange={(e) => setContextTokens(Number((e.target as HTMLSelectElement).value))}
-            >
-              <option value={2048}>2,048 tokens (2k)</option>
-              <option value={4096}>4,096 tokens (4k)</option>
-              <option value={8192}>8,192 tokens (8k)</option>
-              <option value={16384}>16,384 tokens (16k)</option>
-              <option value={32768}>32,768 tokens (32k)</option>
-              <option value={65536}>65,536 tokens (64k)</option>
-              <option value={131072}>131,072 tokens (128k)</option>
-            </select>
+            <span class="select-wrap">
+              <select
+                id="vram-ctx-select"
+                name="contextTokens"
+                class="select-input mono"
+                value={contextTokens}
+                onChange={(e) => setContextTokens(Number((e.target as HTMLSelectElement).value))}
+              >
+                <option value={2048}>2,048 tokens (2k)</option>
+                <option value={4096}>4,096 tokens (4k)</option>
+                <option value={8192}>8,192 tokens (8k)</option>
+                <option value={16384}>16,384 tokens (16k)</option>
+                <option value={32768}>32,768 tokens (32k)</option>
+                <option value={65536}>65,536 tokens (64k)</option>
+                <option value={131072}>131,072 tokens (128k)</option>
+              </select>
+              <SelectChevron />
+            </span>
           </div>
 
           <div class="control-group">
@@ -424,9 +455,17 @@ export default function VramCalculatorApp({ prices }: Props) {
               <code class="mono" style={{ fontSize: '0.73rem', color: 'var(--text)', wordBreak: 'break-all' }}>
                 {vllmCmd}
               </code>
-              <button type="button" class="btn btn-sm" style={{ flexShrink: 0 }} onClick={handleCopyCmd}>
-                {copiedCmd ? 'Copied vLLM cmd' : 'Copy vLLM serve'}
-              </button>
+              <span style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', flexShrink: 0 }}>
+                <button type="button" class="btn btn-xs" onClick={handleCopyCmd}>
+                  {copiedCmd === 'vllm' ? 'Copied vLLM' : 'Copy vLLM serve'}
+                </button>
+                <button type="button" class="btn btn-xs" onClick={() => handleCopyYaml('docker')}>
+                  {copiedCmd === 'docker' ? 'Copied Docker YAML' : 'Copy Docker Compose'}
+                </button>
+                <button type="button" class="btn btn-xs" onClick={() => handleCopyYaml('skypilot')}>
+                  {copiedCmd === 'skypilot' ? 'Copied SkyPilot YAML' : 'Copy SkyPilot YAML'}
+                </button>
+              </span>
             </div>
           </div>
 
