@@ -15,6 +15,7 @@ export function getAllStaticRoutes(): string[] {
     '/vram-calculator',
     '/prices',
     '/methodology',
+    '/legal',
     ...GPU_PAGES.map((p) => `/gpu/${p.slug}`),
     ...BREAKEVEN_PAGES.map((p) => `/breakeven/${p.slug}`),
     ...COMPARE_PAGES.map((p) => `/compare/${p.slug}`),

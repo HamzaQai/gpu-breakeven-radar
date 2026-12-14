@@ -49,6 +49,7 @@ describe('Programmatic SEO & Super Board Affiliate Honesty Guard', () => {
     expect(routes.length).toBeGreaterThanOrEqual(55);
     expect(routes.length).toBeLessThanOrEqual(75);
     expect(routes).toContain('/vram-calculator');
+    expect(routes).toContain('/legal');
     expect(GPU_PAGES.length).toBe(9);
     expect(BREAKEVEN_PAGES.length).toBeGreaterThanOrEqual(24);
     expect(COMPARE_PAGES.length).toBeGreaterThanOrEqual(22);

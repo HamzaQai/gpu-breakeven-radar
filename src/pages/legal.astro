@@ -1,0 +1,86 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { LIVE_PRICES } from '../lib/prices-data';
+import { getDisclosureText } from '../lib/affiliates';
+
+const legalJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Legal Notice, Publisher & Affiliate Disclosure — GPU Break-Even Radar',
+  url: 'https://gpubreakeven.dev/legal',
+  publisher: {
+    '@type': 'Organization',
+    name: 'IntelliaCore (Hamza Qaissi — Entrepreneur Individuel)',
+    email: 'contact@intelliacore.fr',
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Puteaux',
+      postalCode: '92800',
+      addressCountry: 'FR',
+    },
+  },
+};
+---
+
+<BaseLayout
+  title="Legal Notice, Publisher & Affiliate Disclosure — GPU Break-Even Radar"
+  description="Official publisher imprint (IntelliaCore / Hamza Qaissi, SIREN 943 851 030), hosting information (Cloudflare Pages), GDPR zero-PII privacy notice, and FTC/EU affiliate disclosure for gpubreakeven.dev."
+  canonicalPath="/legal"
+  jsonLd={legalJsonLd}
+  generatedAtUtc={LIVE_PRICES.generated_at_utc}
+>
+  <section class="hero-compact">
+    <div class="container">
+      <div class="eyebrow mono">LEGAL IMPRINT &amp; COMPLIANCE</div>
+      <h1>Legal Notice &amp; Publisher Information</h1>
+      <p class="hero-lead">
+        Statutory publisher details (LCEN / EU), hosting provider, zero-PII privacy architecture, and FTC/EU affiliate transparency for <strong>gpubreakeven.dev</strong>.
+      </p>
+    </div>
+  </section>
+
+  <section class="calc-section">
+    <div class="container prose">
+      <h2>1. Publisher / Éditeur</h2>
+      <ul>
+        <li><strong>Publisher / Éditeur :</strong> Hamza Qaissi — Entrepreneur Individuel (<strong>IntelliaCore</strong>)</li>
+        <li>
+          <strong>SIREN :</strong> <span class="mono">943 851 030</span>
+          <em> (SIRET pending INSEE assignment — formality ref. <span class="mono">J00310436274</span>, activity start date 2026-12-15 / SIRET en cours d'attribution INSEE — début d'activité 15/12/2026)</em>
+        </li>
+        <li><strong>Registered Location / Siège :</strong> Puteaux (92800), France</li>
+        <li><strong>VAT / TVA :</strong> VAT not applicable — Art. 293 B of the French General Tax Code (<em>TVA non applicable, art. 293 B du CGI</em>)</li>
+        <li><strong>Contact :</strong> <a href="mailto:contact@intelliacore.fr">contact@intelliacore.fr</a></li>
+      </ul>
+
+      <h2>2. Hosting Provider / Hébergeur</h2>
+      <p>
+        This website is hosted as a static web application on <strong>Cloudflare Pages</strong>, operated by <strong>Cloudflare, Inc.</strong>, 101 Townsend St, San Francisco, CA 94107, United States (<a href="https://www.cloudflare.com" target="_blank" rel="noopener noreferrer">cloudflare.com</a>).
+      </p>
+
+      <h2>3. Affiliate Disclosure &amp; Editorial Independence (FTC / EU)</h2>
+      <p>
+        {getDisclosureText()}
+      </p>
+      <p>
+        Outbound referral links to partner cloud providers (currently RunPod and DigitalOcean) are explicitly tagged with <code>rel="sponsored noopener noreferrer"</code> and clearly disclosed next to CTAs, in the site footer, and on our <a href="/methodology">Methodology</a> page. Non-affiliated providers (such as Modal and Lambda Labs) are evaluated using the exact same deterministic formulas and frequently rank #1 when their pricing wins.
+      </p>
+
+      <h2>4. Privacy &amp; Data Protection (GDPR / Zero-PII Architecture)</h2>
+      <p>
+        <strong>GPU Break-Even Radar</strong> is a 100% static HTML and client-side JavaScript application:
+      </p>
+      <ul>
+        <li><strong>Zero PII stored:</strong> No user accounts, no login wall, no database of personal information, and no server-side logging of your token volume or workload inputs.</li>
+        <li><strong>No advertising or tracking cookies:</strong> Browser <code>localStorage</code> is used solely to remember your Light/Dark theme choice. Traffic is measured using privacy-first, cookieless Cloudflare Web Analytics.</li>
+        <li><strong>Shareable URLs:</strong> When you click "Share Link", calculator inputs are encoded purely in the URL query string in your browser.</li>
+        <li><strong>Data inquiries:</strong> For any GDPR or legal notice inquiry, email <a href="mailto:contact@intelliacore.fr">contact@intelliacore.fr</a>.</li>
+      </ul>
+
+      <h2>5. Pricing Accuracy &amp; Trademarks</h2>
+      <p>
+        Cloud GPU and LLM API prices are fetched hourly from official public APIs or audited against official vendor rate cards, with UTC verification timestamps and direct source links on every offer. Throughput figures are explicitly labeled as roofline estimates and should be benchmarked on real hardware before production commitments. All provider names, GPU names, and model names are trademarks of their respective owners; GPU Break-Even Radar is an independent tool with no official endorsement from NVIDIA, AMD, OpenAI, Anthropic, Google, or any listed cloud provider.
+      </p>
+    </div>
+  </section>
+</BaseLayout>

@@ -17,6 +17,8 @@ export const GET: APIRoute = ({ site }) => {
           ? '1.0'
           : route === '/vram-calculator'
           ? '0.95'
+          : route === '/legal'
+          ? '0.5'
           : route === '/prices' || route.startsWith('/breakeven/')
           ? '0.9'
           : '0.8';

@@ -18,6 +18,7 @@ export const GET: APIRoute = ({ site }) => {
     `- [LLM VRAM & Multi-GPU Sizing Calculator](${origin}/vram-calculator): Exact weights + GQA/MLA KV-cache + CUDA sizing across 9 datacenter & consumer GPUs (including custom model dimensions).`,
     `- [Full Live Price Index](${origin}/prices): Complete source-attributed hourly GPU and per-1M token API tables.`,
     `- [Methodology & Formulas](${origin}/methodology): Exact VRAM, MoE batched expert-union throughput, warm-tail serverless, and break-even equations plus FTC/EU affiliate disclosure.`,
+    `- [Legal Notice & Publisher](${origin}/legal): Official publisher imprint (Hamza Qaissi — EI / IntelliaCore, SIREN 943 851 030, Puteaux, France), Cloudflare Pages hosting, zero-PII privacy, and FTC/EU affiliate disclosure.`,
     `- [Public Live JSON API](${origin}/api/prices.json): Unauthenticated CORS-enabled hourly snapshot of all verified Cloud GPU & LLM API rates.`,
     `- [Price-Drop RSS Feed](${origin}/feed.xml): RSS 2.0 feed of verified cloud GPU & LLM API price drops and daily floor snapshots.`,
     '',
