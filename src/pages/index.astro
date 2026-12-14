@@ -61,47 +61,53 @@ const jsonLd = [
   jsonLd={jsonLd}
   generatedAtUtc={LIVE_PRICES.generated_at_utc}
 >
-  <section class="hero-compact">
+  <section class="hero-compact hero-architectural">
     <div class="container">
       <div class="hero-row">
-        <div>
+        <div style="flex: 1 1 520px; min-width: 0;">
           <div class="eyebrow mono">
+            <span class="live-dot" aria-hidden="true"></span>
             <span>LIVE CLOUD GPU &amp; INFERENCE TELEMETRY</span>
             <span>&middot;</span>
             <span>{LIVE_PRICES.gpu_offers.length} GPU OFFERS &middot; {LIVE_PRICES.api_models.length} API MODELS</span>
           </div>
           <h1>When is renting a GPU cheaper than paying LLM APIs?</h1>
           <p class="hero-lead">
-            Exact break-even math across 6 GPU clouds and 30 verified LLM APIs — modeling real VRAM, GQA/MLA KV-cache, FP8/INT4 quantization, prompt cache hits, and idle GPU utilization.
+            Exact break-even math across 6 GPU clouds &amp; 30 LLM APIs — real VRAM, GQA/MLA KV-cache, MoE batched reads, prompt caching &amp; duty cycle.
           </p>
         </div>
-        <div class="telemetry-strip mono">
+        <div class="telemetry-strip mono" aria-label="Lowest verified hourly GPU rates">
           {mi300xMin && (
             <a href="/gpu/mi300x" class="telemetry-item">
-              <span>MI300X 192GB</span>
+              <span class="vendor-dot vendor-amd" aria-hidden="true"></span>
+              <span>MI300X</span>
               <strong>${mi300xMin.toFixed(2)}/hr</strong>
             </a>
           )}
           {h100Min && (
             <a href="/gpu/h100-sxm" class="telemetry-item">
+              <span class="vendor-dot vendor-nv" aria-hidden="true"></span>
               <span>H100 SXM</span>
               <strong>${h100Min.toFixed(2)}/hr</strong>
             </a>
           )}
           {h200Min && (
             <a href="/gpu/h200-sxm" class="telemetry-item">
+              <span class="vendor-dot vendor-nv" aria-hidden="true"></span>
               <span>H200</span>
               <strong>${h200Min.toFixed(2)}/hr</strong>
             </a>
           )}
           {b200Min && (
             <a href="/gpu/b200" class="telemetry-item">
+              <span class="vendor-dot vendor-nv" aria-hidden="true"></span>
               <span>B200</span>
               <strong>${b200Min.toFixed(2)}/hr</strong>
             </a>
           )}
           {l40sMin && (
             <a href="/gpu/l40s" class="telemetry-item">
+              <span class="vendor-dot vendor-nv" aria-hidden="true"></span>
               <span>L40S</span>
               <strong>${l40sMin.toFixed(2)}/hr</strong>
             </a>
@@ -114,6 +120,76 @@ const jsonLd = [
   <section class="calc-section">
     <div class="container">
       <CalculatorApp client:load prices={LIVE_PRICES} campaign="home_main" />
+    </div>
+  </section>
+
+  <!-- Visual 3-Step Verified Engine Architecture (Zero stock images, pure technical SVG diagrams) -->
+  <section class="section-block">
+    <div class="container">
+      <div class="eyebrow mono">VERIFIED FIRST-PRINCIPLES ENGINE</div>
+      <h2 class="section-title">How GPU Break-Even Radar computes real production cost</h2>
+      <p class="section-desc">
+        Every calculation runs locally in your browser using live hourly provider feeds and documented transformer memory physics — open to audit on <a href="/methodology" style="text-decoration: underline; text-underline-offset: 2px;">/methodology</a>.
+      </p>
+      <div class="how-grid">
+        <article class="how-card">
+          <div class="how-diagram" aria-hidden="true">
+            <svg width="100%" height="78" viewBox="0 0 260 78" fill="none">
+              <rect x="8" y="14" width="244" height="50" rx="6" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1" />
+              <rect x="16" y="24" width="128" height="22" rx="4" fill="var(--api)" fill-opacity="0.22" stroke="var(--api)" stroke-width="1" />
+              <text x="80" y="38" text-anchor="middle" fill="var(--api-text)" font-size="9.5" font-family="var(--font-mono)" font-weight="600">Weights (FP8/BF16)</text>
+              <rect x="148" y="24" width="58" height="22" rx="4" fill="var(--win)" fill-opacity="0.22" stroke="var(--win)" stroke-width="1" />
+              <text x="177" y="38" text-anchor="middle" fill="var(--win-text)" font-size="9.5" font-family="var(--font-mono)" font-weight="600">GQA/MLA KV</text>
+              <rect x="210" y="24" width="34" height="22" rx="4" fill="var(--warn)" fill-opacity="0.22" stroke="var(--warn)" stroke-width="1" />
+              <text x="227" y="38" text-anchor="middle" fill="var(--warn-text)" font-size="8.5" font-family="var(--font-mono)" font-weight="600">12%</text>
+              <line x1="16" y1="56" x2="232" y2="56" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="2 2" />
+              <text x="244" y="59" text-anchor="end" fill="var(--text-muted)" font-size="8.5" font-family="var(--font-mono)">0.90x VRAM</text>
+            </svg>
+          </div>
+          <div class="how-step mono">01 / MEMORY SIZING</div>
+          <h3 class="how-title">Exact VRAM, KV-Cache &amp; PCIe Guards</h3>
+          <p class="how-desc">
+            Computes quantized weights + exact GQA or DeepSeek MLA KV-cache + 12% CUDA overhead against vLLM's <code>0.90</code> utilization cap, blocking impossible 8x RTX 4090 rigs and A100 non-native FP8 traps.
+          </p>
+        </article>
+
+        <article class="how-card">
+          <div class="how-diagram" aria-hidden="true">
+            <svg width="100%" height="78" viewBox="0 0 260 78" fill="none">
+              <rect x="8" y="14" width="244" height="50" rx="6" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1" />
+              <path d="M22 52 H62 L76 26 H162 L176 52 H238" stroke="var(--warn)" stroke-width="2" fill="none" stroke-linejoin="round" />
+              <rect x="76" y="26" width="86" height="26" fill="var(--warn)" fill-opacity="0.1" />
+              <text x="119" y="42" text-anchor="middle" fill="var(--warn-text)" font-size="9" font-family="var(--font-mono)" font-weight="600">Active Burst Duty</text>
+              <text x="42" y="45" text-anchor="middle" fill="var(--text-muted)" font-size="8" font-family="var(--font-mono)">Idle</text>
+              <text x="208" y="45" text-anchor="middle" fill="var(--text-muted)" font-size="8" font-family="var(--font-mono)">Idle</text>
+            </svg>
+          </div>
+          <div class="how-step mono">02 / ROOFLINE &amp; DUTY CYCLE</div>
+          <h3 class="how-title">Batched MoE Reads &amp; Overnight Idle</h3>
+          <p class="how-desc">
+            Models HBM bandwidth across batched MoE expert unions (<code>1 - (1 - k/E)^B</code>), explicit <code>0.85x</code> ROCm kernel efficiency on MI300X, and 730.5h/mo dedicated burn vs. your real active traffic window.
+          </p>
+        </article>
+
+        <article class="how-card">
+          <div class="how-diagram" aria-hidden="true">
+            <svg width="100%" height="78" viewBox="0 0 260 78" fill="none">
+              <rect x="8" y="14" width="244" height="50" rx="6" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1" />
+              <line x1="22" y1="54" x2="238" y2="20" stroke="var(--api)" stroke-width="1.8" />
+              <line x1="22" y1="52" x2="238" y2="30" stroke="var(--warn)" stroke-width="1.6" stroke-dasharray="4 3" />
+              <line x1="22" y1="40" x2="238" y2="40" stroke="var(--win)" stroke-width="2" />
+              <circle cx="112" cy="40" r="4" fill="var(--win)" stroke="var(--surface)" stroke-width="1.5" />
+              <text x="112" y="29" text-anchor="middle" fill="var(--win-text)" font-size="8.5" font-family="var(--font-mono)" font-weight="600">Break-Even</text>
+              <text x="234" y="54" text-anchor="end" fill="var(--win-text)" font-size="8" font-family="var(--font-mono)">Dedicated saves</text>
+            </svg>
+          </div>
+          <div class="how-step mono">03 / 3-ZONE VERDICT</div>
+          <h3 class="how-title">API vs. Serverless vs. Dedicated Pod</h3>
+          <p class="how-desc">
+            Pinpoints the exact daily token crossover across pay-per-token APIs, warm-tail serverless GPUs, and always-on clusters — plus copy-paste <code>vllm bench serve</code> commands to verify real silicon in 1 hour.
+          </p>
+        </article>
+      </div>
     </div>
   </section>
 

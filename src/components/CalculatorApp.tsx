@@ -20,7 +20,7 @@ import type {
   Quantization,
 } from '../lib/types';
 import BreakEvenChart from './BreakEvenChart';
-import ProviderBadge from './ProviderBadge';
+import ProviderBadge, { GpuChipBadge, ParadigmIcon } from './ProviderBadge';
 
 interface Props {
   prices: PricesPayload;
@@ -843,23 +843,23 @@ export default function CalculatorApp({
                 <div>
                   <div class="tri-head">
                     <span class="provider-row-head">
-                      <ProviderBadge provider="api" />
+                      <ParadigmIcon kind="api" />
                       <span class="tri-title">1. Hosted LLM API</span>
                     </span>
                     {result.overallWinner === 'api' && <span class="badge badge-neutral" style={{ color: 'var(--api-text)', borderColor: 'var(--api-border)' }}>WINNER</span>}
                   </div>
-                  <div class="kpi-val api" style={{ marginTop: '6px' }}>
+                  <div class="kpi-val api" style={{ marginTop: '4px' }}>
                     {fmtUsd(result.apiMonthlyCost)}/mo
                   </div>
                   <div class="tri-meter" aria-hidden="true">
                     <div class="tri-meter-fill api" style={{ width: `${apiBarPct.toFixed(1)}%` }} />
                   </div>
-                  <div class="kpi-meta mono" style={{ marginTop: '5px' }}>
+                  <div class="kpi-meta mono" style={{ marginTop: '4px' }}>
                     ${result.apiBlendedCostPer1M.toFixed(3)}/1M eff.
                     {result.apiCacheSavingsMonthly > 1 ? ` · -${fmtUsd(result.apiCacheSavingsMonthly)} cache` : ''}
                   </div>
-                  <div class="tri-rule" style={{ marginTop: '6px' }}>
-                    {result.apiModel.display_name}. Zero ops; wins at low spend (&lt;$1.5k/mo) or Flash-tier token pricing.
+                  <div class="tri-rule" style={{ marginTop: '4px' }}>
+                    {result.apiModel.display_name}. Zero ops; wins at low spend or Flash pricing.
                   </div>
                 </div>
                 <div class="tri-foot mono">
@@ -875,12 +875,12 @@ export default function CalculatorApp({
                 <div>
                   <div class="tri-head">
                     <span class="provider-row-head">
-                      {result.bestServerless && <ProviderBadge provider={result.bestServerless.offer.provider} />}
+                      <ParadigmIcon kind="serverless" />
                       <span class="tri-title">2. Serverless GPU</span>
                     </span>
                     {result.overallWinner === 'serverless' && <span class="badge badge-warn">WINNER</span>}
                   </div>
-                  <div class="kpi-val warn" style={{ marginTop: '6px' }}>
+                  <div class="kpi-val warn" style={{ marginTop: '4px' }}>
                     {result.bestServerless ? `${fmtUsd(result.bestServerless.monthlyCost)}/mo` : '—'}
                   </div>
                   {result.bestServerless && (
@@ -888,35 +888,38 @@ export default function CalculatorApp({
                       <div class="tri-meter-fill serverless" style={{ width: `${srvBarPct.toFixed(1)}%` }} />
                     </div>
                   )}
-                  <div class="kpi-meta mono" style={{ marginTop: '5px' }}>
-                    {result.bestServerless
-                      ? `${formatFleetLabel(result.bestServerless)} · ${result.bestServerless.offer.provider_name} (${result.bestServerless.billedHoursPerMonth} replica-hrs/mo)`
-                      : 'None eligible'}
+                  <div class="kpi-meta mono" style={{ marginTop: '4px', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                    {result.bestServerless && <ProviderBadge provider={result.bestServerless.offer.provider} />}
+                    <span>
+                      {result.bestServerless
+                        ? `${formatFleetLabel(result.bestServerless)} · ${result.bestServerless.offer.provider_name} (${result.bestServerless.billedHoursPerMonth}h)`
+                        : 'None eligible'}
+                    </span>
                   </div>
-                  <div class="tri-rule" style={{ marginTop: '6px' }}>
+                  <div class="tri-rule" style={{ marginTop: '4px' }}>
                     {(() => {
                       const srv = result.bestServerless;
                       if (!srv) return 'No eligible serverless GPU fits this VRAM/TP requirement.';
-                      const warmNote = `Assumes ${result.serverlessWarmFloorPct}% warm-tail floor.`;
+                      const warmNote = `${result.serverlessWarmFloorPct}% warm-tail floor.`;
                       if (input.dailyTokensM === 0) {
-                        return `Scales to $0/mo at zero traffic. ${warmNote}`;
+                        return `Scales to $0/mo at zero traffic (${warmNote})`;
                       }
                       const beatsApi = srv.monthlyCost < result.apiMonthlyCost;
                       const beatsDed = !result.bestDedicated || srv.monthlyCost < result.bestDedicated.monthlyCost;
                       if (beatsApi && beatsDed) {
-                        return `Cheapest option at this workload — beats both API and 24/7 dedicated pods. ${warmNote}`;
+                        return `Beats both API and 24/7 pods here (${warmNote})`;
                       }
                       if (beatsDed && !beatsApi) {
-                        return `Beats 24/7 dedicated pods here, but pay-per-token API stays cheaper at this volume. ${warmNote}`;
+                        return `Beats 24/7 pods; API stays cheaper at this volume (${warmNote})`;
                       }
                       if (beatsApi && !beatsDed) {
-                        return `Beats hosted API here, while sustained load makes 24/7 dedicated pods even cheaper. ${warmNote}`;
+                        return `Beats API; 24/7 dedicated pods win at sustained load (${warmNote})`;
                       }
-                      return `Both hosted API and dedicated pods undercut serverless per-second billing at this workload. ${warmNote}`;
+                      return `API and dedicated pods undercut serverless here (${warmNote})`;
                     })()}
                     {bestRunpodServerless && result.bestServerless?.offer.provider !== 'runpod' && (
-                      <span class="mono" style={{ display: 'block', marginTop: '3px', color: 'var(--text-secondary)' }}>
-                        RunPod Serverless Flex: {fmtUsd(bestRunpodServerless.monthlyCost)}/mo ({formatFleetLabel(bestRunpodServerless)})
+                      <span class="mono" style={{ display: 'block', marginTop: '2px', color: 'var(--text-secondary)' }}>
+                        RunPod Flex: {fmtUsd(bestRunpodServerless.monthlyCost)}/mo ({formatFleetLabel(bestRunpodServerless)})
                       </span>
                     )}
                   </div>
@@ -932,7 +935,7 @@ export default function CalculatorApp({
                       >
                         {result.bestServerless.offer.provider === 'modal'
                           ? 'View Modal pricing'
-                          : `RunPod Serverless ($${result.bestServerless.offer.price_per_hour.toFixed(2)}/GPU-hr)`}{' '}
+                          : `RunPod Serverless ($${result.bestServerless.offer.price_per_hour.toFixed(2)}/hr)`}{' '}
                         &rarr;
                       </a>
                       {bestRunpodServerless && runpodServerlessOutbound && result.bestServerless.offer.provider !== 'runpod' && (
@@ -942,7 +945,7 @@ export default function CalculatorApp({
                           rel={runpodServerlessOutbound.rel}
                           style={{ color: 'var(--text-secondary)', textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
                         >
-                          RunPod Serverless &rarr;
+                          RunPod Flex &rarr;
                         </a>
                       )}
                     </>
@@ -957,12 +960,12 @@ export default function CalculatorApp({
                 <div>
                   <div class="tri-head">
                     <span class="provider-row-head">
-                      {result.bestDedicated && <ProviderBadge provider={result.bestDedicated.offer.provider} />}
-                      <span class="tri-title">3. Dedicated GPU Pod</span>
+                      <ParadigmIcon kind="dedicated" />
+                      <span class="tri-title">3. Dedicated Pod</span>
                     </span>
                     {result.overallWinner === 'dedicated' && <span class="badge badge-win">WINNER</span>}
                   </div>
-                  <div class="kpi-val win" style={{ marginTop: '6px' }}>
+                  <div class="kpi-val win" style={{ marginTop: '4px' }}>
                     {result.bestDedicated ? `${fmtUsd(result.bestDedicated.monthlyCost)}/mo` : '—'}
                   </div>
                   {result.bestDedicated && (
@@ -970,17 +973,20 @@ export default function CalculatorApp({
                       <div class="tri-meter-fill dedicated" style={{ width: `${dedBarPct.toFixed(1)}%` }} />
                     </div>
                   )}
-                  <div class="kpi-meta mono" style={{ marginTop: '5px' }}>
-                    {result.bestDedicated
-                      ? `${formatFleetLabel(result.bestDedicated)} · ${result.bestDedicated.offer.provider_name} ($${(result.bestDedicated.totalGpus * result.bestDedicated.offer.price_per_hour).toFixed(2)}/hr total · $${result.bestDedicated.offer.price_per_hour.toFixed(2)}/GPU-hr)`
-                      : 'None eligible'}
+                  <div class="kpi-meta mono" style={{ marginTop: '4px', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                    {result.bestDedicated && <ProviderBadge provider={result.bestDedicated.offer.provider} />}
+                    <span>
+                      {result.bestDedicated
+                        ? `${formatFleetLabel(result.bestDedicated)} · ${result.bestDedicated.offer.provider_name} ($${(result.bestDedicated.totalGpus * result.bestDedicated.offer.price_per_hour).toFixed(2)}/hr)`
+                        : 'None eligible'}
+                    </span>
                   </div>
-                  <div class="tri-rule" style={{ marginTop: '6px' }}>
+                  <div class="tri-rule" style={{ marginTop: '4px' }}>
                     {result.bestDedicated?.breakEvenDailyTokensM
-                      ? `1st crossover vs. API at ${result.bestDedicated.breakEvenDailyTokensM}M tok/day. Lowest $/1M at sustained >50% load.`
+                      ? `1st crossover vs. API at ${result.bestDedicated.breakEvenDailyTokensM}M tok/d. Lowest $/1M at >50% load.`
                       : result.evaluations.length === 0
                       ? 'Selected GPU exceeds single-node VRAM/TP cap.'
-                      : 'API remains cheaper across 1 replica at this rate; justify via data residency or custom LoRAs.'}
+                      : 'API cheaper across 1 replica; justify via data residency or custom LoRAs.'}
                   </div>
                 </div>
                 <div class="tri-foot">
@@ -1059,8 +1065,7 @@ export default function CalculatorApp({
                   id="gpu-filter-select"
                   name="gpuFilter"
                   aria-label="Filter by GPU model"
-                  class="select-input"
-                  style={{ width: 'auto', minHeight: '34px', padding: '4px 10px', fontSize: '0.76rem' }}
+                  class="select-input select-compact"
                   value={gpuFilter}
                   onChange={(e) => {
                     setGpuFilter((e.target as HTMLSelectElement).value as GpuSlug | 'all');
@@ -1078,8 +1083,7 @@ export default function CalculatorApp({
                   id="mobile-sort-select"
                   name="mobileSort"
                   aria-label="Sort offers"
-                  class="select-input mobile-sort-select"
-                  style={{ width: 'auto', minHeight: '34px', padding: '4px 30px 4px 10px', fontSize: '0.76rem' }}
+                  class="select-input select-compact mobile-sort-select"
                   value={`${sortField}:${sortAsc ? 'asc' : 'desc'}`}
                   onChange={(e) => {
                     const [field, dir] = (e.target as HTMLSelectElement).value.split(':') as [SortField, 'asc' | 'desc'];
@@ -1165,6 +1169,7 @@ export default function CalculatorApp({
                                 <span style={{ whiteSpace: 'nowrap' }}>
                                   {row.offer.provider_name} &middot; {row.gpuSpec.shortName}
                                 </span>
+                                <GpuChipBadge gpuSlug={row.offer.gpu_slug} compact />
                                 {row.isBestValue && <span class="badge badge-win">Best Value</span>}
                                 {!row.isBestValue && row.isBestServerless && (
                                   <span class="badge badge-warn">Best Serverless</span>

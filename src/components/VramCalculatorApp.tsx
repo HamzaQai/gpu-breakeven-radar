@@ -12,7 +12,7 @@ import {
 } from '../lib/calculator';
 import { SELF_HOSTED_MODELS, getSelfHostedModel } from '../lib/catalog';
 import type { KvPrecision, PricesPayload, Quantization, SelfHostedModelSpec } from '../lib/types';
-import ProviderBadge from './ProviderBadge';
+import ProviderBadge, { GpuChipBadge } from './ProviderBadge';
 
 interface Props {
   prices: PricesPayload;
@@ -482,6 +482,7 @@ export default function VramCalculatorApp({ prices }: Props) {
                             <a href={`/gpu/${row.spec.slug}`} style={{ textDecoration: 'underline', textUnderlineOffset: '2px' }}>
                               {row.spec.shortName}
                             </a>
+                            <GpuChipBadge gpuSlug={row.spec.slug} />
                             <span class="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                               {row.spec.vramGb}GB &middot; {row.spec.memBandwidthTBs} TB/s
                             </span>

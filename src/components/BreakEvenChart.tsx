@@ -20,12 +20,12 @@ export default function BreakEvenChart({ result }: Props) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const width = 720;
-  const height = 244;
-  const pad = { top: 22, right: 20, bottom: 34, left: 60 };
+  const height = 224;
+  const pad = { top: 22, right: 18, bottom: 30, left: 58 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
-  const { yTicks, xTicks, apiPath, dedPath, srvPath, xForVol, yForCost } = useMemo(() => {
+  const { yTicks, xTicks, apiPath, apiArea, dedPath, dedArea, srvPath, xForVol, yForCost } = useMemo(() => {
     const pts = result.chartPoints;
     const maxX = Math.max(1, result.chartMaxDailyM);
 
@@ -38,7 +38,6 @@ export default function BreakEvenChart({ result }: Props) {
         p.bestServerlessMonthly ?? 0
       );
     }
-    // Clean nice ceiling
     const mag = Math.pow(10, Math.floor(Math.log10(peakY)));
     const niceMaxY = Math.ceil((peakY * 1.12) / (mag / 2)) * (mag / 2);
 
@@ -46,25 +45,36 @@ export default function BreakEvenChart({ result }: Props) {
     const yFn = (cost: number) => pad.top + plotH - (Math.min(niceMaxY, Math.max(0, cost)) / niceMaxY) * plotH;
 
     const buildLine = (getter: (p: ChartPoint) => number | null) => {
-      const segs: string[] = [];
-      pts.forEach((p, idx) => {
+      const coords: { x: number; y: number }[] = [];
+      pts.forEach((p) => {
         const v = getter(p);
         if (v === null) return;
-        segs.push(`${idx === 0 ? 'M' : 'L'}${xFn(p.dailyTokensM).toFixed(1)},${yFn(v).toFixed(1)}`);
+        coords.push({ x: xFn(p.dailyTokensM), y: yFn(v) });
       });
-      return segs.join(' ');
+      if (coords.length === 0) return { line: '', area: '' };
+      const line = coords
+        .map((c, idx) => `${idx === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`)
+        .join(' ');
+      const baseY = (pad.top + plotH).toFixed(1);
+      const area = `${line} L${coords[coords.length - 1].x.toFixed(1)},${baseY} L${coords[0].x.toFixed(1)},${baseY} Z`;
+      return { line, area };
     };
 
     const yTickArr = [0, 0.25, 0.5, 0.75, 1].map((f) => niceMaxY * f);
     const xTickArr = [0, 0.25, 0.5, 0.75, 1].map((f) => Number((maxX * f).toFixed(1)));
+    const apiBuilt = buildLine((p) => p.apiMonthly);
+    const dedBuilt = buildLine((p) => p.bestDedicatedMonthly);
+    const srvBuilt = buildLine((p) => p.bestServerlessMonthly);
 
     return {
       maxY: niceMaxY,
       yTicks: yTickArr,
       xTicks: xTickArr,
-      apiPath: buildLine((p) => p.apiMonthly),
-      dedPath: buildLine((p) => p.bestDedicatedMonthly),
-      srvPath: buildLine((p) => p.bestServerlessMonthly),
+      apiPath: apiBuilt.line,
+      apiArea: apiBuilt.area,
+      dedPath: dedBuilt.line,
+      dedArea: dedBuilt.area,
+      srvPath: srvBuilt.line,
       xForVol: xFn,
       yForCost: yFn,
     };
@@ -157,6 +167,29 @@ export default function BreakEvenChart({ result }: Props) {
           }
         }}
       >
+        <defs>
+          <linearGradient id="be-grad-api" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--api)" stop-opacity="0.14" />
+            <stop offset="100%" stop-color="var(--api)" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="be-grad-ded" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--win)" stop-opacity="0.16" />
+            <stop offset="100%" stop-color="var(--win)" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+
+        {/* Subtle shaded GPU Savings Zone right of Break-Even crossover */}
+        {beX !== null && beX < width - pad.right && (
+          <rect
+            x={beX}
+            y={pad.top}
+            width={Math.max(0, width - pad.right - beX)}
+            height={plotH}
+            fill="var(--win)"
+            opacity="0.045"
+          />
+        )}
+
         {/* Horizontal gridlines + Y labels */}
         {yTicks.map((val, i) => {
           const y = yForCost(val);
@@ -249,13 +282,15 @@ export default function BreakEvenChart({ result }: Props) {
           </g>
         )}
 
-        {/* Curves */}
+        {/* Subtle area fills & Curves */}
+        {apiArea && <path d={apiArea} fill="url(#be-grad-api)" pointer-events="none" />}
+        {dedArea && <path d={dedArea} fill="url(#be-grad-ded)" pointer-events="none" />}
         {srvPath && (
           <path
             d={srvPath}
             fill="none"
             stroke="var(--warn)"
-            stroke-width="1.8"
+            stroke-width="1.9"
             stroke-dasharray="5 4"
             stroke-linejoin="round"
           />
@@ -265,7 +300,7 @@ export default function BreakEvenChart({ result }: Props) {
             d={dedPath}
             fill="none"
             stroke="var(--win)"
-            stroke-width="2.2"
+            stroke-width="2.3"
             stroke-linejoin="round"
           />
         )}
@@ -274,7 +309,7 @@ export default function BreakEvenChart({ result }: Props) {
             d={apiPath}
             fill="none"
             stroke="var(--api)"
-            stroke-width="2.2"
+            stroke-width="2.3"
             stroke-linejoin="round"
           />
         )}

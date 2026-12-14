@@ -2,7 +2,8 @@
    Zero AI-slop: crisp neutral surfaces, 1px hairline borders, strict tabular-nums,
    high-contrast monochrome primary actions, semantic emerald/amber/cobalt data signals. */
 
-:root {
+:root,
+[data-theme='dark'] {
   color-scheme: dark;
   --bg: #0a0d0e;
   --surface: #111518;
@@ -19,6 +20,31 @@
   --focus-ring: rgba(248, 250, 252, 0.14);
   --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.18);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --hero-dot: rgba(255, 255, 255, 0.08);
+  --brand-runpod: #a78bfa;
+  --brand-runpod-bg: rgba(124, 58, 237, 0.18);
+  --brand-runpod-border: rgba(167, 139, 250, 0.35);
+  --brand-modal: #4ade80;
+  --brand-modal-bg: rgba(34, 197, 94, 0.15);
+  --brand-modal-border: rgba(74, 222, 128, 0.35);
+  --brand-do: #38bdf8;
+  --brand-do-bg: rgba(0, 128, 255, 0.17);
+  --brand-do-border: rgba(56, 189, 248, 0.36);
+  --brand-vast: #67e8f9;
+  --brand-vast-bg: rgba(6, 182, 212, 0.15);
+  --brand-vast-border: rgba(103, 232, 249, 0.32);
+  --brand-lambda: #fb923c;
+  --brand-lambda-bg: rgba(249, 115, 22, 0.16);
+  --brand-lambda-border: rgba(251, 146, 60, 0.35);
+  --brand-vultr: #60a5fa;
+  --brand-vultr-bg: rgba(0, 123, 252, 0.16);
+  --brand-vultr-border: rgba(96, 165, 250, 0.34);
+  --nv-color: #84cc16;
+  --nv-bg: rgba(118, 185, 0, 0.14);
+  --nv-border: rgba(132, 204, 22, 0.32);
+  --amd-color: #f87171;
+  --amd-bg: rgba(237, 28, 36, 0.15);
+  --amd-border: rgba(248, 113, 113, 0.34);
   --win: #10b981;
   --win-text: #34d399;
   --win-bg: rgba(16, 185, 129, 0.1);
@@ -61,6 +87,31 @@
   --focus-ring: rgba(10, 13, 14, 0.09);
   --shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.03);
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --hero-dot: rgba(10, 13, 14, 0.09);
+  --brand-runpod: #6d28d9;
+  --brand-runpod-bg: rgba(124, 58, 237, 0.09);
+  --brand-runpod-border: rgba(124, 58, 237, 0.28);
+  --brand-modal: #15803d;
+  --brand-modal-bg: rgba(22, 163, 74, 0.09);
+  --brand-modal-border: rgba(22, 163, 74, 0.28);
+  --brand-do: #0069d9;
+  --brand-do-bg: rgba(0, 128, 255, 0.09);
+  --brand-do-border: rgba(0, 128, 255, 0.28);
+  --brand-vast: #0369a1;
+  --brand-vast-bg: rgba(2, 132, 199, 0.09);
+  --brand-vast-border: rgba(2, 132, 199, 0.26);
+  --brand-lambda: #c2410c;
+  --brand-lambda-bg: rgba(234, 88, 12, 0.09);
+  --brand-lambda-border: rgba(234, 88, 12, 0.26);
+  --brand-vultr: #0062cc;
+  --brand-vultr-bg: rgba(0, 123, 252, 0.09);
+  --brand-vultr-border: rgba(0, 123, 252, 0.26);
+  --nv-color: #4d7c0f;
+  --nv-bg: rgba(118, 185, 0, 0.11);
+  --nv-border: rgba(101, 163, 13, 0.3);
+  --amd-color: #dc2626;
+  --amd-bg: rgba(237, 28, 36, 0.09);
+  --amd-border: rgba(220, 38, 38, 0.28);
   --win: #059669;
   --win-text: #047857;
   --win-bg: rgba(5, 150, 105, 0.07);
@@ -244,6 +295,17 @@ input[type='number'] {
   background: var(--surface-2);
 }
 
+/* Instant Sun/Moon swap purely via data-theme */
+.theme-btn .icon-moon {
+  display: none;
+}
+[data-theme='light'] .theme-btn .icon-sun {
+  display: none;
+}
+[data-theme='light'] .theme-btn .icon-moon {
+  display: block;
+}
+
 @media (max-width: 820px) {
   .live-pill {
     display: none;
@@ -299,24 +361,44 @@ input[type='number'] {
 
 /* Hero / Page Header */
 .hero-compact {
-  padding: 22px 0 18px;
+  padding: 14px 0 12px;
   border-bottom: 1px solid var(--border);
+  position: relative;
+}
+
+.hero-architectural {
+  background-image: radial-gradient(var(--hero-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-position: center top;
+}
+
+.hero-architectural::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg) 88%, transparent) 100%);
+}
+
+.hero-architectural > .container {
+  position: relative;
+  z-index: 1;
 }
 
 .eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.71rem;
+  font-size: 0.7rem;
   font-weight: 500;
   color: var(--text-muted);
-  margin-bottom: 7px;
+  margin-bottom: 5px;
   letter-spacing: 0.03em;
 }
 
 h1 {
-  margin: 0 0 6px;
-  font-size: clamp(1.48rem, 2.35vw, 1.92rem);
+  margin: 0 0 4px;
+  font-size: clamp(1.38rem, 2.2vw, 1.82rem);
   font-weight: 680;
   letter-spacing: -0.032em;
   line-height: 1.14;
@@ -325,34 +407,34 @@ h1 {
 
 .hero-lead {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 0.87rem;
   color: var(--text-secondary);
   max-width: 68ch;
-  line-height: 1.52;
+  line-height: 1.46;
 }
 
 .hero-row {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 14px 20px;
   flex-wrap: wrap;
 }
 
 .telemetry-strip {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--text-secondary);
 }
 
 .telemetry-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
+  gap: 5px;
+  padding: 4px 9px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -369,16 +451,34 @@ h1 {
   font-weight: 600;
 }
 
+.vendor-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.vendor-nv {
+  background: var(--nv-color);
+}
+
+.vendor-amd {
+  background: var(--amd-color);
+}
+
 @media (max-width: 640px) {
   .hero-compact {
-    padding: 16px 0 14px;
+    padding: 14px 0 12px;
   }
   .telemetry-strip {
     flex-wrap: nowrap;
     overflow-x: auto;
     width: 100%;
     scrollbar-width: none;
+    padding-right: 22px;
     padding-bottom: 2px;
+    -webkit-mask-image: linear-gradient(to right, #000 86%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 86%, transparent 100%);
   }
   .telemetry-strip::-webkit-scrollbar {
     display: none;
@@ -390,7 +490,7 @@ h1 {
 
 /* Calculator Cockpit */
 .calc-section {
-  padding: 20px 0 36px;
+  padding: 14px 0 30px;
 }
 
 .calc-grid {
@@ -539,12 +639,30 @@ h1 {
 .select-input {
   appearance: none;
   -webkit-appearance: none;
+  -moz-appearance: none;
   padding-right: 34px;
   cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238a94a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 14px 14px;
+}
+
+.select-input::-ms-expand {
+  display: none;
+}
+
+.select-input option {
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+.select-compact {
+  width: auto;
+  min-height: 34px;
+  padding: 4px 30px 4px 10px;
+  font-size: 0.76rem;
+  background-position: right 8px center;
 }
 
 .select-input:hover,
@@ -728,11 +846,11 @@ h1 {
 
 /* Verdict Banner */
 .verdict-card {
-  padding: 14px 18px;
+  padding: 11px 16px;
   border-bottom: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .verdict-top {
@@ -981,6 +1099,24 @@ h1 {
   flex-wrap: wrap;
 }
 
+@media (max-width: 640px) {
+  .filter-pills {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-right: 22px;
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  }
+  .filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+  .filter-pills > * {
+    flex: 0 0 auto;
+  }
+}
+
 .table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -1092,18 +1228,14 @@ h1 {
   gap: 8px;
 }
 
-/* Flagship Provider Monograms (Linear/Stripe geometric marks) */
+/* Authentic Vector Provider Brand Marks */
 .pbadge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 22px;
   height: 22px;
-  border-radius: 5px;
-  font-family: var(--font-mono);
-  font-size: 0.61rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  border-radius: 6px;
   flex-shrink: 0;
   border: 1px solid var(--border-strong);
   background: var(--surface-2);
@@ -1113,50 +1245,158 @@ h1 {
 .pbadge-md {
   width: 26px;
   height: 26px;
-  font-size: 0.66rem;
-  border-radius: 6px;
+  border-radius: 7px;
 }
 
 .pbadge-runpod {
-  background: rgba(16, 185, 129, 0.14);
-  border-color: rgba(16, 185, 129, 0.35);
-  color: var(--win-text);
+  background: var(--brand-runpod-bg);
+  border-color: var(--brand-runpod-border);
+  color: var(--brand-runpod);
 }
 
 .pbadge-modal {
-  background: rgba(245, 158, 11, 0.14);
-  border-color: rgba(245, 158, 11, 0.35);
-  color: var(--warn-text);
+  background: var(--brand-modal-bg);
+  border-color: var(--brand-modal-border);
+  color: var(--brand-modal);
 }
 
 .pbadge-do {
-  background: rgba(59, 130, 246, 0.14);
-  border-color: rgba(59, 130, 246, 0.35);
-  color: var(--api-text);
+  background: var(--brand-do-bg);
+  border-color: var(--brand-do-border);
+  color: var(--brand-do);
 }
 
 .pbadge-vast {
-  background: rgba(148, 163, 184, 0.14);
-  border-color: rgba(148, 163, 184, 0.32);
-  color: var(--text);
+  background: var(--brand-vast-bg);
+  border-color: var(--brand-vast-border);
+  color: var(--brand-vast);
 }
 
 .pbadge-lambda {
-  background: rgba(249, 115, 22, 0.13);
-  border-color: rgba(249, 115, 22, 0.32);
-  color: var(--warn-text);
+  background: var(--brand-lambda-bg);
+  border-color: var(--brand-lambda-border);
+  color: var(--brand-lambda);
 }
 
 .pbadge-vultr {
-  background: rgba(14, 165, 233, 0.14);
-  border-color: rgba(14, 165, 233, 0.32);
-  color: var(--api-text);
+  background: var(--brand-vultr-bg);
+  border-color: var(--brand-vultr-border);
+  color: var(--brand-vultr);
 }
 
 .pbadge-api {
   background: var(--api-bg);
   border-color: var(--api-border);
   color: var(--api-text);
+}
+
+/* Silicon Vendor Architecture Chips (NVIDIA Green / AMD Crimson) */
+.chip-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.chip-nvidia {
+  background: var(--nv-bg);
+  border: 1px solid var(--nv-border);
+  color: var(--nv-color);
+}
+
+.chip-amd {
+  background: var(--amd-bg);
+  border: 1px solid var(--amd-border);
+  color: var(--amd-color);
+}
+
+/* 3-Zone Paradigm Comparator Icons */
+.paradigm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.paradigm-api {
+  background: var(--api-bg);
+  border: 1px solid var(--api-border);
+  color: var(--api-text);
+}
+
+.paradigm-serverless {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-text);
+}
+
+.paradigm-dedicated {
+  background: var(--win-bg);
+  border: 1px solid var(--win-border);
+  color: var(--win-text);
+}
+
+/* 3-Step Visual Engine Architecture Strip */
+.how-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .how-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.how-card {
+  padding: 16px 18px 18px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.how-diagram {
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 4px;
+}
+
+.how-step {
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: var(--win-text);
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+}
+
+.how-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.how-desc {
+  margin: 0;
+  font-size: 0.81rem;
+  color: var(--text-secondary);
+  line-height: 1.52;
 }
 
 /* 0.5-Second Comparative Gap Bars */
@@ -1547,7 +1787,7 @@ h1 {
 
 /* 2027 Real-World Workload Preset Bar (Above Main Calculator) */
 .workload-preset-wrap {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .workload-preset-head {
@@ -1556,7 +1796,7 @@ h1 {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .workload-preset-strip {
@@ -1592,8 +1832,8 @@ h1 {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
-  padding: 10px 12px;
+  gap: 2px;
+  padding: 7px 11px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--surface);
@@ -1601,7 +1841,7 @@ h1 {
   cursor: pointer;
   text-align: left;
   transition: border-color 140ms var(--ease), background 140ms var(--ease);
-  min-height: 54px;
+  min-height: 46px;
 }
 
 .workload-preset-btn:hover {
@@ -1640,12 +1880,12 @@ h1 {
 }
 
 .tri-col {
-  padding: 14px 16px;
+  padding: 11px 14px;
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
