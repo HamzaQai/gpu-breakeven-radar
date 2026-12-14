@@ -12,7 +12,7 @@ interface Props {
 }
 
 const { title, description, canonicalPath, jsonLd, generatedAtUtc } = Astro.props;
-const siteOrigin = Astro.site?.toString().replace(/\/$/, '') ?? 'https://gpubreakeven.pages.dev';
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') ?? 'https://gpubreakeven.dev';
 const canonicalUrl = `${siteOrigin}${canonicalPath === '/' ? '' : canonicalPath}`;
 const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 ---

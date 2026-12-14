@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 
 export const GET: APIRoute = ({ site }) => {
-  const origin = (site?.toString() ?? 'https://gpubreakeven.pages.dev').replace(/\/$/, '');
+  const origin = (site?.toString() ?? 'https://gpubreakeven.dev').replace(/\/$/, '');
   const body = [
     '# GPU Break-Even Radar — Open Indexing Policy (Search + AI Search Engines)',
     'User-agent: *',

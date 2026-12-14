@@ -10,7 +10,7 @@ Most "self-host vs. API" GPU calculators cheat in two ways:
 2. They ignore KV-cache VRAM, MoE batched expert reads, and overnight idle burn
 
 We built an honest, apples-to-apples Cloud GPU vs. LLM API Break-Even Calculator:
-https://gpubreakeven.pages.dev
+https://gpubreakeven.dev
 
 **2/**
 Apples-to-apples test today (`Llama 3.3 70B FP8` vs `Together AI Llama 3.3 70B` at $1.04/$1.04, 80M tok/day, 50% duty cycle):
@@ -38,7 +38,7 @@ Every estimate is labeled `~est. tok/s` (never fake "benchmarks") and paired wit
 - Shareable URLs + 1-click Markdown RFC table export
 - Open formulas on `/methodology`
 
-Try your real token volume: https://gpubreakeven.pages.dev
+Try your real token volume: https://gpubreakeven.dev
 
 ---
 
@@ -55,4 +55,4 @@ Most "leave LLM APIs and rent GPUs" spreadsheets fail their first week in produc
 
 We built an open, zero-login **Cloud GPU vs. LLM API Break-Even Calculator** across 45 cloud GPU SKUs and 30 verified LLM APIs — complete with shareable URLs, Markdown RFC export, and copy-paste `vllm bench serve` commands to verify estimates in a 1-hour pod.
 
-Test your exact workload: https://gpubreakeven.pages.dev (`/methodology` has every equation).
+Test your exact workload: https://gpubreakeven.dev (`/methodology` has every equation).

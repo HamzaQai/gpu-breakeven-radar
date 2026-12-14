@@ -4,7 +4,7 @@
 `Show HN: Live Cloud GPU vs. LLM API Break-Even Calculator (VRAM, MoE, Idle)`
 
 **URL:**
-`https://gpubreakeven.pages.dev` *(replace with custom `.dev` domain only after validation; run `npm run check-launch-ready` first!)*
+`https://gpubreakeven.dev`
 
 ---
 

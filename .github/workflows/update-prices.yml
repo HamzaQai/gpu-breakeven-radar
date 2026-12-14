@@ -29,7 +29,7 @@ jobs:
       - name: Commit updated prices.json if changed
         run: |
           git config user.name "gpu-breakeven-bot"
-          git config user.email "bot@gpubreakeven.pages.dev"
+          git config user.email "bot@gpubreakeven.dev"
           if git diff --quiet data/prices.json data/price_history.json; then
             echo "No price changes detected."
           else

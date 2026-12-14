@@ -188,7 +188,7 @@ export default function CalculatorApp({
     const shareUrl =
       typeof window !== 'undefined'
         ? `${window.location.origin}${window.location.pathname}?${qs}`
-        : `https://gpubreakeven.pages.dev/?${qs}`;
+        : `https://gpubreakeven.dev/?${qs}`;
 
     const top3 = result.evaluations.slice(0, 3);
     const lines = [

@@ -29,7 +29,7 @@ STATIC_RATES_PATH = DATA_DIR / "verified_static_rates.json"
 PRICES_PATH = DATA_DIR / "prices.json"
 HISTORY_PATH = DATA_DIR / "price_history.json"
 
-USER_AGENT = "GPU-BreakEven-Radar/1.0 (+https://gpubreakeven.pages.dev/methodology)"
+USER_AGENT = "GPU-BreakEven-Radar/1.0 (+https://gpubreakeven.dev/methodology)"
 
 RUNPOD_GPU_MAP: dict[str, tuple[str, str]] = {
     "NVIDIA B200": ("b200", "NVIDIA B200"),

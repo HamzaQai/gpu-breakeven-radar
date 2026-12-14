@@ -12,7 +12,7 @@ Every week people ask whether renting an H100/H200/B200/L40S/RTX 5090 beats stay
 
 I built a fast static calculator pulling hourly public APIs (RunPod GraphQL, Vast.ai verified 1-GPU median, Vultr v2, OpenRouter) + dated official rate cards (Modal, RunPod Serverless, DigitalOcean, Lambda, Together, Fireworks, Groq):
 
-**Link:** `https://gpubreakeven.pages.dev`
+**Link:** `https://gpubreakeven.dev`
 
 **4 things the real math shows (live APIs synced `2026-12-14`):**
 1. **Apples-to-apples Llama 3.3 70B FP8 vs. Together AI (\$1.04/\$1.04) at 80M tokens/day (50% duty cycle):**
@@ -35,7 +35,7 @@ All formulas are open on `/methodology`. What models or vLLM flags should I add 
 `[P] First-Principles LLM Inference Break-Even Calculator: Dense/MoE Expert-Union Roofline, GQA/MLA KV-Cache & Serverless Warm-Tail Modeling`
 
 **Body:**
-We built an open static calculator analyzing the 3-zone cost boundary between hosted LLM APIs, warm-tail serverless GPUs, and always-on dedicated GPU clusters across 45 cloud GPU SKUs and 30 LLM API schedules: `https://gpubreakeven.pages.dev`
+We built an open static calculator analyzing the 3-zone cost boundary between hosted LLM APIs, warm-tail serverless GPUs, and always-on dedicated GPU clusters across 45 cloud GPU SKUs and 30 LLM API schedules: `https://gpubreakeven.dev`
 
 **Key modeling choices (`/methodology`):**
 - **Memory sizing:** Exact weights (`2.0` BF16 / `1.05` FP8 / `0.58` INT4 bytes/param) + GQA or DeepSeek MLA (`61 × 576 × B_kv`) KV-cache + 12% CUDA graph/activation overhead against `0.90 × VRAM`.

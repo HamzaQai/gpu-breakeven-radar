@@ -3,7 +3,7 @@ import { LIVE_PRICES } from '../lib/prices-data';
 import { getAllStaticRoutes } from '../lib/seo-pages';
 
 export const GET: APIRoute = ({ site }) => {
-  const origin = (site?.toString() ?? 'https://gpubreakeven.pages.dev').replace(/\/$/, '');
+  const origin = (site?.toString() ?? 'https://gpubreakeven.dev').replace(/\/$/, '');
   const lastmod = LIVE_PRICES.generated_at_utc.slice(0, 10);
   const routes = getAllStaticRoutes();
 
