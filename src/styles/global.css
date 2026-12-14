@@ -519,6 +519,7 @@ h1 {
 
 .calc-controls-rail {
   min-width: 0;
+  scroll-margin-top: 72px;
 }
 
 .calc-workspace {
@@ -526,6 +527,46 @@ h1 {
   grid-template-columns: minmax(0, 1fr);
   gap: 22px;
   min-width: 0;
+}
+
+/* Main Break-Even Calculator Grid: stitches Verdict+3-Way flush above Chart on Desktop,
+   and places #calc-controls directly below Verdict+3-Way (above Chart & Table) on Mobile/Tablet */
+.calc-grid-main {
+  grid-template-columns: 348px minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  column-gap: 20px;
+  row-gap: 0;
+  align-items: start;
+}
+
+.calc-grid-main .calc-controls-rail {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: start;
+}
+
+.calc-grid-main .calc-verdict-top {
+  grid-column: 2;
+  grid-row: 1;
+  border-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: none;
+}
+
+.calc-grid-main .calc-chart-panel {
+  grid-column: 2;
+  grid-row: 2;
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  box-shadow: none;
+}
+
+.calc-grid-main .calc-table-panel {
+  grid-column: 2;
+  grid-row: 3;
+  margin-top: 22px;
 }
 
 @media (max-width: 1040px) {
@@ -539,6 +580,41 @@ h1 {
   }
   .calc-controls-rail {
     order: 2;
+  }
+  .calc-grid-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 16px;
+  }
+  .calc-grid-main .calc-verdict-top {
+    grid-column: 1;
+    grid-row: auto;
+    order: 1;
+    border-bottom: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-panel);
+  }
+  .calc-grid-main .calc-verdict-top .tri-compare-grid {
+    border-bottom: 0;
+  }
+  .calc-grid-main .calc-controls-rail {
+    grid-column: 1;
+    grid-row: auto;
+    order: 2;
+  }
+  .calc-grid-main .calc-chart-panel {
+    grid-column: 1;
+    grid-row: auto;
+    order: 3;
+    border-top: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-panel);
+  }
+  .calc-grid-main .calc-table-panel {
+    grid-column: 1;
+    grid-row: auto;
+    order: 4;
+    margin-top: 0;
   }
 }
 

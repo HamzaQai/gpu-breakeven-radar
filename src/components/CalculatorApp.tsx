@@ -120,8 +120,10 @@ export default function CalculatorApp({
   const [justPinned, setJustPinned] = useState<boolean>(false);
   const [copiedState, setCopiedState] = useState<'none' | 'url' | 'md' | 'slack' | 'vllm' | 'docker' | 'skypilot'>('none');
   const [showMobileSticky, setShowMobileSticky] = useState<boolean>(false);
+  const [controlsDir, setControlsDir] = useState<'down' | 'up'>('down');
   const [nowMs, setNowMs] = useState<number>(() => Date.parse(prices.generated_at_utc) || Date.now());
   const verdictRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<HTMLElement>(null);
 
   // Hydrate URL query state + validated pinned stack magnet + live wall clock
   useEffect(() => {
@@ -174,6 +176,23 @@ export default function CalculatorApp({
     );
     obs.observe(verdictRef.current);
     return () => obs.disconnect();
+  }, []);
+
+  // Track real vertical direction toward #calc-controls for mobile sticky Tune arrow
+  useEffect(() => {
+    if (typeof window === 'undefined' || !controlsRef.current) return;
+    const updateDir = () => {
+      if (!controlsRef.current) return;
+      const top = controlsRef.current.getBoundingClientRect().top;
+      setControlsDir(top < 72 ? 'up' : 'down');
+    };
+    updateDir();
+    window.addEventListener('scroll', updateDir, { passive: true });
+    window.addEventListener('resize', updateDir, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateDir);
+      window.removeEventListener('resize', updateDir);
+    };
   }, []);
 
   const result = useMemo(
@@ -623,9 +642,9 @@ export default function CalculatorApp({
         ))}
       </div>
 
-      <div class="calc-grid">
+      <div class="calc-grid calc-grid-main">
         {/* LEFT RAIL: Mode Simple (STRICTLY 4 Visible Controls + 1 Collapsed Expert Drawer) */}
-        <aside id="calc-controls" class="panel calc-controls-rail" aria-label="Calculator parameters">
+        <aside id="calc-controls" ref={controlsRef} class="panel calc-controls-rail" aria-label="Calculator parameters">
           <div class="panel-pad">
             {/* 1. Self-Hosted Model */}
             <div class="control-group">
@@ -852,6 +871,7 @@ export default function CalculatorApp({
                         <option value={16384}>16,384</option>
                         <option value={32768}>32,768</option>
                         <option value={65536}>65,536</option>
+                        <option value={131072}>128k tokens (long ctx)</option>
                       </select>
                       <SelectChevron />
                     </span>
@@ -913,10 +933,9 @@ export default function CalculatorApp({
           </div>
         </aside>
 
-        {/* RIGHT WORKSPACE: Radical Epure Verdict + Compact 3-Col + Full Above-Fold Chart + Top 5 Table */}
-        <div class="calc-workspace">
-          <section class="panel" aria-label="Break-even verdict and chart">
-            <div ref={verdictRef} class={`verdict-card ${presetPulse ? 'pulse-flash' : ''}`}>
+        {/* RIGHT WORKSPACE TOP (Order 1 Mobile): Monumental Verdict + Compact 3-Way Cards */}
+        <section class="panel calc-verdict-top" aria-label="Break-even verdict">
+          <div ref={verdictRef} class={`verdict-card ${presetPulse ? 'pulse-flash' : ''}`}>
               <div class="verdict-top">
                 <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
@@ -1114,9 +1133,12 @@ export default function CalculatorApp({
                 </div>
               </div>
             </div>
+          </section>
 
-            {/* 3-Zone Break-Even SVG Curve (Visible Above Fold!) + Collapsed Stress-Test Drawer */}
-            <BreakEvenChart
+        {/* RIGHT WORKSPACE MIDDLE (Order 3 Mobile, stitched flush on Desktop): Break-Even Curve + Deploy Drawer */}
+        <section class="panel calc-chart-panel" aria-label="Break-even curve and deployment commands">
+          {/* 3-Zone Break-Even SVG Curve (Visible Above Fold!) + Collapsed Stress-Test Drawer */}
+          <BreakEvenChart
               result={result}
               stressSuite={stressSuite}
               activeStressId={activeStressId}
@@ -1181,8 +1203,8 @@ export default function CalculatorApp({
             )}
           </section>
 
-          {/* Live Sortable Provider Comparison Table (Top 5 by default + Expand All) */}
-          <section class="panel" aria-label="Live cloud GPU price comparison table">
+        {/* Live Sortable Provider Comparison Table (Order 4 Mobile, Top 5 by default + Expand All) */}
+        <section class="panel calc-table-panel" aria-label="Live cloud GPU price comparison table">
             <div class="table-toolbar">
               <div>
                 <h3 class="panel-title">
@@ -1395,7 +1417,6 @@ export default function CalculatorApp({
               </span>
             </div>
           </section>
-        </div>
       </div>
 
       <div class="calc-compliance-line">
@@ -1447,10 +1468,11 @@ export default function CalculatorApp({
           <a
             href="#calc-controls"
             tabIndex={showMobileSticky ? undefined : -1}
+            aria-label={controlsDir === 'down' ? 'Scroll down to calculator controls' : 'Scroll up to calculator controls'}
             class="btn btn-sm btn-primary"
             style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
           >
-            Tune&nbsp;&uarr;
+            {controlsDir === 'down' ? 'Tune\u00A0↓' : 'Tune\u00A0↑'}
           </a>
         )}
       </div>
