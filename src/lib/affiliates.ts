@@ -81,6 +81,42 @@ export function getProviderAffiliateInfo(provider: ProviderId): ProviderAffiliat
   return config.providers[provider];
 }
 
+export interface ProviderFactualNote {
+  shortPerk: string;
+  badgeText: string;
+}
+
+const PROVIDER_FACTUAL_NOTES: Record<ProviderId, ProviderFactualNote> = {
+  runpod: {
+    shortPerk: 'Billed per second · zero commitment · instant pods & serverless',
+    badgeText: 'Per-sec billing',
+  },
+  vultr: {
+    shortPerk: 'Global cloud & bare-metal GPUs · hourly on-demand (new-account promo terms apply)',
+    badgeText: 'Global Cloud GPU',
+  },
+  digitalocean: {
+    shortPerk: 'Predictable GPU Droplets · managed VPC & Kubernetes',
+    badgeText: 'Managed VPC',
+  },
+  modal: {
+    shortPerk: 'Scale-to-zero Python serverless · billed per active GPU-sec',
+    badgeText: 'Scale-to-zero',
+  },
+  vastai: {
+    shortPerk: 'P2P marketplace pricing · verify host uptime SLA before cutover',
+    badgeText: 'Marketplace',
+  },
+  lambda: {
+    shortPerk: 'On-demand NVIDIA clusters · NVLink multi-GPU availability',
+    badgeText: 'NVIDIA clusters',
+  },
+};
+
+export function getProviderFactualNote(provider: ProviderId): ProviderFactualNote {
+  return PROVIDER_FACTUAL_NOTES[provider];
+}
+
 export function sanitizeSubId(raw: string): string {
   return raw
     .toLowerCase()

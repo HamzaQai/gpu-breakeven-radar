@@ -4,6 +4,7 @@ import {
   buildProviderOutboundLink,
   getDisclosureText,
   getInlineAffiliateDisclosure,
+  getProviderFactualNote,
   isProviderAffiliateActive,
   resolveApiProviderId,
 } from '../lib/affiliates';
@@ -12,6 +13,7 @@ import {
   buildDockerComposeYaml,
   buildSkyPilotYaml,
   calculateBreakEven,
+  computeStressTestSuite,
   decodeStateFromQuery,
   encodeStateToQuery,
   sanitizeInput,
@@ -23,8 +25,10 @@ import type {
   OfferEvaluation,
   PricesPayload,
   Quantization,
+  StressScenarioId,
 } from '../lib/types';
 import BreakEvenChart from './BreakEvenChart';
+import FinOpsBriefModal from './FinOpsBriefModal';
 import ProviderBadge, { GpuChipBadge, ParadigmIcon, SelectChevron } from './ProviderBadge';
 
 interface Props {
@@ -97,6 +101,9 @@ export default function CalculatorApp({
   const [showAllOffers, setShowAllOffers] = useState<boolean>(false);
   const [presetPulse, setPresetPulse] = useState<boolean>(false);
   const [prevUtilBeforeBatch, setPrevUtilBeforeBatch] = useState<number | null>(null);
+  const [activeStressId, setActiveStressId] = useState<StressScenarioId>('baseline');
+  const [baselineSnapshot, setBaselineSnapshot] = useState<CalculatorInput | null>(null);
+  const [briefOpen, setBriefOpen] = useState<boolean>(false);
   const [copiedState, setCopiedState] = useState<'none' | 'url' | 'md' | 'vllm' | 'docker' | 'skypilot'>('none');
   const activePresetSpec = useMemo(
     () => WORKLOAD_PRESETS.find((w) => w.id === activePreset) ?? null,
@@ -123,6 +130,11 @@ export default function CalculatorApp({
   const result = useMemo(
     () => calculateBreakEven({ ...input, preferredGpuSlug: gpuFilter }, prices),
     [input, gpuFilter, prices]
+  );
+
+  const stressSuite = useMemo(
+    () => computeStressTestSuite({ ...(baselineSnapshot ?? input), preferredGpuSlug: gpuFilter }, prices),
+    [baselineSnapshot, input, gpuFilter, prices]
   );
 
   const sortedRows = useMemo(() => {
@@ -164,6 +176,8 @@ export default function CalculatorApp({
   const utmCampaignBase = activePreset && activePreset !== 'default' ? `${campaign}_${activePreset}` : campaign;
 
   const handleToggleSimulateBatch = () => {
+    setActiveStressId('baseline');
+    setBaselineSnapshot(null);
     if (prevUtilBeforeBatch !== null) {
       const restore = prevUtilBeforeBatch;
       setPrevUtilBeforeBatch(null);
@@ -175,13 +189,40 @@ export default function CalculatorApp({
     }
   };
 
+  const handleSelectStress = (id: StressScenarioId) => {
+    setPrevUtilBeforeBatch(null);
+    const base = baselineSnapshot ?? input;
+    if (id === 'baseline') {
+      setActiveStressId('baseline');
+      if (baselineSnapshot) {
+        setInput(baselineSnapshot);
+        setBaselineSnapshot(null);
+      }
+      return;
+    }
+    const targetScenario = stressSuite.scenarios.find((s) => s.id === id);
+    if (!targetScenario) return;
+    if (!baselineSnapshot) {
+      setBaselineSnapshot(base);
+    }
+    setActiveStressId(id);
+    setPresetPulse(false);
+    setTimeout(() => setPresetPulse(true), 10);
+    setTimeout(() => setPresetPulse(false), 520);
+    setInput(sanitizeInput({ ...base, ...targetScenario.inputPatch }));
+  };
+
   const updateField = <K extends keyof CalculatorInput>(key: K, value: CalculatorInput[K]) => {
     setActivePreset('custom');
+    setActiveStressId('baseline');
+    setBaselineSnapshot(null);
     setInput((prev) => sanitizeInput({ ...prev, [key]: value }));
   };
 
   const handleModelChange = (nextModelSlug: string) => {
     setActivePreset('custom');
+    setActiveStressId('baseline');
+    setBaselineSnapshot(null);
     const prevModel = getSelfHostedModel(input.selfHostedModelSlug);
     const nextModel = getSelfHostedModel(nextModelSlug);
     // Keep same-model apples-to-apples benchmark synced when switching models unless user chose a cross-tier API
@@ -200,6 +241,9 @@ export default function CalculatorApp({
     const p = WORKLOAD_PRESETS.find((w) => w.id === presetId);
     if (!p) return;
     setActivePreset(p.id);
+    setActiveStressId('baseline');
+    setBaselineSnapshot(null);
+    setPrevUtilBeforeBatch(null);
     setPresetPulse(false);
     setTimeout(() => setPresetPulse(true), 10);
     setTimeout(() => setPresetPulse(false), 520);
@@ -280,14 +324,19 @@ export default function CalculatorApp({
         : `https://gpubreakeven.dev/?${qs}`;
 
     const top4 = result.evaluations.slice(0, 4);
+    const annualSave =
+      result.winningOffer && result.winningOffer.monthlySavingsVsApi > 0
+        ? Math.round(result.winningOffer.monthlySavingsVsApi * 12)
+        : 0;
     const lines = [
-      `### Cloud GPU vs. LLM API Break-Even Report (${result.model.name} vs. ${result.apiModel.display_name})`,
+      `### FinOps Break-Even Brief: ${result.model.name} vs. ${result.apiModel.display_name}`,
       ...(result.isCrossTierComparison
         ? ['> Note: Cross-tier cost comparison only (different model families/quality tiers).']
         : []),
       `- **Workload:** ${input.dailyTokensM}M tokens/day (${Math.round(input.inputRatio * 100)}% in / ${Math.round((1 - input.inputRatio) * 100)}% out, ${Math.round(input.cacheHitRate * 100)}% prompt cache hit, ${input.utilizationPct}% duty cycle)`,
       `- **VRAM & Precision:** ${input.quantization.toUpperCase()} | ${result.vram.totalRequiredGb} GB total (${result.vram.weightsGb} GB weights + ${result.vram.kvCacheGb} GB KV + ${result.vram.runtimeOverheadGb} GB CUDA) | Verified ${fmtShortDate(prices.generated_at_utc)}`,
-      `- **3-Way Verdict:** ${result.headlineSummary}`,
+      `- **3-Way Verdict:** ${result.headlineSummary}${annualSave > 0 ? ` (**${fmtUsd(annualSave)}/yr** annualized savings)` : ''}`,
+      `- **Stress-Test Resilience:** ${stressSuite.robustnessCount}/${stressSuite.totalScenarios} stress shocks hold baseline paradigm`,
       '',
       '| Option | Topology | Est. Monthly | Eff. $/1M tok | Break-Even | vs. API |',
       '|---|---|---:|---:|---:|---:|',
@@ -297,8 +346,15 @@ export default function CalculatorApp({
           `| ${r.offer.provider_name} · ${r.gpuSpec.shortName} (${r.offer.billing_mode === 'serverless_per_sec' ? 'Serverless' : 'Dedicated'}) | ${r.totalGpus}x GPU ($${r.offer.price_per_hour.toFixed(2)}/hr) | ${fmtUsd(r.monthlyCost)}/mo | $${r.effectiveCostPer1MTokens.toFixed(3)} | ${r.offer.billing_mode === 'serverless_per_sec' ? 'Per-sec' : r.breakEvenDailyTokensM ? `${r.breakEvenDailyTokensM}M/d` : 'Never'} | ${r.monthlySavingsVsApi >= 0 ? `-${fmtUsd(r.monthlySavingsVsApi)} (-${Math.abs(r.savingsPctVsApi).toFixed(0)}%)` : `+${fmtUsd(Math.abs(r.monthlySavingsVsApi))} (+${Math.abs(r.savingsPctVsApi).toFixed(0)}%)`} |`
       ),
       '',
-      `Interactive breakdown: ${shareUrl}`,
-      `*Calculated live on [gpubreakeven.dev](https://gpubreakeven.dev) — hourly verified Cloud GPU & LLM API prices.*`,
+      '| Stress Scenario | Assumption | Winner | Est. Monthly | Status |',
+      '|---|---|---|---:|---|',
+      ...stressSuite.scenarios.map(
+        (s) =>
+          `| ${s.label} | ${s.assumption} | ${s.winnerLabel} | ${fmtUsd(s.winnerMonthlyCost)}/mo | ${s.flippedFromBaseline ? 'Flips' : 'Holds'} |`
+      ),
+      '',
+      `Interactive permalink: ${shareUrl}`,
+      `*Calculated & verified live on [gpubreakeven.dev](https://gpubreakeven.dev) — 4-hourly verified Cloud GPU & LLM API prices.*`,
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -796,8 +852,13 @@ export default function CalculatorApp({
                     <button type="button" class="btn btn-sm" onClick={handleShareUrl}>
                       {copiedState === 'url' ? 'Copied URL' : 'Share link'}
                     </button>
-                    <button type="button" class="btn btn-sm" onClick={handleCopyMarkdown}>
-                      {copiedState === 'md' ? 'Copied Markdown' : 'Copy Markdown'}
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-brief"
+                      onClick={() => setBriefOpen(true)}
+                      title="Export board-ready CFO Decision Brief (PDF Print + Markdown RFC + 3 Stress Shocks)"
+                    >
+                      Export CFO brief (PDF)
                     </button>
                   </div>
                 </div>
@@ -820,13 +881,7 @@ export default function CalculatorApp({
                     : w.breakEvenDailyTokensM
                     ? `Flips to API below ${w.breakEvenDailyTokensM}M tok/d`
                     : null;
-                const billingFrictionNote =
-                  w.offer.provider === 'runpod' ||
-                  w.offer.provider === 'modal' ||
-                  w.offer.provider === 'vastai' ||
-                  w.offer.billing_mode === 'serverless_per_sec'
-                    ? 'Billed per second · no commitment'
-                    : 'Hourly on-demand · no commitment';
+                const billingFrictionNote = getProviderFactualNote(w.offer.provider).shortPerk;
 
                 return (
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingTop: '2px' }}>
@@ -1189,9 +1244,12 @@ export default function CalculatorApp({
               );
             })()}
 
-            {/* Interactive SVG Break-Even Chart with Cursor Tooltip & 90% Batch Toggle */}
+            {/* Interactive SVG 3-Zone Break-Even Chart with Cursor Tooltip & FinOps Stress-Test */}
             <BreakEvenChart
               result={result}
+              stressSuite={stressSuite}
+              activeStressId={activeStressId}
+              onSelectStress={handleSelectStress}
               onSimulateBatch={handleToggleSimulateBatch}
               isBatchSimulated={prevUtilBeforeBatch !== null}
             />
@@ -1539,6 +1597,25 @@ export default function CalculatorApp({
           </a>
         )}
       </div>
+
+      {/* Executive FinOps Decision Card Modal (RFC Markdown + Permalink + 1-Page Print PDF) */}
+      <FinOpsBriefModal
+        open={briefOpen}
+        onClose={() => setBriefOpen(false)}
+        result={result}
+        stressSuite={stressSuite}
+        shareUrl={
+          typeof window !== 'undefined'
+            ? `${window.location.origin}${window.location.pathname}?${encodeStateToQuery({ ...input, preferredGpuSlug: gpuFilter })}`
+            : `https://gpubreakeven.dev/?${encodeStateToQuery({ ...input, preferredGpuSlug: gpuFilter })}`
+        }
+        generatedAtUtc={prices.generated_at_utc}
+        winnerOutbound={winnerOutbound}
+        copiedState={copiedState}
+        onCopyMarkdown={handleCopyMarkdown}
+        onCopyUrl={handleShareUrl}
+        onCopyYaml={handleCopyDeployYaml}
+      />
     </div>
   );
 }

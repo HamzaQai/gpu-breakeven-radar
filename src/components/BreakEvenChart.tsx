@@ -1,10 +1,21 @@
 import { useMemo, useState } from 'preact/hooks';
-import type { CalculationResult, ChartPoint } from '../lib/types';
+import type { CalculationResult, ChartPoint, StressScenarioId, StressTestSuite } from '../lib/types';
 
 interface Props {
   result: CalculationResult;
+  stressSuite?: StressTestSuite;
+  activeStressId?: StressScenarioId;
+  onSelectStress?: (id: StressScenarioId) => void;
   onSimulateBatch?: () => void;
   isBatchSimulated?: boolean;
+}
+
+type RegimeKind = 'api' | 'serverless' | 'dedicated';
+
+interface RegimeBand {
+  kind: RegimeKind;
+  x1: number;
+  x2: number;
 }
 
 function fmtUsd(val: number): string {
@@ -18,16 +29,55 @@ function fmtUsdFull(val: number): string {
   return `$${Math.round(val).toLocaleString('en-US')}`;
 }
 
-export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulated = false }: Props) {
+function winnerAtPoint(p: ChartPoint): RegimeKind {
+  const api = p.apiMonthly;
+  const srv = p.bestServerlessMonthly ?? Number.POSITIVE_INFINITY;
+  const ded = p.bestDedicatedMonthly ?? Number.POSITIVE_INFINITY;
+  if (api <= srv && api <= ded) return 'api';
+  if (srv <= ded) return 'serverless';
+  return 'dedicated';
+}
+
+const REGIME_COLOR: Record<RegimeKind, string> = {
+  api: 'var(--api)',
+  serverless: 'var(--warn)',
+  dedicated: 'var(--win)',
+};
+
+const REGIME_SHORT: Record<RegimeKind, string> = {
+  api: 'API',
+  serverless: 'Serverless',
+  dedicated: 'Dedicated',
+};
+
+export default function BreakEvenChart({
+  result,
+  stressSuite,
+  activeStressId = 'baseline',
+  onSelectStress,
+  onSimulateBatch,
+  isBatchSimulated = false,
+}: Props) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const width = 720;
-  const height = 202;
-  const pad = { top: 20, right: 16, bottom: 26, left: 56 };
+  const height = 208;
+  const pad = { top: 26, right: 16, bottom: 26, left: 56 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
-  const { yTicks, xTicks, apiPath, apiArea, dedPath, dedArea, srvPath, xForVol, yForCost } = useMemo(() => {
+  const {
+    yTicks,
+    xTicks,
+    apiPath,
+    apiArea,
+    dedPath,
+    dedArea,
+    srvPath,
+    regimeBands,
+    xForVol,
+    yForCost,
+  } = useMemo(() => {
     const pts = result.chartPoints;
     const maxX = Math.max(1, result.chartMaxDailyM);
 
@@ -62,6 +112,34 @@ export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulat
       return { line, area };
     };
 
+    // Compute exact 3-zone economic regime bands across X-axis (API vs Serverless vs Dedicated)
+    const bands: RegimeBand[] = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      const midPoint: ChartPoint = {
+        dailyTokensM: (p0.dailyTokensM + p1.dailyTokensM) / 2,
+        apiMonthly: (p0.apiMonthly + p1.apiMonthly) / 2,
+        bestServerlessMonthly:
+          p0.bestServerlessMonthly !== null && p1.bestServerlessMonthly !== null
+            ? (p0.bestServerlessMonthly + p1.bestServerlessMonthly) / 2
+            : null,
+        bestDedicatedMonthly:
+          p0.bestDedicatedMonthly !== null && p1.bestDedicatedMonthly !== null
+            ? (p0.bestDedicatedMonthly + p1.bestDedicatedMonthly) / 2
+            : null,
+      };
+      const kind = winnerAtPoint(midPoint);
+      const segX1 = xFn(p0.dailyTokensM);
+      const segX2 = xFn(p1.dailyTokensM);
+      const prev = bands[bands.length - 1];
+      if (prev && prev.kind === kind) {
+        prev.x2 = segX2;
+      } else {
+        bands.push({ kind, x1: segX1, x2: segX2 });
+      }
+    }
+
     const yTickArr = [0, 0.25, 0.5, 0.75, 1].map((f) => niceMaxY * f);
     const xTickArr = [0, 0.25, 0.5, 0.75, 1].map((f) => Number((maxX * f).toFixed(1)));
     const apiBuilt = buildLine((p) => p.apiMonthly);
@@ -77,6 +155,7 @@ export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulat
       dedPath: dedBuilt.line,
       dedArea: dedBuilt.area,
       srvPath: srvBuilt.line,
+      regimeBands: bands,
       xForVol: xFn,
       yForCost: yFn,
     };
@@ -111,7 +190,7 @@ export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulat
     if (!activePoint) return null;
     const xPx = xForVol(activePoint.dailyTokensM);
     const xPct = (xPx / width) * 100;
-    const flipLeft = xPct > 58;
+    const flipLeft = xPct > 56;
 
     const api = activePoint.apiMonthly;
     const ded = activePoint.bestDedicatedMonthly;
@@ -146,7 +225,7 @@ export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulat
       <div class="chart-head">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <div class="panel-title">Monthly Spend vs. Daily Token Volume</div>
+            <div class="panel-title">3-Zone Economics: Monthly Spend vs. Daily Volume</div>
             {onSimulateBatch && (
               <button
                 type="button"
@@ -170,7 +249,7 @@ export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulat
                   : ''}
               </span>
             ) : (
-              <span>Hover or tap curve to inspect exact monthly spend &amp; net savings at any scale.</span>
+              <span>Estimated lowest cost among the displayed offers &middot; hover or tap curve for exact monthly delta.</span>
             )}
           </div>
         </div>
@@ -197,7 +276,7 @@ export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulat
                   height: '0px',
                 }}
               />
-              <span>{result.bestServerless.offer.provider_name} Serverless ({result.serverlessWarmFloorPct}% warm floor)</span>
+              <span>{result.bestServerless.offer.provider_name} Serverless ({result.serverlessWarmFloorPct}% warm)</span>
             </span>
           )}
         </div>
@@ -208,7 +287,7 @@ export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulat
           viewBox={`0 0 ${width} ${height}`}
           class="chart-svg"
           role="img"
-          aria-label={`Break-even curve comparing ${result.apiModel.display_name} API against self-hosted cloud GPUs`}
+          aria-label={`Break-even curve comparing ${result.apiModel.display_name} API against self-hosted cloud GPUs across 3 cost regimes`}
           onMouseMove={(e) => handlePointer(e.clientX, e.currentTarget.getBoundingClientRect())}
           onMouseLeave={() => setHoverIdx(null)}
           onTouchMove={(e) => {
@@ -219,26 +298,55 @@ export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulat
         >
           <defs>
             <linearGradient id="be-grad-api" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--api)" stop-opacity="0.14" />
+              <stop offset="0%" stop-color="var(--api)" stop-opacity="0.13" />
               <stop offset="100%" stop-color="var(--api)" stop-opacity="0" />
             </linearGradient>
             <linearGradient id="be-grad-ded" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--win)" stop-opacity="0.16" />
+              <stop offset="0%" stop-color="var(--win)" stop-opacity="0.15" />
               <stop offset="100%" stop-color="var(--win)" stop-opacity="0" />
             </linearGradient>
           </defs>
 
-          {/* Subtle shaded GPU Savings Zone right of Break-Even crossover */}
-          {beX !== null && beX < width - pad.right && (
-            <rect
-              x={beX}
-              y={pad.top}
-              width={Math.max(0, width - pad.right - beX)}
-              height={plotH}
-              fill="var(--win)"
-              opacity="0.045"
-            />
-          )}
+          {/* True 3-Zone Winning Regime Shading + Top 3px Regime Ribbon */}
+          {regimeBands.map((band, idx) => {
+            const w = Math.max(0, band.x2 - band.x1);
+            const col = REGIME_COLOR[band.kind];
+            const showZoneLabel = w >= 72;
+            return (
+              <g key={`${band.kind}-${idx}`} pointer-events="none">
+                <rect
+                  x={band.x1}
+                  y={pad.top}
+                  width={w}
+                  height={plotH}
+                  fill={col}
+                  opacity="0.04"
+                />
+                <rect
+                  x={band.x1}
+                  y={pad.top}
+                  width={w}
+                  height="3"
+                  fill={col}
+                  opacity="0.72"
+                />
+                {showZoneLabel && (
+                  <text
+                    x={band.x1 + w / 2}
+                    y={pad.top + 15}
+                    text-anchor="middle"
+                    fill={col}
+                    font-size="9.5"
+                    font-weight="600"
+                    font-family="var(--font-mono)"
+                    opacity="0.78"
+                  >
+                    {REGIME_SHORT[band.kind]} zone
+                  </text>
+                )}
+              </g>
+            );
+          })}
 
           {/* Horizontal gridlines + Y labels */}
           {yTicks.map((val, i) => {
@@ -282,7 +390,7 @@ export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulat
                 />
                 <text
                   x={x}
-                  y={height - 12}
+                  y={height - 10}
                   text-anchor={i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}
                   fill="var(--text-muted)"
                   font-size="11"
@@ -305,14 +413,14 @@ export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulat
                 stroke="var(--win)"
                 stroke-width="1"
                 stroke-dasharray="3 3"
-                opacity="0.7"
+                opacity="0.75"
               />
               <circle cx={beX} cy={beY} r="4.5" fill="var(--win)" stroke="var(--surface)" stroke-width="2" />
               <rect
                 x={Math.min(width - pad.right - 134, Math.max(pad.left + 4, beX - 66))}
-                y={Math.max(4, pad.top - 16)}
+                y={Math.max(2, pad.top - 22)}
                 width="132"
-                height="20"
+                height="18"
                 rx="4"
                 fill="var(--surface-2)"
                 stroke="var(--win-border)"
@@ -320,10 +428,10 @@ export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulat
               />
               <text
                 x={Math.min(width - pad.right - 68, Math.max(pad.left + 70, beX))}
-                y={Math.max(17, pad.top - 3)}
+                y={Math.max(14, pad.top - 9)}
                 text-anchor="middle"
                 fill="var(--win-text)"
-                font-size="10.5"
+                font-size="10"
                 font-weight="600"
                 font-family="var(--font-mono)"
               >
@@ -482,6 +590,65 @@ export default function BreakEvenChart({ result, onSimulateBatch, isBatchSimulat
           </div>
         )}
       </div>
+
+      {/* FinOps Stress-Test Strip: Instant 4-Scenario Robustness Matrix */}
+      {stressSuite && (
+        <div class="stress-strip" role="region" aria-label="FinOps stress-test scenarios">
+          <div class="stress-strip-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span class="stress-title mono">BASELINE + 3 STRESS SHOCKS</span>
+              <span
+                class={`badge ${
+                  stressSuite.robustnessCount === stressSuite.totalScenarios
+                    ? 'badge-win'
+                    : stressSuite.robustnessCount >= 2
+                    ? 'badge-warn'
+                    : 'badge-neutral'
+                }`}
+              >
+                {stressSuite.robustnessCount}/{stressSuite.totalScenarios} shocks hold {REGIME_SHORT[stressSuite.baselineWinner]}
+              </span>
+            </div>
+            <span class="mono" style={{ fontSize: '0.69rem', color: 'var(--text-muted)' }}>
+              Click any shock to stress-test the cockpit live
+            </span>
+          </div>
+          <div class="stress-grid">
+            {stressSuite.scenarios.map((sc) => {
+              const isSelected = activeStressId === sc.id;
+              return (
+                <button
+                  key={sc.id}
+                  type="button"
+                  class={`stress-card ${isSelected ? 'active' : ''} ${sc.flippedFromBaseline ? 'flipped' : ''}`}
+                  aria-pressed={isSelected}
+                  onClick={() => onSelectStress && onSelectStress(sc.id)}
+                >
+                  <div class="stress-card-top">
+                    <span class="stress-card-name">{sc.shortLabel}</span>
+                    <span class={`stress-pill tone-${sc.overallWinner}`}>
+                      {REGIME_SHORT[sc.overallWinner]}
+                    </span>
+                  </div>
+                  <div class="stress-card-cost mono">
+                    <strong>{fmtUsdFull(sc.winnerMonthlyCost)}/mo</strong>
+                    {sc.monthlySavingsVsApi > 0 && (
+                      <span class="stress-save">-{sc.savingsPctVsApi.toFixed(0)}%</span>
+                    )}
+                  </div>
+                  <div class="stress-card-meta">
+                    {sc.flippedFromBaseline ? (
+                      <span class="stress-flip-tag mono">Flips &rarr; {REGIME_SHORT[sc.overallWinner]}</span>
+                    ) : (
+                      <span>{sc.assumption}</span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

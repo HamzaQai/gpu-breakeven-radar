@@ -13,6 +13,9 @@ import type {
   PricesPayload,
   Quantization,
   SelfHostedModelSpec,
+  StressScenarioId,
+  StressScenarioResult,
+  StressTestSuite,
   VramBreakdown,
 } from './types';
 
@@ -1151,4 +1154,106 @@ export function buildSkyPilotYaml(params: {
     `run: |`,
     `  vllm serve ${vllmArgs} --host 0.0.0.0 --port 8000`,
   ].join('\n');
+}
+
+/**
+ * Pure deterministic 4-scenario FinOps stress test suite (<1ms).
+ * Tests financial robustness of the chosen architecture under:
+ * 1) Baseline, 2) Traffic 2x (volume & concurrency double), 3) Cache Hit /2, 4) 8h Office Burst (33% duty).
+ */
+export function computeStressTestSuite(
+  baseInput: CalculatorInput,
+  prices: PricesPayload
+): StressTestSuite {
+  const cleanBase = sanitizeInput(baseInput);
+  const baseRes = calculateBreakEven(cleanBase, prices);
+
+  const rawDoubledVol = Number((cleanBase.dailyTokensM * 2).toFixed(2));
+  const simDoubledVol = Math.min(10000, rawDoubledVol);
+  const volCapped = rawDoubledVol > 10000;
+  const simDoubledConc = Math.min(512, Math.max(1, Math.round(cleanBase.peakConcurrency * 2)));
+  const hasApiCacheDiscount = baseRes.apiModel.cached_input_per_1m !== null;
+
+  const defs: {
+    id: StressScenarioId;
+    label: string;
+    shortLabel: string;
+    assumption: string;
+    patch: Partial<CalculatorInput>;
+  }[] = [
+    {
+      id: 'baseline',
+      label: 'Baseline',
+      shortLabel: 'Base',
+      assumption: `${cleanBase.dailyTokensM}M/d · ${cleanBase.utilizationPct}% duty · ${Math.round(cleanBase.cacheHitRate * 100)}% cache`,
+      patch: {},
+    },
+    {
+      id: 'traffic_2x',
+      label: 'Traffic 2× Surge',
+      shortLabel: 'Traffic 2×',
+      assumption: `${simDoubledVol}M/d${volCapped ? ' (capped)' : ''} · ${simDoubledConc} concurrent`,
+      patch: {
+        dailyTokensM: simDoubledVol,
+        peakConcurrency: simDoubledConc,
+      },
+    },
+    {
+      id: 'cache_half',
+      label: 'Cache Hit ÷2',
+      shortLabel: 'Cache ÷2',
+      assumption: hasApiCacheDiscount
+        ? `${Math.round(cleanBase.cacheHitRate * 50)}% prompt cache (context churn)`
+        : 'N/A (selected API has no cache discount)',
+      patch: {
+        cacheHitRate: Number((cleanBase.cacheHitRate * 0.5).toFixed(2)),
+      },
+    },
+    {
+      id: 'burst_8h',
+      label: '8h Office Burst',
+      shortLabel: '8h Burst',
+      assumption: '33% duty cycle · 16h/d overnight idle',
+      patch: {
+        utilizationPct: 33,
+        autoStopOffHours: false,
+      },
+    },
+  ];
+
+  const scenarios: StressScenarioResult[] = defs.map((d) => {
+    const res = d.id === 'baseline' ? baseRes : calculateBreakEven({ ...cleanBase, ...d.patch }, prices);
+    const winnerMonthlyCost = res.winningOffer ? res.winningOffer.monthlyCost : res.apiMonthlyCost;
+    const monthlySavingsVsApi = Math.max(0, Number((res.apiMonthlyCost - winnerMonthlyCost).toFixed(2)));
+    const savingsPctVsApi =
+      res.apiMonthlyCost > 0 ? Number(((monthlySavingsVsApi / res.apiMonthlyCost) * 100).toFixed(1)) : 0;
+
+    return {
+      id: d.id,
+      label: d.label,
+      shortLabel: d.shortLabel,
+      assumption: d.assumption,
+      overallWinner: res.overallWinner,
+      winnerLabel: res.winnerLabel,
+      winnerMonthlyCost,
+      apiMonthlyCost: res.apiMonthlyCost,
+      monthlySavingsVsApi,
+      savingsPctVsApi,
+      flippedFromBaseline: res.overallWinner !== baseRes.overallWinner,
+      inputPatch: d.patch,
+    };
+  });
+
+  // Count ONLY the 3 real stress shocks (never inflate robustness by counting baseline against itself)
+  const shocks = scenarios.filter((s) => s.id !== 'baseline');
+  const robustnessCount = shocks.filter((s) => !s.flippedFromBaseline).length;
+  const baselineMonthlySavings = scenarios[0]?.monthlySavingsVsApi ?? 0;
+
+  return {
+    baselineWinner: baseRes.overallWinner,
+    robustnessCount,
+    totalScenarios: shocks.length,
+    annualizedBaselineSavings: Math.round(baselineMonthlySavings * 12),
+    scenarios,
+  };
 }

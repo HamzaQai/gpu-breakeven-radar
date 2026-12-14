@@ -3,6 +3,7 @@ import {
   buildApiOutboundLink,
   buildProviderOutboundLink,
   getProviderAffiliateInfo,
+  getProviderFactualNote,
   isPartnerIdConfigured,
   isProviderAffiliateActive,
 } from '../src/lib/affiliates';
@@ -123,6 +124,13 @@ describe('Programmatic SEO & Super Board Affiliate Honesty Guard', () => {
     expect(doLink.href).toContain('refcode=d998a6aed792');
     expect(doLink.href).toContain('sid=vram_matrix_h100-sxm');
     expect(doLink.rel).toBe('sponsored noopener noreferrer');
+
+    const vultrLink = buildProviderOutboundLink('vultr', 'gpu_h100', 'h100-sxm', 'dedicated_hourly');
+    expect(isProviderAffiliateActive('vultr')).toBe(true);
+    expect(vultrLink.href).toContain('ref=9942246-9J');
+    expect(vultrLink.href).toContain('aff_sub=gpu_h100_h100-sxm');
+    expect(vultrLink.rel).toBe('sponsored noopener noreferrer');
+    expect(getProviderFactualNote('vultr').shortPerk).toContain('bare-metal GPUs');
 
     // Inactive API partner preserves official URL without rel="sponsored"
     const togetherModel = LIVE_PRICES.api_models.find((m) => m.id === 'together-llama-3-3-70b')!;

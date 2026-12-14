@@ -8,6 +8,7 @@ import {
   computeBatchedStepParamsB,
   computeMinGpusForVram,
   computeReplicaThroughput,
+  computeStressTestSuite,
   computeVramBreakdown,
   computeVramGpuMatrix,
   solveBreakEvenDailyTokensM,
@@ -464,5 +465,69 @@ describe('Edge-Case Resilience', () => {
     );
     expect(runpodFirst.verifyTestOffer?.offer.provider).toBe('runpod');
     expect(runpodFirst.verifyPartnerOffer).toBeNull();
+  });
+
+  it('computes 4-scenario FinOps stress-test suite with accurate shock behavior and annualized savings', () => {
+    const suite = computeStressTestSuite(
+      {
+        selfHostedModelSlug: 'llama-3-3-70b',
+        apiModelId: 'openrouter-claude-sonnet-5-5',
+        dailyTokensM: 80,
+        utilizationPct: 80,
+        cacheHitRate: 0.6,
+        inputRatio: 0.75,
+        quantization: 'fp8',
+        avgContextTokens: 8192,
+        peakConcurrency: 16,
+        autoStopOffHours: false,
+      },
+      LIVE_PRICES
+    );
+    expect(suite.scenarios.length).toBe(4);
+    expect(suite.scenarios.map((s) => s.id)).toEqual(['baseline', 'traffic_2x', 'cache_half', 'burst_8h']);
+    expect(suite.totalScenarios).toBe(3);
+    expect(suite.robustnessCount).toBeGreaterThanOrEqual(0);
+    expect(suite.robustnessCount).toBeLessThanOrEqual(3);
+
+    const base = suite.scenarios[0];
+    const t2x = suite.scenarios[1];
+    const cacheHalf = suite.scenarios[2];
+    const burst = suite.scenarios[3];
+
+    // Traffic 2x doubles API spend
+    expect(t2x.apiMonthlyCost).toBeCloseTo(base.apiMonthlyCost * 2, 0);
+    // Halving cache hit on Claude Sonnet strictly raises API spend
+    expect(cacheHalf.apiMonthlyCost).toBeGreaterThan(base.apiMonthlyCost);
+    // Annualized savings matches 12x baseline monthly savings
+    expect(suite.annualizedBaselineSavings).toBe(Math.round(base.monthlySavingsVsApi * 12));
+    // Burst scenario tests 33% duty cycle
+    expect(burst.inputPatch.utilizationPct).toBe(33);
+  });
+
+  it('CODEX DECISIVE TEST: fractional 0.20M tok/day Traffic 2x shock matches direct 0.40M calculation exactly (no Math.round to 0)', () => {
+    const lowVolInput = {
+      selfHostedModelSlug: 'llama-3-3-70b',
+      apiModelId: 'together-llama-3-3-70b',
+      dailyTokensM: 0.2,
+      utilizationPct: 50,
+      cacheHitRate: 0.25,
+      inputRatio: 0.75,
+      quantization: 'fp8' as const,
+      avgContextTokens: 8192,
+      peakConcurrency: 8,
+      autoStopOffHours: false,
+    };
+    const suite = computeStressTestSuite(lowVolInput, LIVE_PRICES);
+    const t2x = suite.scenarios.find((s) => s.id === 'traffic_2x')!;
+    const direct = calculateBreakEven(
+      { ...lowVolInput, dailyTokensM: 0.4, peakConcurrency: 16 },
+      LIVE_PRICES
+    );
+    const directCost = direct.winningOffer ? direct.winningOffer.monthlyCost : direct.apiMonthlyCost;
+
+    expect(t2x.overallWinner).toBe(direct.overallWinner);
+    expect(Math.abs(t2x.winnerMonthlyCost - directCost)).toBeLessThan(0.01);
+    expect(Math.abs(t2x.apiMonthlyCost - direct.apiMonthlyCost)).toBeLessThan(0.01);
+    expect(t2x.assumption).toContain('0.4M/d');
   });
 });

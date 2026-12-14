@@ -80,6 +80,10 @@ const jsonLd = [
       </div>
       <h1>{page.h1}</h1>
       <p class="hero-lead">{page.lead}</p>
+      <div class="geo-answer-strip mono">
+        <strong>Verified {LIVE_PRICES.generated_at_utc.slice(0, 10)}:</strong>{' '}
+        {page.verdictBullets[0]?.title} — {page.verdictBullets[0]?.detail}
+      </div>
     </div>
   </section>
 
@@ -109,10 +113,24 @@ const jsonLd = [
                 const rLink = buildProviderOutboundLink(page.rightProvider!, `compare_${page.slug}`);
                 return (
                   <>
-                    <a href={lLink.href} target="_blank" rel={lLink.rel} class="btn btn-sm btn-primary">
+                    <a
+                      href={lLink.href}
+                      target="_blank"
+                      rel={lLink.rel}
+                      data-track-provider={page.leftProvider!}
+                      data-track-placement={`compare_${page.slug}_left`}
+                      class="btn btn-sm btn-primary"
+                    >
                       {leftInfo.name} &rarr;
                     </a>
-                    <a href={rLink.href} target="_blank" rel={rLink.rel} class="btn btn-sm">
+                    <a
+                      href={rLink.href}
+                      target="_blank"
+                      rel={rLink.rel}
+                      data-track-provider={page.rightProvider!}
+                      data-track-placement={`compare_${page.slug}_right`}
+                      class="btn btn-sm"
+                    >
                       {rightInfo.name} &rarr;
                     </a>
                   </>

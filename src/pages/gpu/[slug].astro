@@ -56,6 +56,14 @@ const jsonLd = [
       </div>
       <h1>{page.h1}</h1>
       <p class="hero-lead">{page.lead}</p>
+      {lowest && (
+        <div class="geo-answer-strip mono">
+          <strong>Verified {LIVE_PRICES.generated_at_utc.slice(0, 10)}:</strong>{' '}
+          Lowest live {spec.shortName} ({spec.vramGb}GB, {spec.memBandwidthTBs} TB/s) cloud rate is{' '}
+          <strong>${lowest.price_per_hour.toFixed(2)}/hr</strong> on {lowest.provider_name} ({lowest.tier}) —{' '}
+          {offers.length} verified cloud offers compared below.
+        </div>
+      )}
     </div>
   </section>
 
@@ -130,7 +138,15 @@ const jsonLd = [
                       </a>
                     </td>
                     <td class="num-col">
-                      <a href={link.href} target="_blank" rel={link.rel} class={`btn btn-sm ${idx === 0 ? 'btn-primary' : ''}`}>
+                      <a
+                        href={link.href}
+                        target="_blank"
+                        rel={link.rel}
+                        data-track-provider={o.provider}
+                        data-track-placement={`gpu_${page.slug}_table`}
+                        data-track-item={o.gpu_slug}
+                        class={`btn btn-sm ${idx === 0 ? 'btn-primary' : ''}`}
+                      >
                         {o.provider === 'modal' || o.provider === 'lambda'
                           ? 'Pricing'
                           : o.billing_mode === 'serverless_per_sec'

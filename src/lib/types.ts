@@ -219,3 +219,28 @@ export interface CalculationResult {
   chartMaxDailyM: number;
   chartPoints: ChartPoint[];
 }
+
+export type StressScenarioId = 'baseline' | 'traffic_2x' | 'cache_half' | 'burst_8h';
+
+export interface StressScenarioResult {
+  id: StressScenarioId;
+  label: string;
+  shortLabel: string;
+  assumption: string;
+  overallWinner: 'api' | 'serverless' | 'dedicated';
+  winnerLabel: string;
+  winnerMonthlyCost: number;
+  apiMonthlyCost: number;
+  monthlySavingsVsApi: number;
+  savingsPctVsApi: number;
+  flippedFromBaseline: boolean;
+  inputPatch: Partial<CalculatorInput>;
+}
+
+export interface StressTestSuite {
+  baselineWinner: 'api' | 'serverless' | 'dedicated';
+  robustnessCount: number;
+  totalScenarios: number;
+  annualizedBaselineSavings: number;
+  scenarios: StressScenarioResult[];
+}
