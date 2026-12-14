@@ -1,3 +1,4 @@
+import { isProviderAffiliateActive } from './affiliates';
 import { GPU_LIST, GPU_SPECS, getSelfHostedModel } from './catalog';
 import type {
   ApiModelPrice,
@@ -744,6 +745,15 @@ export function calculateBreakEven(
 
   // Honest 1-hour validation pod target (prefers cheapest dedicated pod)
   const verifyTestOffer = bestDedicated ?? evaluations[0] ?? null;
+  // Secondary active-partner 1-hour test pod when the cheapest dedicated host is non-affiliated (e.g. Vast.ai / Lambda)
+  const verifyPartnerOffer =
+    verifyTestOffer && !isProviderAffiliateActive(verifyTestOffer.offer.provider)
+      ? evaluations.find(
+          (e) =>
+            e.offer.billing_mode === 'dedicated_hourly' &&
+            isProviderAffiliateActive(e.offer.provider)
+        ) ?? null
+      : null;
   const vllmVerifyCommand = buildVllmVerifyCommand(
     model,
     input.quantization,
@@ -827,6 +837,7 @@ export function calculateBreakEven(
     subHeadline,
     vllmVerifyCommand,
     verifyTestOffer,
+    verifyPartnerOffer,
     chartMaxDailyM,
     chartPoints,
   };
@@ -959,9 +970,7 @@ export function computeVramGpuMatrix(
       .sort((a, b) => a.offerTp * a.offer.price_per_hour - b.offerTp * b.offer.price_per_hour);
 
     const cheapest = matchingOffers[0] ? { offer: matchingOffers[0].offer, offerTp: matchingOffers[0].offerTp } : null;
-    const partnerMatch = matchingOffers.find(
-      (x) => x.offer.provider === 'runpod' || x.offer.provider === 'digitalocean'
-    );
+    const partnerMatch = matchingOffers.find((x) => isProviderAffiliateActive(x.offer.provider));
     const deployPartner = partnerMatch ? { offer: partnerMatch.offer, offerTp: partnerMatch.offerTp } : cheapest;
 
     const perf = !blockedByTp

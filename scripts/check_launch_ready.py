@@ -23,14 +23,15 @@ def evaluate_launch_readiness(aff: dict[str, Any], prices: dict[str, Any]) -> tu
 
     active_affiliates: list[str] = []
     placeholder_affiliates: list[str] = []
-    for pid, info in aff.get("providers", {}).items():
-        if info.get("is_affiliate"):
-            param = str(info.get("affiliate_param") or "").strip()
-            aid = str(info.get("affiliate_id") or "").strip()
-            if not param or not aid or aid.startswith("REPLACE_"):
-                placeholder_affiliates.append(pid)
-            else:
-                active_affiliates.append(pid)
+    for section in ("providers", "api_providers"):
+        for pid, info in aff.get(section, {}).items():
+            if info.get("is_affiliate"):
+                param = str(info.get("affiliate_param") or "").strip()
+                aid = str(info.get("affiliate_id") or "").strip()
+                if not param or not aid or aid.startswith("REPLACE_"):
+                    placeholder_affiliates.append(pid)
+                else:
+                    active_affiliates.append(pid)
 
     if not active_affiliates:
         blockers.append(

@@ -559,7 +559,8 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 12px;
+  flex-wrap: wrap;
   padding: 14px 18px;
   border-bottom: 1px solid var(--border);
 }
@@ -1223,7 +1224,7 @@ h1 {
 }
 
 .data-table tr.row-best:hover {
-  background: color-mix(in srgb, var(--win-bg) 135%, var(--surface-hover));
+  background: color-mix(in srgb, var(--win-bg) 90%, var(--surface-hover));
 }
 
 .num-col {
@@ -1517,6 +1518,20 @@ h1 {
   flex-wrap: wrap;
   font-size: 0.76rem;
   color: var(--text);
+}
+
+@media (min-width: 1040px) {
+  .preset-feedback-bar {
+    display: none;
+  }
+}
+
+/* Desktop default for .card-action-pair (overridden by 2-col grid below 760px) */
+.card-action-pair {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
 }
 
 .mobile-only-jump {
@@ -2051,11 +2066,201 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 9px 12px;
+  gap: 8px 10px;
+  padding: 7px 10px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: 1px solid var(--border);
+}
+
+/* Unified Linear-style segmented Deploy Manifest switcher */
+.manifest-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.manifest-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.manifest-seg-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  font-weight: 500;
+  padding: 4px 9px;
+  min-height: 26px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms var(--ease), color 140ms var(--ease);
+}
+
+.manifest-seg-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.manifest-seg-btn.copied {
+  background: var(--win-bg);
+  color: var(--win-text);
+  box-shadow: inset 0 0 0 1px var(--win-border);
+}
+
+@media (max-width: 640px) {
+  .manifest-seg-btn {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+}
+
+/* Inline "Edit model dims ->" tag next to Model label */
+.inline-dim-link {
+  font-size: 0.69rem;
+  color: var(--win-text);
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--win-border);
+  background: var(--win-bg);
+  white-space: nowrap;
+  transition: background 140ms var(--ease);
+}
+
+.inline-dim-link:hover {
+  background: color-mix(in srgb, var(--win-bg) 70%, var(--surface-2));
+}
+
+/* 2-Row Serverless Comparison Box inside Column 2 (Modal #1 vs Active Partner #2) */
+.srv-compare-box {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.srv-compare-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+.srv-compare-partner {
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+/* Interactive Chart Stage + Cursor-Following Tooltip + Simulate 90% Batch Pill */
+.chart-stage {
+  position: relative;
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: 12px;
+  z-index: 12;
+  pointer-events: none;
+  min-width: 178px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  font-size: 0.7rem;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chart-tooltip-head {
+  font-weight: 600;
+  color: var(--text);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.chart-tooltip-row {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.chart-tooltip-row strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.chart-tooltip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.chart-tooltip-verdict {
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+  font-size: 0.68rem;
+}
+
+.chart-tooltip-verdict.tone-win {
+  color: var(--win-text);
+}
+
+.chart-tooltip-verdict.tone-warn {
+  color: var(--warn-text);
+}
+
+.chart-tooltip-verdict.tone-api {
+  color: var(--api-text);
+}
+
+.chart-sim-pill {
+  border: 1px solid var(--win-border);
+  background: var(--win-bg);
+  color: var(--win-text);
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 140ms var(--ease);
+}
+
+.chart-sim-pill:hover {
+  background: var(--win);
+  color: #ffffff;
+  border-color: var(--win);
+}
+
+.chart-sim-pill.active {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
 }
 
 .btn-win {

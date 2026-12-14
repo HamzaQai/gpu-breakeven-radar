@@ -424,4 +424,45 @@ describe('Edge-Case Resilience', () => {
     expect(skyYaml).toContain('accelerators: MI300X:1');
     expect(skyYaml).toContain('vllm serve ');
   });
+
+  it('populates secondary active-partner 1h test pod when cheapest dedicated host is non-affiliated (e.g. Vast.ai)', () => {
+    // Qwen 3 32B FP8 fits on 1x H100 SXM (tpSize=1), so Vast.ai 1-GPU marketplace offer is eligible & cheapest
+    const customPrices = {
+      ...LIVE_PRICES,
+      gpu_offers: LIVE_PRICES.gpu_offers.map((o) =>
+        o.provider === 'vastai' && o.gpu_slug === 'h100-sxm'
+          ? { ...o, price_per_hour: 1.05 }
+          : o
+      ),
+    };
+    const res = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'qwen-3-32b',
+        apiModelId: 'openrouter-qwen-3-32b',
+        dailyTokensM: 120,
+        utilizationPct: 80,
+        quantization: 'fp8',
+        preferredGpuSlug: 'h100-sxm',
+      },
+      customPrices
+    );
+    expect(res.verifyTestOffer?.offer.provider).toBe('vastai');
+    expect(res.verifyPartnerOffer).not.toBeNull();
+    expect(['runpod', 'digitalocean']).toContain(res.verifyPartnerOffer!.offer.provider);
+
+    // When cheapest dedicated IS already an active partner (MI300X on RunPod), verifyPartnerOffer stays null (no duplicate button)
+    const runpodFirst = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'llama-3-3-70b',
+        apiModelId: 'together-llama-3-3-70b',
+        dailyTokensM: 250,
+        utilizationPct: 90,
+        quantization: 'fp8',
+        preferredGpuSlug: 'mi300x',
+      },
+      LIVE_PRICES
+    );
+    expect(runpodFirst.verifyTestOffer?.offer.provider).toBe('runpod');
+    expect(runpodFirst.verifyPartnerOffer).toBeNull();
+  });
 });

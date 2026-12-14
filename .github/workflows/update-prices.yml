@@ -1,8 +1,9 @@
-name: Hourly Live GPU & LLM Price Sync
+name: 4-Hourly Live GPU & LLM Price Sync
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    # Every 4 hours (~186 runs/month) to stay safely within Cloudflare Pages 500 builds/month account quota
+    - cron: '17 */4 * * *'
   workflow_dispatch:
 
 permissions:

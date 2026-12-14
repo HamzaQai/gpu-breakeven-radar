@@ -1,0 +1,107 @@
+// Cloudflare Pages Function: Strict allowlisted zero-PII affiliate redirector (/go/[provider]).
+// Supports optional CLICK_METRICS KV counter + clean SubID/UTM forwarding for external shares/RFCs.
+
+const ALLOWLIST = {
+  runpod: {
+    base: 'https://www.runpod.io/console/gpu-cloud',
+    serverless: 'https://www.runpod.io/console/serverless',
+    param: 'ref',
+    id: '3zgp4bxj',
+    subidParam: 'subId1',
+  },
+  digitalocean: {
+    base: 'https://www.digitalocean.com/products/gpu-droplets',
+    param: 'refcode',
+    id: 'd998a6aed792',
+    subidParam: 'sid',
+  },
+  vultr: {
+    base: 'https://www.vultr.com/products/cloud-gpu/',
+    param: null,
+    id: null,
+    subidParam: 'aff_sub',
+  },
+  vastai: {
+    base: 'https://cloud.vast.ai/create/',
+    param: null,
+    id: null,
+    subidParam: 'subid',
+  },
+  lambda: {
+    base: 'https://lambda.ai/pricing',
+    param: null,
+    id: null,
+    subidParam: null,
+  },
+  modal: {
+    base: 'https://modal.com/pricing',
+    param: null,
+    id: null,
+    subidParam: null,
+  },
+};
+
+function cleanToken(val, maxLen = 64) {
+  return String(val ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, maxLen);
+}
+
+export async function onRequestGet(context) {
+  const { params, request, env } = context;
+  const provider = cleanToken(params.provider, 24);
+  const spec = ALLOWLIST[provider];
+
+  if (!spec) {
+    return new Response('Unknown provider', {
+      status: 404,
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
+
+  const reqUrl = new URL(request.url);
+  const mode = cleanToken(reqUrl.searchParams.get('mode'), 24);
+  const placement = cleanToken(reqUrl.searchParams.get('p') || reqUrl.searchParams.get('campaign'), 64) || 'go_redirect';
+  const gpu = cleanToken(reqUrl.searchParams.get('gpu'), 24);
+
+  const target = new URL(mode === 'serverless' && spec.serverless ? spec.serverless : spec.base);
+  if (spec.param && spec.id) {
+    target.searchParams.set(spec.param, spec.id);
+    if (spec.subidParam) {
+      target.searchParams.set(spec.subidParam, cleanToken(gpu ? `${placement}_${gpu}` : placement, 64));
+    }
+  }
+  target.searchParams.set('utm_source', 'gpubreakeven');
+  target.searchParams.set('utm_medium', 'calculator');
+  target.searchParams.set('utm_campaign', placement);
+  if (gpu) target.searchParams.set('utm_content', gpu);
+
+  const day = new Date().toISOString().slice(0, 10);
+  console.log(JSON.stringify({ event: 'go_redirect', day, provider, placement, gpu: gpu || 'none' }));
+
+  if (env && env.CLICK_METRICS && typeof env.CLICK_METRICS.get === 'function') {
+    const kvKey = `go:${day}:${provider}:${placement}`;
+    context.waitUntil(
+      (async () => {
+        try {
+          const cur = Number((await env.CLICK_METRICS.get(kvKey)) || '0');
+          await env.CLICK_METRICS.put(kvKey, String(cur + 1), { expirationTtl: 60 * 60 * 24 * 90 });
+        } catch {
+          // Non-fatal
+        }
+      })()
+    );
+  }
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: target.toString(),
+      'Cache-Control': 'no-store',
+      'X-Robots-Tag': 'noindex, nofollow',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+    },
+  });
+}

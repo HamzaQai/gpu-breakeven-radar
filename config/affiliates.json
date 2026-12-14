@@ -14,6 +14,7 @@
       "pricing_source_url": "https://www.runpod.io/pricing",
       "affiliate_param": "ref",
       "affiliate_id": "3zgp4bxj",
+      "subid_param": "subId1",
       "is_affiliate": true,
       "sea_brand_bidding_allowed": false,
       "notes": "Referred users must be first-time RunPod accounts; disclose partnership per FTC/EU guidelines."
@@ -27,6 +28,7 @@
       "pricing_source_url": "https://vast.ai/pricing",
       "affiliate_param": "ref_id",
       "affiliate_id": null,
+      "subid_param": "subid",
       "is_affiliate": false,
       "sea_brand_bidding_allowed": false,
       "notes": "Strictly prohibits brand keyword SEA/display ads and direct ad linking to cloud.vast.ai."
@@ -40,6 +42,7 @@
       "pricing_source_url": "https://www.digitalocean.com/pricing/gpu-droplets",
       "affiliate_param": "refcode",
       "affiliate_id": "d998a6aed792",
+      "subid_param": "sid",
       "is_affiliate": true,
       "sea_brand_bidding_allowed": false,
       "notes": "10% recurring cash for 12 months on GPU Droplets; 30-60 day cookie window."
@@ -53,6 +56,7 @@
       "pricing_source_url": "https://www.vultr.com/pricing/#cloud-gpu",
       "affiliate_param": "ref",
       "affiliate_id": null,
+      "subid_param": "aff_sub",
       "is_affiliate": false,
       "sea_brand_bidding_allowed": false,
       "notes": "30-day cookie; referred user must remain active 30+ days to qualify."
@@ -91,6 +95,7 @@
       "base_url": "https://www.together.ai/pricing",
       "affiliate_param": "ref",
       "affiliate_id": null,
+      "subid_param": "subid",
       "is_affiliate": false,
       "sea_brand_bidding_allowed": false
     },
@@ -100,6 +105,7 @@
       "base_url": "https://openrouter.ai/models",
       "affiliate_param": "ref",
       "affiliate_id": null,
+      "subid_param": "subid",
       "is_affiliate": false,
       "sea_brand_bidding_allowed": false
     },
@@ -109,6 +115,7 @@
       "base_url": "https://fireworks.ai/pricing",
       "affiliate_param": "ref",
       "affiliate_id": null,
+      "subid_param": "subid",
       "is_affiliate": false,
       "sea_brand_bidding_allowed": false
     },
@@ -118,6 +125,7 @@
       "base_url": "https://console.groq.com/docs/pricing",
       "affiliate_param": "ref",
       "affiliate_id": null,
+      "subid_param": "subid",
       "is_affiliate": false,
       "sea_brand_bidding_allowed": false
     }

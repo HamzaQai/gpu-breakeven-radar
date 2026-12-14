@@ -40,6 +40,9 @@ const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={`${siteOrigin}/og-image.png`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="GPU Break-Even Radar — Live Cloud GPU vs. LLM API Break-Even Calculator" />
     <meta property="og:site_name" content="GPU Break-Even Radar" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
@@ -109,18 +112,32 @@ const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         document.addEventListener('click', function (e) {
           var target = e.target;
           var btn = target && target.closest ? target.closest('#theme-toggle') : null;
-          if (!btn) return;
-          var curr = document.documentElement.getAttribute('data-theme') || 'dark';
-          var next = curr === 'dark' ? 'light' : 'dark';
-          if (window.__gpuBeApplyTheme) {
-            window.__gpuBeApplyTheme(next);
-          } else {
-            document.documentElement.setAttribute('data-theme', next);
-            document.documentElement.style.colorScheme = next;
+          if (btn) {
+            var curr = document.documentElement.getAttribute('data-theme') || 'dark';
+            var next = curr === 'dark' ? 'light' : 'dark';
+            if (window.__gpuBeApplyTheme) {
+              window.__gpuBeApplyTheme(next);
+            } else {
+              document.documentElement.setAttribute('data-theme', next);
+              document.documentElement.style.colorScheme = next;
+            }
+            try {
+              localStorage.setItem('gpu_be_theme', next);
+            } catch (err) {}
+            return;
           }
-          try {
-            localStorage.setItem('gpu_be_theme', next);
-          } catch (err) {}
+          var tracked = target && target.closest ? target.closest('a[data-track-provider]') : null;
+          if (tracked && navigator.sendBeacon) {
+            try {
+              var payload = JSON.stringify({
+                provider: tracked.getAttribute('data-track-provider') || 'api',
+                placement: tracked.getAttribute('data-track-placement') || 'link',
+                item: tracked.getAttribute('data-track-item') || '',
+                path: window.location.pathname.slice(0, 96),
+              });
+              navigator.sendBeacon('/api/out', new Blob([payload], { type: 'application/json' }));
+            } catch (err) {}
+          }
         });
       })();
     </script>

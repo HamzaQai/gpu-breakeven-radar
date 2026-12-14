@@ -215,6 +215,7 @@ export interface CalculationResult {
   subHeadline: string;
   vllmVerifyCommand: string;
   verifyTestOffer: OfferEvaluation | null;
+  verifyPartnerOffer: OfferEvaluation | null;
   chartMaxDailyM: number;
   chartPoints: ChartPoint[];
 }

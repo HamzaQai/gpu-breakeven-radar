@@ -1,20 +1,28 @@
 import affiliatesJson from '../../config/affiliates.json';
-import type { BillingMode, GpuSlug, ProviderId } from './types';
+import type { ApiModelPrice, BillingMode, GpuSlug, ProviderId } from './types';
 
-export interface ProviderAffiliateInfo {
+export type ApiProviderId = 'together' | 'openrouter' | 'fireworks' | 'groq';
+
+export interface PartnerAffiliateBase {
   name: string;
   program: string;
-  signup_url: string;
-  partner_portal: string | null;
   base_url: string;
-  serverless_base_url?: string;
-  pricing_source_url: string;
   affiliate_param: string | null;
   affiliate_id: string | null;
+  subid_param?: string | null;
   is_affiliate: boolean;
   sea_brand_bidding_allowed: boolean;
+}
+
+export interface ProviderAffiliateInfo extends PartnerAffiliateBase {
+  signup_url: string;
+  partner_portal: string | null;
+  serverless_base_url?: string;
+  pricing_source_url: string;
   notes: string;
 }
+
+export type ApiProviderAffiliateInfo = PartnerAffiliateBase;
 
 export interface OutboundLinkSpec {
   href: string;
@@ -24,6 +32,7 @@ export interface OutboundLinkSpec {
   providerName: string;
   ctaLabel: string;
   pricingSourceUrl: string;
+  subId: string | null;
 }
 
 const config = affiliatesJson as {
@@ -31,16 +40,24 @@ const config = affiliatesJson as {
   site_utm_medium: string;
   disclosure_short: string;
   providers: Record<ProviderId, ProviderAffiliateInfo>;
+  api_providers?: Record<ApiProviderId, ApiProviderAffiliateInfo>;
 };
 
-export function isPartnerIdConfigured(info: ProviderAffiliateInfo): boolean {
+export function isPartnerIdConfigured(info: PartnerAffiliateBase | null | undefined): boolean {
+  if (!info) return false;
   const param = (info.affiliate_param ?? '').trim();
   const id = (info.affiliate_id ?? '').trim();
   return Boolean(info.is_affiliate) && param.length > 0 && id.length > 0 && !id.startsWith('REPLACE_');
 }
 
+export function isProviderAffiliateActive(provider: ProviderId): boolean {
+  return isPartnerIdConfigured(config.providers[provider]);
+}
+
 export function hasAnyConfiguredAffiliate(): boolean {
-  return Object.values(config.providers).some(isPartnerIdConfigured);
+  const gpuActive = Object.values(config.providers).some(isPartnerIdConfigured);
+  const apiActive = Object.values(config.api_providers ?? {}).some(isPartnerIdConfigured);
+  return gpuActive || apiActive;
 }
 
 export function getUnconfiguredAffiliateProviders(): ProviderId[] {
@@ -62,6 +79,15 @@ export function getInlineAffiliateDisclosure(): string {
 
 export function getProviderAffiliateInfo(provider: ProviderId): ProviderAffiliateInfo {
   return config.providers[provider];
+}
+
+export function sanitizeSubId(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '')
+    .slice(0, 64);
 }
 
 function defaultCtaLabel(provider: ProviderId, name: string, billingMode?: BillingMode): string {
@@ -91,9 +117,16 @@ export function buildProviderOutboundLink(
   const url = new URL(destination);
 
   const configured = isPartnerIdConfigured(info);
+  const subIdVal = sanitizeSubId(gpuSlug ? `${campaign}_${gpuSlug}` : campaign);
+  let appliedSubId: string | null = null;
 
   if (configured && info.affiliate_param && info.affiliate_id) {
     url.searchParams.set(info.affiliate_param.trim(), info.affiliate_id.trim());
+    const subParam = (info.subid_param ?? '').trim();
+    if (subParam.length > 0 && subIdVal.length > 0) {
+      url.searchParams.set(subParam, subIdVal);
+      appliedSubId = subIdVal;
+    }
   }
 
   url.searchParams.set('utm_source', config.site_utm_source);
@@ -112,5 +145,79 @@ export function buildProviderOutboundLink(
     providerName: info.name,
     ctaLabel: defaultCtaLabel(provider, info.name, billingMode),
     pricingSourceUrl: info.pricing_source_url,
+    subId: appliedSubId,
   };
+}
+
+export function resolveApiProviderId(apiModel: Pick<ApiModelPrice, 'provider' | 'source_url'>): ApiProviderId | null {
+  const p = (apiModel.provider ?? '').toLowerCase();
+  const s = (apiModel.source_url ?? '').toLowerCase();
+  if (p.includes('together') || s.includes('together.ai')) return 'together';
+  if (p.includes('fireworks') || s.includes('fireworks.ai')) return 'fireworks';
+  if (p.includes('groq') || s.includes('groq.com')) return 'groq';
+  if (p.includes('openrouter') || s.includes('openrouter.ai')) return 'openrouter';
+  return null;
+}
+
+export function buildApiOutboundLink(
+  apiModel: Pick<ApiModelPrice, 'id' | 'provider' | 'source_url' | 'model_slug'>,
+  campaign: string,
+  overrideInfo?: ApiProviderAffiliateInfo
+): OutboundLinkSpec {
+  const apiPid = resolveApiProviderId(apiModel);
+  const info = overrideInfo ?? (apiPid && config.api_providers ? config.api_providers[apiPid] : undefined);
+  const configured = isPartnerIdConfigured(info);
+
+  // Preserve exact model/pricing page URL; inject partner param + SubID + UTMs when configured
+  const targetBase = apiModel.source_url || info?.base_url || 'https://openrouter.ai/models';
+  const url = new URL(targetBase);
+  const subIdVal = sanitizeSubId(`${campaign}_${apiModel.model_slug || apiModel.id}`);
+  let appliedSubId: string | null = null;
+
+  if (configured && info && info.affiliate_param && info.affiliate_id) {
+    url.searchParams.set(info.affiliate_param.trim(), info.affiliate_id.trim());
+    const subParam = (info.subid_param ?? '').trim();
+    if (subParam.length > 0 && subIdVal.length > 0) {
+      url.searchParams.set(subParam, subIdVal);
+      appliedSubId = subIdVal;
+    }
+    url.searchParams.set('utm_source', config.site_utm_source);
+    url.searchParams.set('utm_medium', config.site_utm_medium);
+    url.searchParams.set('utm_campaign', campaign);
+    url.searchParams.set('utm_content', apiModel.model_slug || apiModel.id);
+  }
+
+  const providerName = info?.name ?? apiModel.provider;
+  return {
+    href: url.toString(),
+    rel: configured ? 'sponsored noopener noreferrer' : 'noopener noreferrer',
+    isAffiliate: configured,
+    hasConfiguredPartnerId: configured,
+    providerName,
+    ctaLabel: configured ? `Open ${providerName} API` : 'Official rate',
+    pricingSourceUrl: apiModel.source_url,
+    subId: appliedSubId,
+  };
+}
+
+/**
+ * Cookieless, zero-PII outbound CTR telemetry via Cloudflare Pages Function (/api/out).
+ * Uses navigator.sendBeacon so navigation is never delayed and fails silently if offline.
+ */
+export function trackOutboundClick(provider: string, placement: string, item?: string): void {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
+  try {
+    const payload = JSON.stringify({
+      provider: sanitizeSubId(provider),
+      placement: sanitizeSubId(placement),
+      item: item ? sanitizeSubId(item) : '',
+      path: window.location.pathname.slice(0, 96),
+    });
+    if (typeof navigator.sendBeacon === 'function') {
+      const blob = new Blob([payload], { type: 'application/json' });
+      navigator.sendBeacon('/api/out', blob);
+    }
+  } catch {
+    // Never disrupt user navigation
+  }
 }

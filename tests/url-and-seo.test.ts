@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildApiOutboundLink,
   buildProviderOutboundLink,
   getProviderAffiliateInfo,
   isPartnerIdConfigured,
+  isProviderAffiliateActive,
 } from '../src/lib/affiliates';
 import { decodeStateFromQuery, encodeStateToQuery, sanitizeInput } from '../src/lib/calculator';
 import { BREAKEVEN_PAGES, COMPARE_PAGES, GPU_PAGES, getAllStaticRoutes } from '../src/lib/seo-pages';
@@ -105,6 +107,45 @@ describe('Programmatic SEO & Super Board Affiliate Honesty Guard', () => {
       expect(link.isAffiliate).toBe(false);
       expect(link.rel).toBe('noopener noreferrer');
       expect(link.ctaLabel).toContain('pricing');
+      expect(link.subId).toBeNull();
     }
+  });
+
+  it('injects network-specific SubID parameters for active GPU partners and supports API affiliate links', () => {
+    const rp = buildProviderOutboundLink('runpod', 'home_verdict', 'mi300x', 'dedicated_hourly');
+    expect(isProviderAffiliateActive('runpod')).toBe(true);
+    expect(rp.href).toContain('ref=3zgp4bxj');
+    expect(rp.href).toContain('subId1=home_verdict_mi300x');
+    expect(rp.rel).toBe('sponsored noopener noreferrer');
+
+    const doLink = buildProviderOutboundLink('digitalocean', 'vram_matrix', 'h100-sxm', 'dedicated_hourly');
+    expect(isProviderAffiliateActive('digitalocean')).toBe(true);
+    expect(doLink.href).toContain('refcode=d998a6aed792');
+    expect(doLink.href).toContain('sid=vram_matrix_h100-sxm');
+    expect(doLink.rel).toBe('sponsored noopener noreferrer');
+
+    // Inactive API partner preserves official URL without rel="sponsored"
+    const togetherModel = LIVE_PRICES.api_models.find((m) => m.id === 'together-llama-3-3-70b')!;
+    const inactiveApi = buildApiOutboundLink(togetherModel, 'home_tri_api');
+    expect(inactiveApi.isAffiliate).toBe(false);
+    expect(inactiveApi.rel).toBe('noopener noreferrer');
+    expect(inactiveApi.href).toBe(togetherModel.source_url);
+
+    // Activated API partner injects affiliate_param, subid_param, UTMs, and rel="sponsored"
+    const activeApi = buildApiOutboundLink(togetherModel, 'home_tri_api', {
+      name: 'Together AI',
+      program: 'Test Partner',
+      base_url: 'https://www.together.ai/pricing',
+      affiliate_param: 'ref',
+      affiliate_id: 'tg_live_99',
+      subid_param: 'subid',
+      is_affiliate: true,
+      sea_brand_bidding_allowed: false,
+    });
+    expect(activeApi.isAffiliate).toBe(true);
+    expect(activeApi.rel).toBe('sponsored noopener noreferrer');
+    expect(activeApi.href).toContain('ref=tg_live_99');
+    expect(activeApi.href).toContain('subid=home_tri_api_llama-3-3-70b');
+    expect(activeApi.href).toContain('utm_source=gpubreakeven');
   });
 });

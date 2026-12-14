@@ -437,9 +437,12 @@ export default function VramCalculatorApp({ prices }: Props) {
                       href={bestPartnerLink.href}
                       target="_blank"
                       rel={bestPartnerLink.rel}
+                      data-track-provider={bestFit.deployPartner.offer.provider}
+                      data-track-placement="vram_verdict"
+                      data-track-item={bestFit.spec.slug}
                       class="btn btn-primary btn-sm btn-cta-primary"
                     >
-                      {`Rent ${bestFit.deployPartner.offerTp}x ${bestFit.spec.shortName} · $${(bestFit.deployPartner.offerTp * bestFit.deployPartner.offer.price_per_hour).toFixed(2)}/hr\u00A0→`}
+                      {`Launch ${bestFit.deployPartner.offerTp}x ${bestFit.spec.shortName} on ${bestFit.deployPartner.offer.provider_name} ($${(bestFit.deployPartner.offerTp * bestFit.deployPartner.offer.price_per_hour).toFixed(2)}/hr)\u00A0→`}
                     </a>
                   )}
                 </div>
@@ -455,16 +458,31 @@ export default function VramCalculatorApp({ prices }: Props) {
               <code class="mono" style={{ fontSize: '0.73rem', color: 'var(--text)', wordBreak: 'break-all' }}>
                 {vllmCmd}
               </code>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', maxWidth: '100%', minWidth: 0 }}>
-                <button type="button" class="btn btn-xs" onClick={handleCopyCmd}>
-                  {copiedCmd === 'vllm' ? 'Copied vLLM' : 'Copy vLLM serve'}
-                </button>
-                <button type="button" class="btn btn-xs" onClick={() => handleCopyYaml('docker')}>
-                  {copiedCmd === 'docker' ? 'Copied Docker YAML' : 'Copy Docker Compose'}
-                </button>
-                <button type="button" class="btn btn-xs" onClick={() => handleCopyYaml('skypilot')}>
-                  {copiedCmd === 'skypilot' ? 'Copied SkyPilot YAML' : 'Copy SkyPilot YAML'}
-                </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', maxWidth: '100%', minWidth: 0 }}>
+                <span class="manifest-label mono">Deploy manifest:</span>
+                <div class="manifest-seg" role="group" aria-label="Copy deployment manifest">
+                  <button
+                    type="button"
+                    class={`manifest-seg-btn ${copiedCmd === 'vllm' ? 'copied' : ''}`}
+                    onClick={handleCopyCmd}
+                  >
+                    {copiedCmd === 'vllm' ? 'vLLM ✓' : 'vLLM'}
+                  </button>
+                  <button
+                    type="button"
+                    class={`manifest-seg-btn ${copiedCmd === 'docker' ? 'copied' : ''}`}
+                    onClick={() => handleCopyYaml('docker')}
+                  >
+                    {copiedCmd === 'docker' ? 'Docker ✓' : 'Docker'}
+                  </button>
+                  <button
+                    type="button"
+                    class={`manifest-seg-btn ${copiedCmd === 'skypilot' ? 'copied' : ''}`}
+                    onClick={() => handleCopyYaml('skypilot')}
+                  >
+                    {copiedCmd === 'skypilot' ? 'SkyPilot ✓' : 'SkyPilot'}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -573,7 +591,7 @@ export default function VramCalculatorApp({ prices }: Props) {
                       </td>
                       <td class="num-col col-action">
                         {!row.blockedByTp && deploy && outLink ? (
-                          <span class="card-action-pair" style={{ display: 'inline-flex', gap: '6px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                          <span class="card-action-pair">
                             <a href={beUrl} class="btn btn-sm">
                               {mode === 'catalog' ? 'Break-Even' : 'GPU pricing'}
                             </a>
@@ -581,6 +599,9 @@ export default function VramCalculatorApp({ prices }: Props) {
                               href={outLink.href}
                               target="_blank"
                               rel={outLink.rel}
+                              data-track-provider={deploy.offer.provider}
+                              data-track-placement="vram_matrix_row"
+                              data-track-item={row.spec.slug}
                               class={`btn btn-sm ${bestFit?.spec.slug === row.spec.slug ? 'btn-primary' : ''}`}
                             >
                               <span>{deploy.offer.provider_name}</span>

@@ -1,12 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { LIVE_PRICES } from '../lib/prices-data';
-import { buildProviderOutboundLink, getDisclosureText } from '../lib/affiliates';
+import { buildApiOutboundLink, buildProviderOutboundLink, getDisclosureText, resolveApiProviderId } from '../lib/affiliates';
 
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Dataset',
-  name: 'Live Cloud GPU & LLM Inference API Pricing Dataset (2026)',
+  name: 'Live Cloud GPU & LLM Inference API Pricing Dataset (2026–2027)',
   description:
     'Hourly cloud GPU pricing across RunPod, Vast.ai, Vultr, DigitalOcean, Lambda Labs & Modal plus per-1M token LLM API pricing across OpenAI, Anthropic, Google, DeepSeek, Together AI, Fireworks & Groq.',
   dateModified: LIVE_PRICES.generated_at_utc,
@@ -15,7 +15,7 @@ const jsonLd = {
 ---
 
 <BaseLayout
-  title="Live Cloud GPU & LLM API Pricing Index (2026) — GPU Break-Even Radar"
+  title="Live Cloud GPU & LLM API Pricing Index (2026–2027) — GPU Break-Even Radar"
   description={`Complete source-verified index of ${LIVE_PRICES.gpu_offers.length} live cloud GPU hourly prices (B200, MI300X, H200, H100, A100, L40S, RTX 5090, RTX 4090) and ${LIVE_PRICES.api_models.length} LLM API token pricing schedules.`}
   canonicalPath="/prices"
   jsonLd={jsonLd}
@@ -95,7 +95,15 @@ const jsonLd = {
                       </a>
                     </td>
                     <td class="num-col">
-                      <a href={link.href} target="_blank" rel={link.rel} class="btn btn-sm">
+                      <a
+                        href={link.href}
+                        target="_blank"
+                        rel={link.rel}
+                        data-track-provider={o.provider}
+                        data-track-placement="prices_gpu_table"
+                        data-track-item={o.gpu_slug}
+                        class="btn btn-sm"
+                      >
                         Visit &rarr;
                       </a>
                     </td>
@@ -133,21 +141,37 @@ const jsonLd = {
               </tr>
             </thead>
             <tbody>
-              {LIVE_PRICES.api_models.map((m) => (
-                <tr>
-                  <td style="font-weight: 600;">{m.display_name}</td>
-                  <td>{m.provider}</td>
-                  <td class="num-col">${m.input_per_1m.toFixed(4)}</td>
-                  <td class="num-col">{m.cached_input_per_1m !== null ? `$${m.cached_input_per_1m.toFixed(4)}` : '—'}</td>
-                  <td class="num-col">${m.output_per_1m.toFixed(4)}</td>
-                  <td class="num-col">{Math.round(m.context_length / 1000).toLocaleString('en-US')}k</td>
-                  <td>
-                    <a href={m.source_url} target="_blank" rel="noopener noreferrer" class={`badge ${m.source_type === 'live_api' ? 'badge-live' : 'badge-neutral'}`}>
-                      {m.source_type === 'live_api' ? 'LIVE API' : 'VERIFIED LIST'}
-                    </a>
-                  </td>
-                </tr>
-              ))}
+              {LIVE_PRICES.api_models.map((m) => {
+                const apiLink = buildApiOutboundLink(m, 'prices_api_index');
+                const trackProvider = resolveApiProviderId(m) ?? 'api';
+                return (
+                  <tr>
+                    <td style="font-weight: 600;">{m.display_name}</td>
+                    <td>{m.provider}</td>
+                    <td class="num-col">${m.input_per_1m.toFixed(4)}</td>
+                    <td class="num-col">{m.cached_input_per_1m !== null ? `$${m.cached_input_per_1m.toFixed(4)}` : '—'}</td>
+                    <td class="num-col">${m.output_per_1m.toFixed(4)}</td>
+                    <td class="num-col">{Math.round(m.context_length / 1000).toLocaleString('en-US')}k</td>
+                    <td>
+                      <a
+                        href={apiLink.href}
+                        target="_blank"
+                        rel={apiLink.rel}
+                        data-track-provider={trackProvider}
+                        data-track-placement="prices_api_table"
+                        data-track-item={m.model_slug}
+                        class={`badge ${m.source_type === 'live_api' ? 'badge-live' : 'badge-neutral'}`}
+                      >
+                        {apiLink.isAffiliate
+                          ? `${m.source_type === 'live_api' ? 'LIVE API' : 'VERIFIED'} · PARTNER`
+                          : m.source_type === 'live_api'
+                          ? 'LIVE API'
+                          : 'VERIFIED LIST'}
+                      </a>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
