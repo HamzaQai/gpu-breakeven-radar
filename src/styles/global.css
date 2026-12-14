@@ -257,18 +257,31 @@ input[type='number'] {
   .nav-links {
     order: 3;
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 2px;
     padding-top: 6px;
     border-top: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav-links::-webkit-scrollbar {
+    display: none;
   }
   .nav-link {
+    flex: 0 0 auto;
     text-align: center;
-    padding: 8px 2px;
+    padding: 7px 6px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .nav-link {
+    padding: 7px 4px;
     font-size: 0.72rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 }
 
@@ -954,6 +967,17 @@ h1 {
 
 .delta-neg {
   color: var(--danger-text);
+}
+
+.table-expand-bar {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .disclosure-inline {

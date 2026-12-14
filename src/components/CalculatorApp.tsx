@@ -89,6 +89,7 @@ export default function CalculatorApp({
     initialInput.preferredGpuSlug ?? 'all'
   );
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
+  const [showAllOffers, setShowAllOffers] = useState<boolean>(false);
   const [copiedState, setCopiedState] = useState<'none' | 'url' | 'md' | 'vllm'>('none');
   // Use snapshot timestamp during SSR for hydration safety, then switch to live wall clock on client mount
   const [nowMs, setNowMs] = useState<number>(() => Date.parse(prices.generated_at_utc) || Date.now());
@@ -959,21 +960,30 @@ export default function CalculatorApp({
                 <button
                   type="button"
                   class={`preset-chip ${billingFilter === 'all' ? 'active' : ''}`}
-                  onClick={() => setBillingFilter('all')}
+                  onClick={() => {
+                    setBillingFilter('all');
+                    setShowAllOffers(false);
+                  }}
                 >
                   All ({result.evaluations.length})
                 </button>
                 <button
                   type="button"
                   class={`preset-chip ${billingFilter === 'dedicated_hourly' ? 'active' : ''}`}
-                  onClick={() => setBillingFilter('dedicated_hourly')}
+                  onClick={() => {
+                    setBillingFilter('dedicated_hourly');
+                    setShowAllOffers(false);
+                  }}
                 >
                   Dedicated
                 </button>
                 <button
                   type="button"
                   class={`preset-chip ${billingFilter === 'serverless_per_sec' ? 'active' : ''}`}
-                  onClick={() => setBillingFilter('serverless_per_sec')}
+                  onClick={() => {
+                    setBillingFilter('serverless_per_sec');
+                    setShowAllOffers(false);
+                  }}
                 >
                   Serverless
                 </button>
@@ -984,7 +994,10 @@ export default function CalculatorApp({
                   class="select-input"
                   style={{ width: 'auto', minHeight: '34px', padding: '4px 10px', fontSize: '0.76rem' }}
                   value={gpuFilter}
-                  onChange={(e) => setGpuFilter((e.target as HTMLSelectElement).value as GpuSlug | 'all')}
+                  onChange={(e) => {
+                    setGpuFilter((e.target as HTMLSelectElement).value as GpuSlug | 'all');
+                    setShowAllOffers(false);
+                  }}
                 >
                   <option value="all">All GPUs</option>
                   {GPU_LIST.map((g) => (
@@ -1042,7 +1055,7 @@ export default function CalculatorApp({
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedRows.map((row: OfferEvaluation) => {
+                    {(showAllOffers ? sortedRows : sortedRows.slice(0, 10)).map((row: OfferEvaluation) => {
                       const link = buildProviderOutboundLink(
                         row.offer.provider,
                         `${utmCampaignBase}_table`,
@@ -1150,6 +1163,22 @@ export default function CalculatorApp({
                     })}
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {sortedRows.length > 10 && (
+              <div class="table-expand-bar">
+                <span class="mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                  Showing {showAllOffers ? sortedRows.length : 10} of {sortedRows.length} verified offers
+                </span>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  aria-expanded={showAllOffers}
+                  onClick={() => setShowAllOffers((prev) => !prev)}
+                >
+                  {showAllOffers ? 'Show top 10 offers' : `Show all ${sortedRows.length} offers`}
+                </button>
               </div>
             )}
 

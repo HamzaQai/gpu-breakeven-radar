@@ -1,4 +1,4 @@
-import { GPU_SPECS, getSelfHostedModel } from './catalog';
+import { GPU_LIST, GPU_SPECS, getSelfHostedModel } from './catalog';
 import type {
   ApiModelPrice,
   CalculationResult,
@@ -112,6 +112,38 @@ export function computeVramBreakdown(
     kvCacheGb: Number(kvCacheGb.toFixed(2)),
     runtimeOverheadGb: Number(runtimeOverheadGb.toFixed(2)),
     totalRequiredGb: Number(totalRequiredGb.toFixed(2)),
+  };
+}
+
+/**
+ * Effective per-GPU VRAM requirement.
+ * Ampere GPUs lacking native FP8 Tensor Cores (e.g., A100 80GB) dequantize FP8 weights
+ * and KV cache to BF16/FP16 in VRAM, requiring BF16-class memory capacity.
+ */
+export function computeEffectiveVramForGpu(
+  model: SelfHostedModelSpec,
+  gpuSpec: GpuHardwareSpec,
+  quantization: Quantization,
+  avgContextTokens: number,
+  peakConcurrency: number,
+  kvPrecision: KvPrecision = 'auto'
+): { vram: VramBreakdown; dequantizedToBf16: boolean } {
+  const dequantizedToBf16 = quantization === 'fp8' && !gpuSpec.fp8Native;
+  if (dequantizedToBf16) {
+    return {
+      vram: computeVramBreakdown(
+        model,
+        'bf16',
+        avgContextTokens,
+        peakConcurrency,
+        kvPrecision === 'fp8' ? 'fp16' : kvPrecision
+      ),
+      dequantizedToBf16: true,
+    };
+  }
+  return {
+    vram: computeVramBreakdown(model, quantization, avgContextTokens, peakConcurrency, kvPrecision),
+    dequantizedToBf16: false,
   };
 }
 
@@ -515,7 +547,15 @@ export function calculateBreakEven(
 
   for (const offer of candidateOffers) {
     const gpuSpec: GpuHardwareSpec = GPU_SPECS[offer.gpu_slug];
-    const tpSize = computeMinGpusForVram(vram.totalRequiredGb, offer.vram_gb, offer.min_gpus);
+    const effectiveVram = computeEffectiveVramForGpu(
+      model,
+      gpuSpec,
+      input.quantization,
+      input.avgContextTokens,
+      input.peakConcurrency,
+      kvPrecision
+    );
+    const tpSize = computeMinGpusForVram(effectiveVram.vram.totalRequiredGb, offer.vram_gb, offer.min_gpus);
 
     // Unified eligibility check — NEVER bypassed by explicit GPU filter
     const elig = checkOfferEligibility(offer, gpuSpec, tpSize);
@@ -863,4 +903,94 @@ export function decodeStateFromQuery(
   }
 
   return sanitizeInput(parsed);
+}
+
+export interface VramMatrixRow {
+  spec: GpuHardwareSpec;
+  tpSize: number;
+  totalVramGb: number;
+  usableVramGb: number;
+  requiredVramGb: number;
+  headroomGb: number;
+  dequantizedToBf16: boolean;
+  blockedByTp: boolean;
+  cheapest: { offer: GpuOffer; offerTp: number } | null;
+  deployPartner: { offer: GpuOffer; offerTp: number } | null;
+  estTokSec: number | null;
+  warning: string | null;
+}
+
+/**
+ * Pure 9-GPU hardware fit matrix for /vram-calculator.
+ * Applies BF16 dequantized VRAM on GPUs without native FP8 Tensor Cores (e.g., A100 80GB)
+ * and guarantees row #0 strictly matches the Cheapest Fit verdict.
+ */
+export function computeVramGpuMatrix(
+  model: SelfHostedModelSpec,
+  quantization: Quantization,
+  contextTokens: number,
+  concurrency: number,
+  kvPrecision: KvPrecision,
+  gpuOffers: GpuOffer[]
+): VramMatrixRow[] {
+  return GPU_LIST.map((spec) => {
+    const { vram: rowVram, dequantizedToBf16 } = computeEffectiveVramForGpu(
+      model,
+      spec,
+      quantization,
+      contextTokens,
+      concurrency,
+      kvPrecision
+    );
+    const tpSize = computeMinGpusForVram(rowVram.totalRequiredGb, spec.vramGb, 1);
+    const totalVramGb = tpSize * spec.vramGb;
+    const usableVramGb = Number((totalVramGb * USABLE_VRAM_FRACTION).toFixed(1));
+    const headroomGb = Number((usableVramGb - rowVram.totalRequiredGb).toFixed(1));
+    const blockedByTp = spec.maxTpPerNode < 8 && tpSize > spec.maxTpPerNode;
+
+    const matchingOffers = gpuOffers
+      .filter((o) => o.gpu_slug === spec.slug && o.billing_mode === 'dedicated_hourly')
+      .map((offer) => {
+        const offerTp = computeMinGpusForVram(rowVram.totalRequiredGb, offer.vram_gb, offer.min_gpus);
+        const elig = checkOfferEligibility(offer, spec, offerTp);
+        return { offer, offerTp, elig };
+      })
+      .filter((x) => x.elig.eligible)
+      .sort((a, b) => a.offerTp * a.offer.price_per_hour - b.offerTp * b.offer.price_per_hour);
+
+    const cheapest = matchingOffers[0] ? { offer: matchingOffers[0].offer, offerTp: matchingOffers[0].offerTp } : null;
+    const partnerMatch = matchingOffers.find(
+      (x) => x.offer.provider === 'runpod' || x.offer.provider === 'digitalocean'
+    );
+    const deployPartner = partnerMatch ? { offer: partnerMatch.offer, offerTp: partnerMatch.offerTp } : cheapest;
+
+    const perf = !blockedByTp
+      ? computeReplicaThroughput(model, spec, quantization, tpSize, concurrency, contextTokens, kvPrecision)
+      : null;
+
+    const warning = dequantizedToBf16
+      ? `No native FP8 Tensor Cores on ${spec.shortName} (dequantized to BF16: ~${rowVram.totalRequiredGb} GB VRAM required). Prefer INT4 or H100/H200/MI300X.`
+      : perf?.warning ?? null;
+
+    return {
+      spec,
+      tpSize,
+      totalVramGb,
+      usableVramGb,
+      requiredVramGb: rowVram.totalRequiredGb,
+      headroomGb,
+      dequantizedToBf16,
+      blockedByTp,
+      cheapest,
+      deployPartner,
+      estTokSec: perf?.outputTokSec ?? null,
+      warning,
+    };
+  }).sort((a, b) => {
+    if (a.blockedByTp !== b.blockedByTp) return a.blockedByTp ? 1 : -1;
+    if (a.dequantizedToBf16 !== b.dequantizedToBf16) return a.dequantizedToBf16 ? 1 : -1;
+    const ca = a.cheapest ? a.cheapest.offerTp * a.cheapest.offer.price_per_hour : Number.POSITIVE_INFINITY;
+    const cb = b.cheapest ? b.cheapest.offerTp * b.cheapest.offer.price_per_hour : Number.POSITIVE_INFINITY;
+    return ca - cb;
+  });
 }

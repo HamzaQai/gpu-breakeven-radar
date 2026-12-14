@@ -7,6 +7,7 @@ import {
   computeMinGpusForVram,
   computeReplicaThroughput,
   computeVramBreakdown,
+  computeVramGpuMatrix,
   solveBreakEvenDailyTokensM,
 } from '../src/lib/calculator';
 import { GPU_SPECS, WORKLOAD_PRESETS, getSelfHostedModel } from '../src/lib/catalog';
@@ -258,7 +259,7 @@ describe('Edge-Case Resilience', () => {
     );
   });
 
-  it('surfaces explicit Ampere non-native FP8 warning on A100 80GB', () => {
+  it('surfaces explicit Ampere non-native FP8 warning and BF16-dequantized VRAM (4x A100, not 2x) on A100 80GB', () => {
     const res = calculateBreakEven(
       {
         selfHostedModelSlug: 'llama-3-3-70b',
@@ -271,6 +272,8 @@ describe('Edge-Case Resilience', () => {
     );
     expect(res.evaluations.length).toBeGreaterThan(0);
     expect(res.evaluations[0].warning).toContain('No native FP8');
+    // A100 lacks native FP8 Tensor Cores; dequantized BF16 weights + FP16 KV (~171 GB) exceed 2x A100 (144 GB usable) -> requires 4x
+    expect(res.evaluations[0].tpSize).toBe(4);
   });
 
   it('models AMD MI300X 192GB with honest 0.85x ROCm warning and fits 123B FP8 on 1 GPU', () => {
@@ -358,5 +361,22 @@ describe('Edge-Case Resilience', () => {
     );
     expect(calcFp16.vram.kvCacheGb).toBeGreaterThan(39);
     expect(calcFp16.vllmVerifyCommand).not.toContain('--kv-cache-dtype fp8');
+  });
+
+  it('AUDIT REGRESSION: /vram-calculator FP8 matrix ranks 1x MI300X strictly on row #1 (never 2x A100 above Cheapest Fit)', () => {
+    const llama = getSelfHostedModel('llama-3-3-70b');
+    const matrix = computeVramGpuMatrix(llama, 'fp8', 8192, 16, 'auto', LIVE_PRICES.gpu_offers);
+    const bestFit = matrix.find((g) => !g.blockedByTp && g.cheapest);
+
+    expect(matrix[0].spec.slug).toBe('mi300x');
+    expect(matrix[0].tpSize).toBe(1);
+    expect(bestFit?.spec.slug).toBe(matrix[0].spec.slug);
+
+    const a100Row = matrix.find((g) => g.spec.slug === 'a100-80gb');
+    expect(a100Row).toBeDefined();
+    expect(a100Row!.dequantizedToBf16).toBe(true);
+    expect(a100Row!.tpSize).toBe(4);
+    expect(a100Row!.requiredVramGb).toBeGreaterThan(180);
+    expect(matrix.findIndex((g) => g.spec.slug === 'a100-80gb')).toBeGreaterThan(0);
   });
 });

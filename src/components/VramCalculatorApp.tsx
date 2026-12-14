@@ -6,14 +6,12 @@ import {
 } from '../lib/affiliates';
 import {
   HOURS_PER_MONTH,
-  checkOfferEligibility,
-  computeMinGpusForVram,
-  computeReplicaThroughput,
   computeVramBreakdown,
+  computeVramGpuMatrix,
   encodeStateToQuery,
 } from '../lib/calculator';
-import { GPU_LIST, SELF_HOSTED_MODELS, getSelfHostedModel } from '../lib/catalog';
-import type { GpuOffer, KvPrecision, PricesPayload, Quantization, SelfHostedModelSpec } from '../lib/types';
+import { SELF_HOSTED_MODELS, getSelfHostedModel } from '../lib/catalog';
+import type { KvPrecision, PricesPayload, Quantization, SelfHostedModelSpec } from '../lib/types';
 
 interface Props {
   prices: PricesPayload;
@@ -69,69 +67,21 @@ export default function VramCalculatorApp({ prices }: Props) {
     [activeModel, quantization, kvPrecision, contextTokens, concurrency]
   );
 
-  const gpuMatrix = useMemo(() => {
-    return GPU_LIST.map((spec) => {
-      const tpSize = computeMinGpusForVram(vram.totalRequiredGb, spec.vramGb, 1);
-      const totalVramGb = tpSize * spec.vramGb;
-      const usableVramGb = Number((totalVramGb * 0.9).toFixed(1));
-      const headroomGb = Number((usableVramGb - vram.totalRequiredGb).toFixed(1));
-      const blockedByTp = spec.maxTpPerNode < 8 && tpSize > spec.maxTpPerNode;
+  const gpuMatrix = useMemo(
+    () =>
+      computeVramGpuMatrix(
+        activeModel,
+        quantization,
+        contextTokens,
+        concurrency,
+        kvPrecision,
+        prices.gpu_offers
+      ),
+    [activeModel, quantization, contextTokens, concurrency, kvPrecision, prices.gpu_offers]
+  );
 
-      // Eligible dedicated cloud offers for this GPU & tpSize
-      const matchingOffers = prices.gpu_offers
-        .filter((o) => o.gpu_slug === spec.slug && o.billing_mode === 'dedicated_hourly')
-        .map((offer) => {
-          const offerTp = computeMinGpusForVram(vram.totalRequiredGb, offer.vram_gb, offer.min_gpus);
-          const elig = checkOfferEligibility(offer, spec, offerTp);
-          return { offer, offerTp, elig };
-        })
-        .filter((x) => x.elig.eligible)
-        .sort(
-          (a, b) =>
-            a.offerTp * a.offer.price_per_hour - b.offerTp * b.offer.price_per_hour
-        );
-
-      const cheapest = matchingOffers[0] ?? null;
-      const runpodOrDo =
-        matchingOffers.find((x) => x.offer.provider === 'runpod' || x.offer.provider === 'digitalocean') ??
-        cheapest;
-
-      const perf = !blockedByTp
-        ? computeReplicaThroughput(
-            activeModel,
-            spec,
-            quantization,
-            tpSize,
-            concurrency,
-            contextTokens,
-            kvPrecision
-          )
-        : null;
-
-      return {
-        spec,
-        tpSize,
-        totalVramGb,
-        usableVramGb,
-        headroomGb,
-        blockedByTp,
-        cheapest: cheapest as { offer: GpuOffer; offerTp: number } | null,
-        deployPartner: runpodOrDo as { offer: GpuOffer; offerTp: number } | null,
-        estTokSec: perf?.outputTokSec ?? null,
-        warning: perf?.warning ?? null,
-      };
-    }).sort((a, b) => {
-      if (a.blockedByTp !== b.blockedByTp) return a.blockedByTp ? 1 : -1;
-      const ca = a.cheapest ? a.cheapest.offerTp * a.cheapest.offer.price_per_hour : Number.POSITIVE_INFINITY;
-      const cb = b.cheapest ? b.cheapest.offerTp * b.cheapest.offer.price_per_hour : Number.POSITIVE_INFINITY;
-      return ca - cb;
-    });
-  }, [vram, prices.gpu_offers, activeModel, quantization, concurrency, contextTokens]);
-
-  const bestFit =
-    gpuMatrix.find((g) => !g.blockedByTp && g.cheapest && (quantization !== 'fp8' || g.spec.fp8Native)) ??
-    gpuMatrix.find((g) => !g.blockedByTp && g.cheapest) ??
-    null;
+  // Guaranteed to match row #1 of the matrix (non-blocked, native-capable sorted first by $/hr)
+  const bestFit = gpuMatrix.find((g) => !g.blockedByTp && g.cheapest) ?? null;
 
   const vllmCmd = useMemo(() => {
     const tp = bestFit?.cheapest?.offerTp ?? bestFit?.tpSize ?? 1;
