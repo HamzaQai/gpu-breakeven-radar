@@ -28,7 +28,8 @@ Set-ProviderId "vultr" $VultrId
 Set-ProviderId "digitalocean" $DigitalOceanId
 Set-ProviderId "vastai" $VastId
 
-$cfg | ConvertTo-Json -Depth 10 | Set-Content -Path $affPath -Encoding UTF8
+$jsonOut = ($cfg | ConvertTo-Json -Depth 10) + "`n"
+[System.IO.File]::WriteAllText($affPath, $jsonOut, [System.Text.UTF8Encoding]::new($false))
 
 Set-Location $root
 python scripts/check_launch_ready.py
