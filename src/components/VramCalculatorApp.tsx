@@ -455,7 +455,7 @@ export default function VramCalculatorApp({ prices }: Props) {
               <code class="mono" style={{ fontSize: '0.73rem', color: 'var(--text)', wordBreak: 'break-all' }}>
                 {vllmCmd}
               </code>
-              <span style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', flexShrink: 0 }}>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', maxWidth: '100%', minWidth: 0 }}>
                 <button type="button" class="btn btn-xs" onClick={handleCopyCmd}>
                   {copiedCmd === 'vllm' ? 'Copied vLLM' : 'Copy vLLM serve'}
                 </button>
@@ -465,7 +465,7 @@ export default function VramCalculatorApp({ prices }: Props) {
                 <button type="button" class="btn btn-xs" onClick={() => handleCopyYaml('skypilot')}>
                   {copiedCmd === 'skypilot' ? 'Copied SkyPilot YAML' : 'Copy SkyPilot YAML'}
                 </button>
-              </span>
+              </div>
             </div>
           </div>
 

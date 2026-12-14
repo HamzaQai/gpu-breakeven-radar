@@ -831,7 +831,7 @@ export default function CalculatorApp({
                       ${(result.verifyTestOffer.tpSize * result.verifyTestOffer.offer.price_per_hour).toFixed(2)}
                     </span>
                   </span>
-                  <span style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%', minWidth: 0 }}>
                     <button type="button" class="btn btn-xs" onClick={handleCopyVllm}>
                       {copiedState === 'vllm' ? 'Copied vLLM' : 'Copy vLLM cmd'}
                     </button>
@@ -849,7 +849,7 @@ export default function CalculatorApp({
                     >
                       1h test pod&nbsp;&rarr;
                     </a>
-                  </span>
+                  </div>
                 </div>
               )}
             </div>
