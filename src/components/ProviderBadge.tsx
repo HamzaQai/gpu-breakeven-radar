@@ -34,6 +34,7 @@ export default function ProviderBadge({ provider, size = 'sm' }: ProviderProps) 
   return (
     <span
       class={`pbadge ${m.cls} ${size === 'md' ? 'pbadge-md' : ''}`}
+      data-brand={provider}
       aria-hidden="true"
       title={m.label}
     >

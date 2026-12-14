@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { LIVE_PRICES } from '../lib/prices-data';
+---
+
+<BaseLayout
+  title="404 — Page Not Found | GPU Break-Even Radar"
+  description="The requested route does not exist on GPU Break-Even Radar. Jump directly to the live Break-Even Calculator, VRAM Calculator, or Live GPU Prices."
+  canonicalPath="/404"
+  generatedAtUtc={LIVE_PRICES.generated_at_utc}
+  noindex={true}
+>
+  <section class="hero-compact hero-architectural">
+    <div class="container">
+      <div class="eyebrow mono">HTTP 404 · NOT FOUND</div>
+      <h1>Route not found</h1>
+      <p class="hero-lead">
+        This page does not exist or has moved. Use the live calculators below to compare LLM API costs against dedicated and serverless GPUs.
+      </p>
+    </div>
+  </section>
+
+  <section class="calc-section">
+    <div class="container">
+      <div class="action-bar" style="gap: 10px; margin-bottom: 24px;">
+        <a href="/" class="btn btn-primary">Open Break-Even Calculator &rarr;</a>
+        <a href="/vram-calculator" class="btn">VRAM &amp; KV-Cache Calculator</a>
+        <a href="/prices" class="btn">Live GPU &amp; API Prices</a>
+        <a href="/methodology" class="btn">Methodology</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

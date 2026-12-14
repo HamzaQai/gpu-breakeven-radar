@@ -524,7 +524,7 @@ h1 {
 .calc-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 14px;
   min-width: 0;
 }
 
@@ -1039,7 +1039,7 @@ h1 {
 }
 
 .kpi-cell {
-  padding: 14px 16px;
+  padding: 10px 14px;
   border-right: 1px solid var(--border);
 }
 
@@ -1983,9 +1983,6 @@ h1 {
     color: var(--text-secondary);
     white-space: nowrap;
   }
-  .site-footer {
-    padding-bottom: 84px;
-  }
 }
 
 .tri-col:last-child {
@@ -2079,6 +2076,12 @@ h1 {
   background: var(--surface);
   font-size: 0.8rem;
   color: var(--text-secondary);
+}
+
+@media (max-width: 900px) {
+  .site-footer {
+    padding-bottom: 88px;
+  }
 }
 
 .footer-grid {

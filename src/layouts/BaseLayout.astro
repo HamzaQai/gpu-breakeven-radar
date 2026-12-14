@@ -9,9 +9,10 @@ interface Props {
   canonicalPath: string;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   generatedAtUtc: string;
+  noindex?: boolean;
 }
 
-const { title, description, canonicalPath, jsonLd, generatedAtUtc } = Astro.props;
+const { title, description, canonicalPath, jsonLd, generatedAtUtc, noindex = false } = Astro.props;
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') ?? 'https://gpubreakeven.dev';
 const canonicalUrl = `${siteOrigin}${canonicalPath === '/' ? '' : canonicalPath}`;
 const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
@@ -31,6 +32,7 @@ const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
     <link rel="canonical" href={canonicalUrl} />
 
     <meta property="og:type" content="website" />
