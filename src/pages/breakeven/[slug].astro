@@ -56,13 +56,27 @@ const jsonLd = [
   jsonLd={jsonLd}
   generatedAtUtc={LIVE_PRICES.generated_at_utc}
 >
-  <section class="hero-compact">
+  <section class="hero-compact hero-minimal">
     <div class="container">
       <div class="eyebrow mono">
         <a href="/">Calculator</a> / Break-Even / {model.name}
       </div>
       <h1>{page.h1}</h1>
       <p class="hero-lead">{page.lead}</p>
+    </div>
+  </section>
+
+  <section class="calc-section">
+    <div class="container" style="display: grid; gap: 20px;">
+      <!-- Interactive Break-Even Cockpit Immediately Under H1 -->
+      <CalculatorApp
+        client:load
+        prices={LIVE_PRICES}
+        initialInput={page.defaultCalculator}
+        campaign={`breakeven_${page.slug}`}
+      />
+
+      <!-- Verified GEO Direct Answer Strip (Below Calculator for Instant First-Screen Utility) -->
       <div class="geo-answer-strip mono">
         <strong>Verified {LIVE_PRICES.generated_at_utc.slice(0, 10)}:</strong>{' '}
         {model.name} ({baseCalc.input.quantization.toUpperCase()}) requires <strong>{baseCalc.vram.totalRequiredGb} GB VRAM</strong>.
@@ -70,18 +84,6 @@ const jsonLd = [
           ? `Dedicated ${baseCalc.bestDedicated.tpSize}x ${baseCalc.bestDedicated.gpuSpec.shortName} (${baseCalc.bestDedicated.offer.provider_name}, $${(baseCalc.bestDedicated.tpSize * baseCalc.bestDedicated.offer.price_per_hour).toFixed(2)}/hr) breaks even vs. ${baseCalc.apiModel.display_name} at ${baseCalc.bestDedicated.breakEvenDailyTokensM}M tokens/day.`
           : `${baseCalc.apiModel.display_name} API ($${baseCalc.apiBlendedCostPer1M.toFixed(3)}/1M eff.) undercuts 1-replica dedicated pods across standard volumes.`}
       </div>
-    </div>
-  </section>
-
-  <section class="calc-section">
-    <div class="container" style="display: grid; gap: 24px;">
-      <!-- Interactive Break-Even Cockpit Above the Fold -->
-      <CalculatorApp
-        client:load
-        prices={LIVE_PRICES}
-        initialInput={page.defaultCalculator}
-        campaign={`breakeven_${page.slug}`}
-      />
 
       <!-- Pre-Rendered Utilization Sensitivity Matrix (Critical for SEO / Perplexity / ChatGPT Search) -->
       <div class="panel">

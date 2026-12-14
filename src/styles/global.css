@@ -524,7 +524,7 @@ h1 {
 .calc-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 22px;
   min-width: 0;
 }
 
@@ -1743,8 +1743,11 @@ h1 {
   }
 }
 
-@media (max-width: 600px) {
-  .card-grid-3,
+@media (max-width: 640px) {
+  .card-grid-3 {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
   .card-grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
@@ -1957,7 +1960,7 @@ h1 {
   min-width: 0;
 }
 
-/* Mobile Compact Sticky Bottom Verdict Bar (<= 900px) */
+/* Mobile Compact Sticky Bottom Verdict Bar (<= 900px) — Reveals ONLY after scrolling past inline verdict (0 overlap!) */
 .mobile-sticky-verdict {
   display: none;
 }
@@ -1974,10 +1977,19 @@ h1 {
     justify-content: space-between;
     gap: 10px;
     padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
-    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    background: color-mix(in srgb, var(--surface) 95%, transparent);
     backdrop-filter: blur(12px);
     border-top: 1px solid var(--border-strong);
     box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.14);
+    transform: translateY(115%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 160ms var(--ease), opacity 160ms var(--ease);
+  }
+  .mobile-sticky-verdict.is-visible {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
   }
   .mobile-sticky-info {
     display: flex;
@@ -2793,6 +2805,459 @@ input:focus-visible {
   .finops-print-foot {
     display: block !important;
   }
+}
+
+/* ==========================================================================
+   TITAN v3.0 — RADICAL EPURE (Wise x Apple x Stripe) & RETURN-VISIT MAGNETS
+   ========================================================================== */
+
+.hero-minimal {
+  padding: 12px 0 10px;
+}
+
+.hero-minimal h1 {
+  margin: 0 0 2px;
+  font-size: clamp(1.36rem, 2.2vw, 1.72rem);
+}
+
+.hero-minimal .hero-lead {
+  font-size: 0.85rem;
+}
+
+/* Return-Visit Pinned Stack Magnet Bar (0 PII) */
+.pinned-magnet-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--win-border);
+  background: var(--win-bg);
+  font-size: 0.74rem;
+  color: var(--text);
+}
+
+.pinned-action-btn {
+  border: 0;
+  background: transparent;
+  color: var(--win-text);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 2px 4px;
+}
+
+.pinned-dismiss-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+/* 4 Single-Line Preset Pills */
+.preset-pill-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.preset-pill {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 500;
+  padding: 5px 12px;
+  min-height: 30px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms var(--ease), background 140ms var(--ease), color 140ms var(--ease);
+}
+
+.preset-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.preset-pill.active {
+  border-color: var(--win-border);
+  background: var(--win-bg);
+  color: var(--win-text);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .preset-pill-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .preset-pill {
+    min-height: 40px;
+    text-align: center;
+    padding: 6px 8px;
+  }
+}
+
+/* Mode Simple -> Expert Drawer (<details>) */
+.expert-drawer {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.expert-drawer-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.77rem;
+  font-weight: 550;
+  color: var(--text-secondary);
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  transition: border-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.expert-drawer-summary::-webkit-details-marker {
+  display: none;
+}
+
+.expert-drawer-summary:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.expert-drawer-body {
+  margin-top: 12px;
+  display: grid;
+  gap: 12px;
+}
+
+/* Monumental Verdict Card (Wise x Apple x Stripe) */
+.verdict-hero-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.verdict-big-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.65rem, 2.5vw, 2.05rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.verdict-save-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: var(--win-bg);
+  color: var(--win-text);
+  border: 1px solid var(--win-border);
+  white-space: nowrap;
+}
+
+.verdict-neutral-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.verdict-utils {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.verdict-cta-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.verdict-partner-alt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--win-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.verdict-partner-alt:hover {
+  color: var(--text);
+}
+
+.verdict-micro {
+  font-size: 0.69rem;
+  color: var(--text-muted);
+}
+
+.btn-pinned {
+  border-color: var(--win-border);
+  color: var(--win-text);
+}
+
+/* Ultra-Scannable Compact 3-Column Strip */
+.tri-compact .tri-col {
+  padding: 8px 12px;
+  gap: 3px;
+}
+
+.tri-compact .kpi-val {
+  font-size: 1.08rem;
+  margin-top: 2px;
+}
+
+.tri-compact .tri-foot {
+  padding-top: 4px;
+  border-top: 0;
+  font-size: 0.71rem;
+  gap: 6px;
+}
+
+.tri-sub-trim {
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.tri-link {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Collapsible Chart Drawers (Stress-Test & Deploy Manifests) */
+.chart-drawer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.chart-drawer-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  transition: border-color 140ms var(--ease);
+}
+
+.chart-drawer-summary::-webkit-details-marker {
+  display: none;
+}
+
+.chart-drawer-summary:hover {
+  border-color: var(--border-strong);
+}
+
+.chart-drawer-hint {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.drawer-caret {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* Compact Programmatic SEO Directory + Accordion FAQ */
+.dir-section {
+  padding: 22px 0;
+}
+
+.dir-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.dir-meta-link {
+  font-size: 0.76rem;
+  color: var(--win-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dir-stack {
+  display: grid;
+  gap: 14px;
+}
+
+.dir-group {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dir-group-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.dir-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dir-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  transition: border-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.dir-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.dir-pill strong {
+  color: var(--win-text);
+  font-weight: 600;
+}
+
+.dir-details {
+  padding-top: 4px;
+}
+
+.dir-details-summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+}
+
+.dir-details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.dir-details-summary:hover {
+  color: var(--text);
+}
+
+.dir-all-links {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px 14px;
+}
+
+.dir-text-link {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  padding: 3px 0;
+}
+
+.dir-text-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.faq-accordion {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.faq-accordion summary.faq-q {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  margin: 0;
+}
+
+.faq-accordion summary.faq-q::-webkit-details-marker {
+  display: none;
+}
+
+.faq-accordion .faq-a {
+  margin-top: 8px;
+}
+
+.blocked-gpu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.73rem;
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
 }
 
 @media (prefers-reduced-motion: reduce) {

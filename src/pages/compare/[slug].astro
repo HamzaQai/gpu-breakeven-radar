@@ -73,23 +73,32 @@ const jsonLd = [
   jsonLd={jsonLd}
   generatedAtUtc={LIVE_PRICES.generated_at_utc}
 >
-  <section class="hero-compact">
+  <section class="hero-compact hero-minimal">
     <div class="container">
       <div class="eyebrow mono">
         <a href="/">Calculator</a> / Compare / {page.slug}
       </div>
       <h1>{page.h1}</h1>
       <p class="hero-lead">{page.lead}</p>
-      <div class="geo-answer-strip mono">
-        <strong>Verified {LIVE_PRICES.generated_at_utc.slice(0, 10)}:</strong>{' '}
-        {page.verdictBullets[0]?.title} — {page.verdictBullets[0]?.detail}
-      </div>
     </div>
   </section>
 
   <section class="calc-section">
     <div class="container" style="display: grid; gap: 22px;">
-      <!-- Verdict Cards -->
+      <!-- Interactive Calculator Immediately Under Compact H1 -->
+      <CalculatorApp
+        client:load
+        prices={LIVE_PRICES}
+        initialInput={page.defaultCalculator}
+        campaign={`compare_${page.slug}`}
+      />
+
+      <!-- Verified Direct Answer + Verdict Cards + Static Matrices Below Tool -->
+      <div class="geo-answer-strip mono">
+        <strong>Verified {LIVE_PRICES.generated_at_utc.slice(0, 10)}:</strong>{' '}
+        {page.verdictBullets[0]?.title} — {page.verdictBullets[0]?.detail}
+      </div>
+
       <div class="card-grid-3">
         {page.verdictBullets.map((b) => (
           <div class="panel panel-pad">
@@ -234,17 +243,6 @@ const jsonLd = [
           </div>
         </div>
       )}
-
-      <!-- Interactive Calculator -->
-      <div>
-        <h2 class="section-title" style="margin-bottom: 12px;">Test Your Exact Workload Live</h2>
-        <CalculatorApp
-          client:load
-          prices={LIVE_PRICES}
-          initialInput={page.defaultCalculator}
-          campaign={`compare_${page.slug}`}
-        />
-      </div>
     </div>
   </section>
 

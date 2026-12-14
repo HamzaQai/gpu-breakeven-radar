@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
   buildProviderOutboundLink,
   getDisclosureText,
@@ -36,7 +36,63 @@ export default function VramCalculatorApp({ prices }: Props) {
   const [kvPrecision, setKvPrecision] = useState<KvPrecision>('auto');
   const [contextTokens, setContextTokens] = useState<number>(8192);
   const [concurrency, setConcurrency] = useState<number>(16);
-  const [copiedCmd, setCopiedCmd] = useState<'none' | 'vllm' | 'docker' | 'skypilot'>('none');
+  const [copiedCmd, setCopiedCmd] = useState<'none' | 'vllm' | 'docker' | 'skypilot' | 'url'>('none');
+
+  // Hydrate VRAM calculator state from URL query params for shareable links
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.search) return;
+    const p = new URLSearchParams(window.location.search);
+    const m = p.get('mode');
+    if (m === 'custom') {
+      setMode('custom');
+      const pb = Number(p.get('params'));
+      const ly = Number(p.get('layers'));
+      const kvh = Number(p.get('kvh'));
+      const hd = Number(p.get('hdim'));
+      if (Number.isFinite(pb) && pb >= 0.5) setCustomParamsB(Math.min(2000, pb));
+      if (Number.isFinite(ly) && ly >= 1) setCustomLayers(Math.min(256, Math.round(ly)));
+      if (Number.isFinite(kvh) && kvh >= 1) setCustomKvHeads(Math.min(128, Math.round(kvh)));
+      if (Number.isFinite(hd) && hd >= 32) setCustomHeadDim(Math.min(512, Math.round(hd)));
+    } else {
+      const slug = p.get('model');
+      if (slug && SELF_HOSTED_MODELS.some((x) => x.slug === slug)) setModelSlug(slug);
+    }
+    const q = p.get('quant');
+    if (q === 'bf16' || q === 'fp8' || q === 'int4') setQuantization(q);
+    const kv = p.get('kv');
+    if (kv === 'auto' || kv === 'fp16' || kv === 'fp8') setKvPrecision(kv);
+    const ctx = Number(p.get('ctx'));
+    if (Number.isFinite(ctx) && ctx >= 512) setContextTokens(Math.min(131072, Math.round(ctx)));
+    const conc = Number(p.get('conc'));
+    if (Number.isFinite(conc) && conc >= 1) setConcurrency(Math.min(512, Math.round(conc)));
+  }, []);
+
+  const handleShareVramUrl = async () => {
+    if (typeof window === 'undefined') return;
+    const p = new URLSearchParams();
+    if (mode === 'custom') {
+      p.set('mode', 'custom');
+      p.set('params', String(customParamsB));
+      p.set('layers', String(customLayers));
+      p.set('kvh', String(customKvHeads));
+      p.set('hdim', String(customHeadDim));
+    } else {
+      p.set('model', modelSlug);
+    }
+    p.set('quant', quantization);
+    if (kvPrecision !== 'auto') p.set('kv', kvPrecision);
+    p.set('ctx', String(contextTokens));
+    p.set('conc', String(concurrency));
+    const url = `${window.location.origin}${window.location.pathname}?${p.toString()}`;
+    window.history.replaceState(null, '', `?${p.toString()}`);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedCmd('url');
+      setTimeout(() => setCopiedCmd('none'), 2000);
+    } catch {
+      window.prompt('Copy VRAM calculation link:', url);
+    }
+  };
 
   const activeModel: SelfHostedModelSpec = useMemo(() => {
     if (mode === 'catalog') return getSelfHostedModel(modelSlug);
@@ -426,6 +482,9 @@ export default function VramCalculatorApp({ prices }: Props) {
                   <a href="#vram-controls" class="btn btn-sm mobile-only-jump">
                     Model inputs &darr;
                   </a>
+                  <button type="button" class="btn btn-sm" onClick={handleShareVramUrl}>
+                    {copiedCmd === 'url' ? 'Copied link ✓' : 'Share link'}
+                  </button>
                   {breakEvenHref && (
                     <a href={breakEvenHref} class="btn btn-sm">
                       <span>Break-Even Calc</span>
@@ -502,7 +561,7 @@ export default function VramCalculatorApp({ prices }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {gpuMatrix.map((row) => {
+                {gpuMatrix.filter((r) => !r.blockedByTp).map((row) => {
                   const deploy = row.deployPartner ?? row.cheapest;
                   const outLink = deploy
                     ? buildProviderOutboundLink(
@@ -618,6 +677,32 @@ export default function VramCalculatorApp({ prices }: Props) {
               </tbody>
             </table>
           </div>
+          {gpuMatrix.some((r) => r.blockedByTp) && (
+            <div style={{ padding: '10px 16px', borderTop: '1px solid var(--border)' }}>
+              <details class="chart-drawer" style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}>
+                <summary class="chart-drawer-summary">
+                  <span class="mono" style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                    Show {gpuMatrix.filter((r) => r.blockedByTp).length} GPUs blocked by VRAM / single-node TP limit
+                  </span>
+                  <span class="drawer-caret mono" aria-hidden="true">&#9662;</span>
+                </summary>
+                <div style={{ display: 'grid', gap: '6px', marginTop: '8px' }}>
+                  {gpuMatrix
+                    .filter((r) => r.blockedByTp)
+                    .map((row) => (
+                      <div key={row.spec.slug} class="blocked-gpu-row mono">
+                        <span>
+                          <strong>{row.spec.shortName}</strong> ({row.spec.vramGb}GB)
+                        </span>
+                        <span style={{ color: 'var(--warn-text)' }}>
+                          Needs {row.tpSize}x TP (exceeds {row.spec.maxTpPerNode}x single-node limit — try INT4)
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              </details>
+            </div>
+          )}
           <div class="disclosure-inline">
             <span>{getDisclosureText()}</span>
             <span class="mono">

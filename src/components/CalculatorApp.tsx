@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   buildApiOutboundLink,
   buildProviderOutboundLink,
   getDisclosureText,
-  getInlineAffiliateDisclosure,
   getProviderFactualNote,
   isProviderAffiliateActive,
   resolveApiProviderId,
@@ -18,7 +17,7 @@ import {
   encodeStateToQuery,
   sanitizeInput,
 } from '../lib/calculator';
-import { GPU_LIST, SELF_HOSTED_MODELS, WORKLOAD_PRESETS, getSelfHostedModel } from '../lib/catalog';
+import { GPU_LIST, GPU_SPECS, SELF_HOSTED_MODELS, WORKLOAD_PRESETS, getSelfHostedModel } from '../lib/catalog';
 import type {
   CalculatorInput,
   GpuSlug,
@@ -36,6 +35,24 @@ interface Props {
   initialInput?: Partial<CalculatorInput>;
   campaign?: string;
 }
+
+interface PinnedStackRecord {
+  input: CalculatorInput;
+  gpuFilter: GpuSlug | 'all';
+  modelName: string;
+  winnerLabel: string;
+  winnerMonthlyCost: number;
+  pinnedAtUtc: string;
+}
+
+const PIN_STORAGE_KEY = 'gpubreakeven_pinned_v1';
+
+const SHORT_PRESET_LABELS: Record<string, string> = {
+  'coding-agents-team': 'Coding Agents',
+  'rag-support-bot': 'RAG / Support',
+  'batch-extraction-ocr': 'Batch / OCR',
+  'realtime-voice-chat': 'Real-Time Voice',
+};
 
 type SortField = 'monthlyCost' | 'price_per_hour' | 'effectiveCostPer1MTokens' | 'breakEvenDailyTokensM';
 type BillingFilter = 'all' | 'dedicated_hourly' | 'serverless_per_sec';
@@ -56,30 +73,27 @@ function isOlderThanHours(iso: string, nowMs: number, maxHours: number): boolean
 }
 
 function formatFleetLabel(ev: OfferEvaluation): string {
-  if (ev.totalGpus === 0) return `0 active GPUs (${ev.gpuSpec.shortName})`;
-  if (ev.replicas > 1) {
-    return `${ev.totalGpus}x ${ev.gpuSpec.shortName} (${ev.replicas}×${ev.tpSize} TP)`;
-  }
+  if (ev.totalGpus === 0) return `0 GPUs (${ev.gpuSpec.shortName})`;
+  if (ev.replicas > 1) return `${ev.totalGpus}x ${ev.gpuSpec.shortName} (${ev.replicas}×${ev.tpSize})`;
   return `${ev.totalGpus}x ${ev.gpuSpec.shortName}`;
 }
 
-function buildQuantifiedCtaLabel(offerEval: OfferEvaluation, isNeutral: boolean): string {
+function buildCompactCtaLabel(offerEval: OfferEvaluation, isNeutral: boolean): string {
   const perGpuHr = offerEval.offer.price_per_hour.toFixed(2);
   const fleetHr = (offerEval.totalGpus * offerEval.offer.price_per_hour).toFixed(2);
   const cluster = `${offerEval.totalGpus}x ${offerEval.gpuSpec.shortName}`;
   const isSrv = offerEval.offer.billing_mode === 'serverless_per_sec';
-  const rateText = isSrv ? `$${perGpuHr}/GPU-hr` : `$${fleetHr}/hr`;
-  const saveSuffix = offerEval.monthlySavingsVsApi >= 100 ? ` · save ${fmtUsd(offerEval.monthlySavingsVsApi)}/mo` : '';
+  const rate = isSrv ? `$${perGpuHr}/hr` : `$${fleetHr}/hr`;
 
   if (isNeutral) {
     return isSrv
-      ? `Open ${offerEval.offer.provider_name} Serverless (${rateText}${saveSuffix})`
-      : `View ${offerEval.offer.provider_name} ${cluster} (${rateText}${saveSuffix})`;
+      ? `Open ${offerEval.offer.provider_name} Serverless (${rate})`
+      : `View ${offerEval.offer.provider_name} ${cluster} (${rate})`;
   }
   if (isSrv) {
-    return `Launch ${offerEval.offer.provider_name} Serverless (${rateText}${saveSuffix})`;
+    return `Launch ${offerEval.offer.provider_name} Serverless (${rate})`;
   }
-  return `Launch ${cluster} on ${offerEval.offer.provider_name} (${rateText}${saveSuffix})`;
+  return `Launch ${cluster} on ${offerEval.offer.provider_name} (${rate})`;
 }
 
 export default function CalculatorApp({
@@ -94,25 +108,22 @@ export default function CalculatorApp({
   const [sortField, setSortField] = useState<SortField>('monthlyCost');
   const [sortAsc, setSortAsc] = useState<boolean>(true);
   const [billingFilter, setBillingFilter] = useState<BillingFilter>('all');
-  const [gpuFilter, setGpuFilter] = useState<GpuSlug | 'all'>(
-    initialInput.preferredGpuSlug ?? 'all'
-  );
-  const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
+  const [gpuFilter, setGpuFilter] = useState<GpuSlug | 'all'>(initialInput.preferredGpuSlug ?? 'all');
   const [showAllOffers, setShowAllOffers] = useState<boolean>(false);
   const [presetPulse, setPresetPulse] = useState<boolean>(false);
   const [prevUtilBeforeBatch, setPrevUtilBeforeBatch] = useState<number | null>(null);
   const [activeStressId, setActiveStressId] = useState<StressScenarioId>('baseline');
   const [baselineSnapshot, setBaselineSnapshot] = useState<CalculatorInput | null>(null);
   const [briefOpen, setBriefOpen] = useState<boolean>(false);
-  const [copiedState, setCopiedState] = useState<'none' | 'url' | 'md' | 'vllm' | 'docker' | 'skypilot'>('none');
-  const activePresetSpec = useMemo(
-    () => WORKLOAD_PRESETS.find((w) => w.id === activePreset) ?? null,
-    [activePreset]
-  );
-  // Use snapshot timestamp during SSR for hydration safety, then switch to live wall clock on client mount
+  const [pinnedRecord, setPinnedRecord] = useState<PinnedStackRecord | null>(null);
+  const [pinBannerDismissed, setPinBannerDismissed] = useState<boolean>(false);
+  const [justPinned, setJustPinned] = useState<boolean>(false);
+  const [copiedState, setCopiedState] = useState<'none' | 'url' | 'md' | 'slack' | 'vllm' | 'docker' | 'skypilot'>('none');
+  const [showMobileSticky, setShowMobileSticky] = useState<boolean>(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.parse(prices.generated_at_utc) || Date.now());
+  const verdictRef = useRef<HTMLDivElement>(null);
 
-  // Hydrate shared URL query state + live wall clock on client mount
+  // Hydrate URL query state + validated pinned stack magnet + live wall clock
   useEffect(() => {
     if (typeof window === 'undefined') return;
     setNowMs(Date.now());
@@ -125,6 +136,44 @@ export default function CalculatorApp({
       if (decoded.preferredGpuSlug) setGpuFilter(decoded.preferredGpuSlug);
       setActivePreset('shared');
     }
+    try {
+      const raw = localStorage.getItem(PIN_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<PinnedStackRecord>;
+        if (parsed && parsed.input && typeof parsed.winnerMonthlyCost === 'number' && Number.isFinite(parsed.winnerMonthlyCost)) {
+          const validGpuFilter: GpuSlug | 'all' =
+            parsed.gpuFilter && (parsed.gpuFilter === 'all' || parsed.gpuFilter in GPU_SPECS)
+              ? parsed.gpuFilter
+              : 'all';
+          const cleanInput = sanitizeInput(parsed.input);
+          setPinnedRecord({
+            input: cleanInput,
+            gpuFilter: validGpuFilter,
+            modelName: typeof parsed.modelName === 'string' && parsed.modelName.trim() ? parsed.modelName.slice(0, 64) : getSelfHostedModel(cleanInput.selfHostedModelSlug).name,
+            winnerLabel: typeof parsed.winnerLabel === 'string' && parsed.winnerLabel.trim() ? parsed.winnerLabel.slice(0, 80) : '',
+            winnerMonthlyCost: parsed.winnerMonthlyCost,
+            pinnedAtUtc: typeof parsed.pinnedAtUtc === 'string' ? parsed.pinnedAtUtc : prices.generated_at_utc,
+          });
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  // Show mobile sticky verdict bar ONLY after the bottom edge of inline verdict has scrolled past the top of viewport (threshold: 0)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !verdictRef.current || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setShowMobileSticky(!entry.isIntersecting && entry.boundingClientRect.bottom < 0);
+      },
+      { threshold: 0 }
+    );
+    obs.observe(verdictRef.current);
+    return () => obs.disconnect();
   }, []);
 
   const result = useMemo(
@@ -137,29 +186,44 @@ export default function CalculatorApp({
     [baselineSnapshot, input, gpuFilter, prices]
   );
 
+  // Evaluate live price delta for returning user's pinned stack (0 PII)
+  const pinnedLiveCheck = useMemo(() => {
+    if (!pinnedRecord) return null;
+    const liveRes = calculateBreakEven({ ...pinnedRecord.input, preferredGpuSlug: pinnedRecord.gpuFilter }, prices);
+    const liveCost = liveRes.winningOffer ? liveRes.winningOffer.monthlyCost : liveRes.apiMonthlyCost;
+    const delta = Math.round(liveCost - pinnedRecord.winnerMonthlyCost);
+    const winnerChanged = liveRes.winnerLabel !== pinnedRecord.winnerLabel;
+    return {
+      liveWinner: liveRes.winnerLabel,
+      liveCost,
+      delta,
+      winnerChanged,
+    };
+  }, [pinnedRecord, prices]);
+
   const sortedRows = useMemo(() => {
     const rows = result.evaluations.filter((e) => {
       if (billingFilter !== 'all' && e.offer.billing_mode !== billingFilter) return false;
       return true;
     });
-
     const copy = [...rows];
     copy.sort((a, b) => {
-      let va = 0;
-      let vb = 0;
-      if (sortField === 'monthlyCost') {
-        va = a.monthlyCost;
-        vb = b.monthlyCost;
-      } else if (sortField === 'price_per_hour') {
-        va = a.offer.price_per_hour;
-        vb = b.offer.price_per_hour;
-      } else if (sortField === 'effectiveCostPer1MTokens') {
-        va = a.effectiveCostPer1MTokens;
-        vb = b.effectiveCostPer1MTokens;
-      } else {
-        va = a.breakEvenDailyTokensM ?? Number.POSITIVE_INFINITY;
-        vb = b.breakEvenDailyTokensM ?? Number.POSITIVE_INFINITY;
-      }
+      const va =
+        sortField === 'monthlyCost'
+          ? a.monthlyCost
+          : sortField === 'price_per_hour'
+          ? a.offer.price_per_hour
+          : sortField === 'effectiveCostPer1MTokens'
+          ? a.effectiveCostPer1MTokens
+          : a.breakEvenDailyTokensM ?? Number.POSITIVE_INFINITY;
+      const vb =
+        sortField === 'monthlyCost'
+          ? b.monthlyCost
+          : sortField === 'price_per_hour'
+          ? b.offer.price_per_hour
+          : sortField === 'effectiveCostPer1MTokens'
+          ? b.effectiveCostPer1MTokens
+          : b.breakEvenDailyTokensM ?? Number.POSITIVE_INFINITY;
       return sortAsc ? va - vb : vb - va;
     });
     return copy;
@@ -173,7 +237,57 @@ export default function CalculatorApp({
     [result.evaluations]
   );
 
+  const bestPartnerDedicated = useMemo(
+    () =>
+      result.evaluations.find(
+        (e) => e.offer.billing_mode === 'dedicated_hourly' && isProviderAffiliateActive(e.offer.provider)
+      ) ?? null,
+    [result.evaluations]
+  );
+
   const utmCampaignBase = activePreset && activePreset !== 'default' ? `${campaign}_${activePreset}` : campaign;
+
+  const handlePinStack = () => {
+    const winCost = result.winningOffer ? result.winningOffer.monthlyCost : result.apiMonthlyCost;
+    const record: PinnedStackRecord = {
+      input: { ...input },
+      gpuFilter,
+      modelName: result.model.name,
+      winnerLabel: result.winnerLabel,
+      winnerMonthlyCost: winCost,
+      pinnedAtUtc: prices.generated_at_utc,
+    };
+    try {
+      localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify(record));
+      setPinnedRecord(record);
+      setPinBannerDismissed(true);
+      setJustPinned(true);
+      setTimeout(() => setJustPinned(false), 2400);
+    } catch {
+      // Ignore storage failure
+    }
+  };
+
+  const handleLoadPinnedStack = () => {
+    if (!pinnedRecord) return;
+    setActivePreset('pinned');
+    setActiveStressId('baseline');
+    setBaselineSnapshot(null);
+    setPrevUtilBeforeBatch(null);
+    setInput(sanitizeInput(pinnedRecord.input));
+    setGpuFilter(pinnedRecord.gpuFilter);
+    setPinBannerDismissed(true);
+  };
+
+  const handleClearPinnedStack = () => {
+    try {
+      localStorage.removeItem(PIN_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+    setPinnedRecord(null);
+    setPinBannerDismissed(true);
+  };
 
   const handleToggleSimulateBatch = () => {
     setActiveStressId('baseline');
@@ -202,13 +316,11 @@ export default function CalculatorApp({
     }
     const targetScenario = stressSuite.scenarios.find((s) => s.id === id);
     if (!targetScenario) return;
-    if (!baselineSnapshot) {
-      setBaselineSnapshot(base);
-    }
+    if (!baselineSnapshot) setBaselineSnapshot(base);
     setActiveStressId(id);
     setPresetPulse(false);
     setTimeout(() => setPresetPulse(true), 10);
-    setTimeout(() => setPresetPulse(false), 520);
+    setTimeout(() => setPresetPulse(false), 480);
     setInput(sanitizeInput({ ...base, ...targetScenario.inputPatch }));
   };
 
@@ -225,7 +337,6 @@ export default function CalculatorApp({
     setBaselineSnapshot(null);
     const prevModel = getSelfHostedModel(input.selfHostedModelSlug);
     const nextModel = getSelfHostedModel(nextModelSlug);
-    // Keep same-model apples-to-apples benchmark synced when switching models unless user chose a cross-tier API
     const wasSameModel = result.apiModel.model_slug === prevModel.slug;
     const nextApiId = wasSameModel ? nextModel.defaultApiBenchmarkId : input.apiModelId;
     setInput((prev) =>
@@ -246,7 +357,7 @@ export default function CalculatorApp({
     setPrevUtilBeforeBatch(null);
     setPresetPulse(false);
     setTimeout(() => setPresetPulse(true), 10);
-    setTimeout(() => setPresetPulse(false), 520);
+    setTimeout(() => setPresetPulse(false), 480);
     setInput((prev) =>
       sanitizeInput({
         ...prev,
@@ -269,6 +380,13 @@ export default function CalculatorApp({
     }
   };
 
+  const buildShareUrl = () => {
+    const qs = encodeStateToQuery({ ...input, preferredGpuSlug: gpuFilter });
+    return typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}?${qs}`
+      : `https://gpubreakeven.dev/?${qs}`;
+  };
+
   const handleShareUrl = async () => {
     if (typeof window === 'undefined') return;
     const qs = encodeStateToQuery({ ...input, preferredGpuSlug: gpuFilter });
@@ -279,7 +397,28 @@ export default function CalculatorApp({
       setCopiedState('url');
       setTimeout(() => setCopiedState('none'), 2200);
     } catch {
-      window.prompt('Copy shareable calculation link:', shareUrl);
+      window.prompt('Copy shareable link:', shareUrl);
+    }
+  };
+
+  const handleCopySlackVerdict = async () => {
+    const shareUrl = buildShareUrl();
+    const winCost = result.winningOffer ? result.winningOffer.monthlyCost : result.apiMonthlyCost;
+    const saveText =
+      result.winningOffer && result.winningOffer.monthlySavingsVsApi > 0
+        ? ` — saves ${fmtUsd(result.winningOffer.monthlySavingsVsApi)}/mo (-${Math.abs(result.winningOffer.savingsPctVsApi).toFixed(0)}%) vs. ${result.apiModel.display_name}`
+        : ` (cheapest vs. dedicated GPU at ${input.dailyTokensM}M tok/day)`;
+    const text = [
+      `*GPU Break-Even (${result.model.name} · ${input.dailyTokensM}M tok/d · ${input.utilizationPct}% duty)*`,
+      `Winner: *${result.winnerLabel}* at *${fmtUsd(winCost)}/mo*${saveText}`,
+      `Live math: ${shareUrl}`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedState('slack');
+      setTimeout(() => setCopiedState('none'), 2200);
+    } catch {
+      window.prompt('Copy Slack verdict:', text);
     }
   };
 
@@ -289,7 +428,7 @@ export default function CalculatorApp({
       setCopiedState('vllm');
       setTimeout(() => setCopiedState('none'), 2200);
     } catch {
-      // Ignore clipboard failure
+      // Ignore
     }
   };
 
@@ -317,12 +456,7 @@ export default function CalculatorApp({
   };
 
   const handleCopyMarkdown = async () => {
-    const qs = encodeStateToQuery({ ...input, preferredGpuSlug: gpuFilter });
-    const shareUrl =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}${window.location.pathname}?${qs}`
-        : `https://gpubreakeven.dev/?${qs}`;
-
+    const shareUrl = buildShareUrl();
     const top4 = result.evaluations.slice(0, 4);
     const annualSave =
       result.winningOffer && result.winningOffer.monthlySavingsVsApi > 0
@@ -333,52 +467,38 @@ export default function CalculatorApp({
       ...(result.isCrossTierComparison
         ? ['> Note: Cross-tier cost comparison only (different model families/quality tiers).']
         : []),
-      `- **Workload:** ${input.dailyTokensM}M tokens/day (${Math.round(input.inputRatio * 100)}% in / ${Math.round((1 - input.inputRatio) * 100)}% out, ${Math.round(input.cacheHitRate * 100)}% prompt cache hit, ${input.utilizationPct}% duty cycle)`,
-      `- **VRAM & Precision:** ${input.quantization.toUpperCase()} | ${result.vram.totalRequiredGb} GB total (${result.vram.weightsGb} GB weights + ${result.vram.kvCacheGb} GB KV + ${result.vram.runtimeOverheadGb} GB CUDA) | Verified ${fmtShortDate(prices.generated_at_utc)}`,
-      `- **3-Way Verdict:** ${result.headlineSummary}${annualSave > 0 ? ` (**${fmtUsd(annualSave)}/yr** annualized savings)` : ''}`,
-      `- **Stress-Test Resilience:** ${stressSuite.robustnessCount}/${stressSuite.totalScenarios} stress shocks hold baseline paradigm`,
+      `- **Workload:** ${input.dailyTokensM}M tokens/day (${Math.round(input.inputRatio * 100)}% in / ${Math.round((1 - input.inputRatio) * 100)}% out, ${Math.round(input.cacheHitRate * 100)}% cache hit, ${input.utilizationPct}% duty)`,
+      `- **VRAM & Precision:** ${input.quantization.toUpperCase()} | ${result.vram.totalRequiredGb} GB (${result.vram.weightsGb}G weights + ${result.vram.kvCacheGb}G KV + ${result.vram.runtimeOverheadGb}G CUDA) | Prices as of ${fmtShortDate(prices.generated_at_utc)}`,
+      `- **Verdict:** ${result.headlineSummary}${annualSave > 0 ? ` (**${fmtUsd(annualSave)}/yr** annualized)` : ''}`,
+      `- **Stress Resilience:** ${stressSuite.robustnessCount}/${stressSuite.totalScenarios} stress shocks hold baseline paradigm`,
       '',
-      '| Option | Topology | Est. Monthly | Eff. $/1M tok | Break-Even | vs. API |',
+      '| Option | Topology | Est. Monthly | Eff. $/1M | Break-Even | vs. API |',
       '|---|---|---:|---:|---:|---:|',
       `| **${result.apiModel.display_name} (API)** | Hosted API | ${fmtUsd(result.apiMonthlyCost)}/mo | $${result.apiBlendedCostPer1M.toFixed(3)} | Baseline | — |`,
       ...top4.map(
         (r) =>
-          `| ${r.offer.provider_name} · ${r.gpuSpec.shortName} (${r.offer.billing_mode === 'serverless_per_sec' ? 'Serverless' : 'Dedicated'}) | ${r.totalGpus}x GPU ($${r.offer.price_per_hour.toFixed(2)}/hr) | ${fmtUsd(r.monthlyCost)}/mo | $${r.effectiveCostPer1MTokens.toFixed(3)} | ${r.offer.billing_mode === 'serverless_per_sec' ? 'Per-sec' : r.breakEvenDailyTokensM ? `${r.breakEvenDailyTokensM}M/d` : 'Never'} | ${r.monthlySavingsVsApi >= 0 ? `-${fmtUsd(r.monthlySavingsVsApi)} (-${Math.abs(r.savingsPctVsApi).toFixed(0)}%)` : `+${fmtUsd(Math.abs(r.monthlySavingsVsApi))} (+${Math.abs(r.savingsPctVsApi).toFixed(0)}%)`} |`
-      ),
-      '',
-      '| Stress Scenario | Assumption | Winner | Est. Monthly | Status |',
-      '|---|---|---|---:|---|',
-      ...stressSuite.scenarios.map(
-        (s) =>
-          `| ${s.label} | ${s.assumption} | ${s.winnerLabel} | ${fmtUsd(s.winnerMonthlyCost)}/mo | ${s.flippedFromBaseline ? 'Flips' : 'Holds'} |`
+          `| ${r.offer.provider_name} · ${r.gpuSpec.shortName} (${r.offer.billing_mode === 'serverless_per_sec' ? 'Serverless' : 'Dedicated'}) | ${r.totalGpus}x ($${r.offer.price_per_hour.toFixed(2)}/hr) | ${fmtUsd(r.monthlyCost)}/mo | $${r.effectiveCostPer1MTokens.toFixed(3)} | ${r.offer.billing_mode === 'serverless_per_sec' ? 'Per-sec' : r.breakEvenDailyTokensM ? `${r.breakEvenDailyTokensM}M/d` : 'Never'} | ${r.monthlySavingsVsApi >= 0 ? `-${fmtUsd(r.monthlySavingsVsApi)} (-${Math.abs(r.savingsPctVsApi).toFixed(0)}%)` : `+${fmtUsd(Math.abs(r.monthlySavingsVsApi))} (+${Math.abs(r.savingsPctVsApi).toFixed(0)}%)`} |`
       ),
       '',
       `Interactive permalink: ${shareUrl}`,
-      `*Calculated & verified live on [gpubreakeven.dev](https://gpubreakeven.dev) — 4-hourly verified Cloud GPU & LLM API prices.*`,
+      `*Calculated on [gpubreakeven.dev](https://gpubreakeven.dev) — 4-hourly verified Cloud GPU & LLM API prices.*`,
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
       setCopiedState('md');
       setTimeout(() => setCopiedState('none'), 2200);
     } catch {
-      // Ignore clipboard failure
+      // Ignore
     }
   };
 
-  const proprietaryApis = useMemo(
-    () => prices.api_models.filter((m) => m.category === 'proprietary'),
-    [prices.api_models]
-  );
-  const openWeightApis = useMemo(
-    () => prices.api_models.filter((m) => m.category !== 'proprietary'),
-    [prices.api_models]
-  );
+  const proprietaryApis = useMemo(() => prices.api_models.filter((m) => m.category === 'proprietary'), [prices.api_models]);
+  const openWeightApis = useMemo(() => prices.api_models.filter((m) => m.category !== 'proprietary'), [prices.api_models]);
 
   const weightsPct = Math.min(100, (result.vram.weightsGb / Math.max(1, result.vram.totalRequiredGb)) * 100);
   const kvPct = Math.min(100 - weightsPct, (result.vram.kvCacheGb / Math.max(1, result.vram.totalRequiredGb)) * 100);
   const ovhPct = Math.max(0, 100 - weightsPct - kvPct);
 
-  // Strictly match Verdict CTA to the actual winning eligible offer (quantified with exact $/mo & -%)
   const winnerOutbound =
     result.winningOffer && result.overallWinner !== 'api'
       ? buildProviderOutboundLink(
@@ -391,6 +511,18 @@ export default function CalculatorApp({
 
   const winnerIsNeutral =
     result.winningOffer?.offer.provider === 'modal' || result.winningOffer?.offer.provider === 'lambda';
+  const winnerHasNoAffiliate =
+    !result.winningOffer || !isProviderAffiliateActive(result.winningOffer.offer.provider);
+
+  const mobileStickyOutbound =
+    result.winningOffer && result.overallWinner !== 'api'
+      ? buildProviderOutboundLink(
+          result.winningOffer.offer.provider,
+          `${utmCampaignBase}_mobile_sticky`,
+          result.winningOffer.offer.gpu_slug,
+          result.winningOffer.offer.billing_mode
+        )
+      : null;
 
   const bestDedicatedOutbound = result.bestDedicated
     ? buildProviderOutboundLink(
@@ -410,12 +542,20 @@ export default function CalculatorApp({
       )
     : null;
 
-  const partnerServerlessOutbound = bestPartnerServerless
+  // Single clean secondary partner CTA whenever a non-affiliated provider (Modal, Lambda, Vast.ai) or API wins
+  const secondaryPartnerEval =
+    result.overallWinner === 'serverless' && winnerHasNoAffiliate && bestPartnerServerless
+      ? bestPartnerServerless
+      : (result.overallWinner === 'api' || winnerHasNoAffiliate) && bestPartnerDedicated
+      ? bestPartnerDedicated
+      : null;
+
+  const secondaryPartnerOutbound = secondaryPartnerEval
     ? buildProviderOutboundLink(
-        bestPartnerServerless.offer.provider,
-        `${utmCampaignBase}_tri_partner_serverless`,
-        bestPartnerServerless.offer.gpu_slug,
-        'serverless_per_sec'
+        secondaryPartnerEval.offer.provider,
+        `${utmCampaignBase}_verdict_partner`,
+        secondaryPartnerEval.offer.gpu_slug,
+        secondaryPartnerEval.offer.billing_mode
       )
     : null;
 
@@ -440,72 +580,60 @@ export default function CalculatorApp({
   const apiOutbound = buildApiOutboundLink(result.apiModel, `${utmCampaignBase}_tri_api`);
   const apiTrackProvider = resolveApiProviderId(result.apiModel) ?? 'api';
 
+  const visibleTableRows = showAllOffers ? sortedRows : sortedRows.slice(0, 5);
+  const verdictCost = result.winningOffer ? result.winningOffer.monthlyCost : result.apiMonthlyCost;
+
   return (
     <div>
-      {/* 2027 REAL-WORLD WORKLOAD PRESETS STRIP (Compact 1-Click Row Above Calculator) */}
-      <div class="workload-preset-wrap">
-        <div class="workload-preset-strip" role="group" aria-label="1-Click Real-World Workload Presets">
-          {WORKLOAD_PRESETS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              class={`workload-preset-btn ${activePreset === p.id ? 'active' : ''}`}
-              aria-pressed={activePreset === p.id}
-              title={p.description}
-              onClick={() => applyPreset(p.id)}
-            >
-              <span class="workload-preset-title">{p.label}</span>
-              <span class="workload-preset-meta mono">{p.meta}</span>
+      {/* Return-Visit Magnet Banner (Only shown when user previously pinned a stack, 0 PII) */}
+      {pinnedRecord && pinnedLiveCheck && !pinBannerDismissed && (
+        <div class="pinned-magnet-bar mono" role="status">
+          <span>
+            <strong>Pinned ({pinnedRecord.modelName}):</strong>{' '}
+            {pinnedLiveCheck.delta <= -5
+              ? `${pinnedLiveCheck.liveWinner} dropped ${fmtUsd(Math.abs(pinnedLiveCheck.delta))}/mo since your last visit`
+              : pinnedLiveCheck.winnerChanged
+              ? `winner shifted to ${pinnedLiveCheck.liveWinner} (${fmtUsd(pinnedLiveCheck.liveCost)}/mo)`
+              : `${pinnedLiveCheck.liveWinner} · ${fmtUsd(pinnedLiveCheck.liveCost)}/mo`}
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+            <button type="button" class="pinned-action-btn" onClick={handleLoadPinnedStack}>
+              Load stack &rarr;
             </button>
-          ))}
+            <button type="button" class="pinned-dismiss-btn" onClick={handleClearPinnedStack} aria-label="Unpin saved stack">
+              &times;
+            </button>
+          </span>
         </div>
-        {activePresetSpec && (
-          <div class="preset-feedback-bar" role="status" aria-live="polite">
-            <span>
-              <strong>Preset active: {activePresetSpec.label}</strong> &rarr; {result.winnerLabel} (
-              <span class="mono">
-                {result.winningOffer
-                  ? `${fmtUsd(result.winningOffer.monthlyCost)}/mo`
-                  : `${fmtUsd(result.apiMonthlyCost)}/mo`}
-              </span>
-              )
-            </span>
-            <a
-              href="#calc-controls"
-              class="mobile-only-jump mono"
-              style={{ color: 'var(--win-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px' }}
-            >
-              Tune inputs &darr;
-            </a>
-          </div>
-        )}
+      )}
+
+      {/* 4 Single-Line Workload Preset Pills (Zero clutter, 1 click) */}
+      <div class="preset-pill-bar" role="group" aria-label="Real-world workload presets">
+        {WORKLOAD_PRESETS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            class={`preset-pill ${activePreset === p.id ? 'active' : ''}`}
+            aria-pressed={activePreset === p.id}
+            title={`${p.label}: ${p.meta} — ${p.description}`}
+            onClick={() => applyPreset(p.id)}
+          >
+            {SHORT_PRESET_LABELS[p.id] ?? p.label}
+          </button>
+        ))}
       </div>
 
       <div class="calc-grid">
-        {/* LEFT RAIL: 4 Real Engineering Controls */}
+        {/* LEFT RAIL: Mode Simple (STRICTLY 4 Visible Controls + 1 Collapsed Expert Drawer) */}
         <aside id="calc-controls" class="panel calc-controls-rail" aria-label="Calculator parameters">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Workload &amp; Cluster Parameters</h2>
-              <div class="panel-sub">Instant local math (&lt;2ms) &middot; zero backend calls</div>
-            </div>
-          </div>
-
           <div class="panel-pad">
-            {/* 1. Target Models */}
+            {/* 1. Self-Hosted Model */}
             <div class="control-group">
               <div class="control-label-row">
                 <label class="control-label" for="self-hosted-model">
-                  1. Self-Hosted Model (GPU)
+                  Self-Hosted Model
                 </label>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                  <span class="control-value">
-                    {result.model.totalParamsB}B{result.model.architecture === 'moe' ? ` / ${result.model.activeParamsB}B act.` : ''}
-                  </span>
-                  <a href="/vram-calculator" class="inline-dim-link mono">
-                    Edit model dims&nbsp;&rarr;
-                  </a>
-                </span>
+                <span class="control-value">{result.model.totalParamsB}B</span>
               </div>
               <span class="select-wrap">
                 <select
@@ -525,14 +653,13 @@ export default function CalculatorApp({
               </span>
             </div>
 
+            {/* 2. Compare Against API */}
             <div class="control-group">
               <div class="control-label-row">
                 <label class="control-label" for="api-benchmark-model">
                   Compare Against API
                 </label>
-                <span class="control-value">
-                  ${result.apiModel.input_per_1m}/${result.apiModel.output_per_1m}
-                </span>
+                <span class="control-value">${result.apiModel.input_per_1m}/${result.apiModel.output_per_1m}</span>
               </div>
               <span class="select-wrap">
                 <select
@@ -542,17 +669,17 @@ export default function CalculatorApp({
                   value={result.apiModel.id}
                   onChange={(e) => updateField('apiModelId', (e.target as HTMLSelectElement).value)}
                 >
-                  <optgroup label="Same-Class Open-Weight Hosted APIs (Apples-to-Apples)">
+                  <optgroup label="Open-Weight Hosted APIs (Same-Class)">
                     {openWeightApis.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.display_name} (${m.input_per_1m} in / ${m.output_per_1m} out)
+                        {m.display_name} (${m.input_per_1m}/${m.output_per_1m})
                       </option>
                     ))}
                   </optgroup>
-                  <optgroup label="Proprietary Frontier APIs (Cross-Tier Cost Comparison)">
+                  <optgroup label="Proprietary Frontier APIs (Cross-Tier)">
                     {proprietaryApis.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.display_name} (${m.input_per_1m} in / ${m.output_per_1m} out)
+                        {m.display_name} (${m.input_per_1m}/${m.output_per_1m})
                       </option>
                     ))}
                   </optgroup>
@@ -561,168 +688,153 @@ export default function CalculatorApp({
               </span>
             </div>
 
-            {/* 2. Daily Volume & Prompt Cache */}
+            {/* 3. Daily Token Volume */}
             <div class="control-group">
               <div class="control-label-row">
                 <label class="control-label" for="daily-tokens-range">
-                  2. Daily Token Volume
+                  Daily Token Volume
                 </label>
                 <span class="control-value">{input.dailyTokensM.toLocaleString('en-US')}M / day</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 84px', gap: '8px', alignItems: 'center' }}>
-                <input
-                  id="daily-tokens-range"
-                  name="dailyTokensRange"
-                  type="range"
-                  class="range-input"
-                  min="0"
-                  max="400"
-                  step="1"
-                  value={Math.min(400, input.dailyTokensM)}
-                  onInput={(e) => updateField('dailyTokensM', Number((e.target as HTMLInputElement).value))}
-                />
-                <input
-                  id="daily-tokens-exact"
-                  name="dailyTokensM"
-                  aria-label="Exact daily millions of tokens"
-                  type="number"
-                  class="num-input"
-                  min="0"
-                  max="10000"
-                  step="1"
-                  value={input.dailyTokensM}
-                  onInput={(e) => updateField('dailyTokensM', Number((e.target as HTMLInputElement).value))}
-                />
-              </div>
+              <input
+                id="daily-tokens-range"
+                name="dailyTokensRange"
+                type="range"
+                class="range-input"
+                min="0"
+                max="400"
+                step="1"
+                value={Math.min(400, input.dailyTokensM)}
+                onInput={(e) => updateField('dailyTokensM', Number((e.target as HTMLInputElement).value))}
+              />
               <div class="range-ticks mono">
-                <span>{result.dailyInputTokensM}M in</span>
-                <span>{result.dailyOutputTokensM}M out</span>
-                <span>~{Math.round(input.dailyTokensM * 30.4375).toLocaleString('en-US')}M / mo</span>
+                <span>API est. {fmtUsd(result.apiMonthlyCost)}/mo</span>
+                <span>~{Math.round(input.dailyTokensM * 30.4375).toLocaleString('en-US')}M/mo</span>
               </div>
             </div>
 
-            <div class="two-col-controls control-group">
-              <div>
-                <div class="control-label-row">
-                  <label class="control-label" for="cache-hit-range">
-                    Prompt Cache Hit
-                  </label>
-                  <span class="control-value">{Math.round(input.cacheHitRate * 100)}%</span>
-                </div>
-                <input
-                  id="cache-hit-range"
-                  name="cacheHitRate"
-                  type="range"
-                  class="range-input"
-                  min="0"
-                  max="90"
-                  step="5"
-                  value={Math.round(input.cacheHitRate * 100)}
-                  onInput={(e) =>
-                    updateField('cacheHitRate', Number((e.target as HTMLInputElement).value) / 100)
-                  }
-                />
-                <div class="range-ticks">
-                  <span>0%</span>
-                  <span>{result.apiModel.cached_input_per_1m !== null ? 'Supported' : 'N/A on API'}</span>
-                  <span>90%</span>
-                </div>
-              </div>
-
-              <div>
-                <div class="control-label-row">
-                  <label class="control-label" for="input-ratio-range">
-                    Input Share
-                  </label>
-                  <span class="control-value">{Math.round(input.inputRatio * 100)}%</span>
-                </div>
-                <input
-                  id="input-ratio-range"
-                  name="inputRatio"
-                  type="range"
-                  class="range-input"
-                  min="15"
-                  max="95"
-                  step="5"
-                  value={Math.round(input.inputRatio * 100)}
-                  onInput={(e) =>
-                    updateField('inputRatio', Number((e.target as HTMLInputElement).value) / 100)
-                  }
-                />
-                <div class="range-ticks">
-                  <span>CoT</span>
-                  <span>Chat</span>
-                  <span>Agents</span>
-                </div>
-              </div>
-            </div>
-
-            {/* 3. Utilization / Traffic Pattern */}
+            {/* 4. GPU Busy Time */}
             <div class="control-group">
               <div class="control-label-row">
-                <label class="control-label" for="utilization-range">
-                  3. Traffic Duty Cycle (Utilization)
+                <label class="control-label" for="util-range">
+                  GPU Busy Time
                 </label>
                 <span class="control-value">{input.utilizationPct}%</span>
               </div>
               <input
-                id="utilization-range"
+                id="util-range"
                 name="utilizationPct"
                 type="range"
                 class="range-input"
                 min="10"
                 max="100"
-                step="5"
+                step="1"
                 value={input.utilizationPct}
                 onInput={(e) => updateField('utilizationPct', Number((e.target as HTMLInputElement).value))}
               />
-              <div class="range-ticks">
-                <span>15% Spiky</span>
-                <span>33% 8h/d Office</span>
-                <span>90% 24/7 Flat</span>
+              <div class="range-ticks mono">
+                <span>15%</span>
+                <span>8h day</span>
+                <span>24/7</span>
               </div>
             </div>
 
-            {/* 4. Quantization & Concurrency */}
-            <div class="control-group">
-              <div class="control-label-row">
-                <span class="control-label">4. Quantization (Weights + KV)</span>
-                <span class="control-value">{result.vram.totalRequiredGb} GB VRAM</span>
-              </div>
-              <div class="segmented" role="group" aria-label="Quantization precision">
-                {(['bf16', 'fp8', 'int4'] as Quantization[]).map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    class={`seg-btn ${input.quantization === q ? 'active' : ''}`}
-                    onClick={() => updateField('quantization', q)}
-                  >
-                    {q.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* 1 Collapsed Expert Drawer: Caching, Precision, KV-Cache & Exact VRAM */}
+            <details class="expert-drawer">
+              <summary class="expert-drawer-summary">
+                <span>Advanced: cache, precision &amp; VRAM</span>
+                <span class="mono" style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>
+                  {input.quantization.toUpperCase()} &middot; {result.vram.totalRequiredGb}GB &#9662;
+                </span>
+              </summary>
 
-            <div class="control-group">
-              <button
-                type="button"
-                class="btn btn-sm"
-                style={{ width: '100%', justifyContent: 'space-between' }}
-                onClick={() => setShowAdvanced(!showAdvanced)}
-                aria-expanded={showAdvanced}
-              >
-                <span>KV-Cache Context, Concurrency &amp; Auto-Stop</span>
-                <span class="mono">{showAdvanced ? '−' : '+'}</span>
-              </button>
-            </div>
+              <div class="expert-drawer-body">
+                <div class="control-group">
+                  <div class="control-label-row">
+                    <label class="control-label" for="daily-tokens-exact">
+                      Exact Daily Volume (M)
+                    </label>
+                    <span class="control-value">{result.dailyInputTokensM}M in / {result.dailyOutputTokensM}M out</span>
+                  </div>
+                  <input
+                    id="daily-tokens-exact"
+                    name="dailyTokensM"
+                    type="number"
+                    class="num-input"
+                    min="0"
+                    max="10000"
+                    step="1"
+                    value={input.dailyTokensM}
+                    onInput={(e) => updateField('dailyTokensM', Number((e.target as HTMLInputElement).value))}
+                  />
+                </div>
 
-            {showAdvanced && (
-              <div style={{ display: 'grid', gap: '12px', marginBottom: '12px' }}>
-                <div class="two-col-controls">
+                <div class="two-col-controls control-group">
+                  <div>
+                    <div class="control-label-row">
+                      <label class="control-label" for="cache-hit-range">
+                        Cache Hit
+                      </label>
+                      <span class="control-value">{Math.round(input.cacheHitRate * 100)}%</span>
+                    </div>
+                    <input
+                      id="cache-hit-range"
+                      name="cacheHitRate"
+                      type="range"
+                      class="range-input"
+                      min="0"
+                      max="90"
+                      step="5"
+                      value={Math.round(input.cacheHitRate * 100)}
+                      onInput={(e) => updateField('cacheHitRate', Number((e.target as HTMLInputElement).value) / 100)}
+                    />
+                  </div>
+                  <div>
+                    <div class="control-label-row">
+                      <label class="control-label" for="input-ratio-range">
+                        Input Share
+                      </label>
+                      <span class="control-value">{Math.round(input.inputRatio * 100)}%</span>
+                    </div>
+                    <input
+                      id="input-ratio-range"
+                      name="inputRatio"
+                      type="range"
+                      class="range-input"
+                      min="15"
+                      max="95"
+                      step="5"
+                      value={Math.round(input.inputRatio * 100)}
+                      onInput={(e) => updateField('inputRatio', Number((e.target as HTMLInputElement).value) / 100)}
+                    />
+                  </div>
+                </div>
+
+                <div class="control-group">
+                  <div class="control-label-row">
+                    <span class="control-label">Quantization</span>
+                    <span class="control-value">{result.vram.totalRequiredGb} GB VRAM</span>
+                  </div>
+                  <div class="segmented" role="group" aria-label="Model quantization precision">
+                    {(['bf16', 'fp8', 'int4'] as Quantization[]).map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        class={`seg-btn ${input.quantization === q ? 'active' : ''}`}
+                        aria-pressed={input.quantization === q}
+                        onClick={() => updateField('quantization', q)}
+                      >
+                        {q.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div class="two-col-controls control-group">
                   <div>
                     <div class="control-label-row">
                       <label class="control-label" for="ctx-input">
-                        Avg Context
+                        Context
                       </label>
                       <span class="control-value">{(input.avgContextTokens / 1024).toFixed(0)}k</span>
                     </div>
@@ -732,27 +844,24 @@ export default function CalculatorApp({
                         name="avgContextTokens"
                         class="select-input mono"
                         value={input.avgContextTokens}
-                        onChange={(e) =>
-                          updateField('avgContextTokens', Number((e.target as HTMLSelectElement).value))
-                        }
+                        onChange={(e) => updateField('avgContextTokens', Number((e.target as HTMLSelectElement).value))}
                       >
-                        <option value={2048}>2,048 tok</option>
-                        <option value={4096}>4,096 tok</option>
-                        <option value={8192}>8,192 tok</option>
-                        <option value={16384}>16,384 tok</option>
-                        <option value={32768}>32,768 tok</option>
-                        <option value={65536}>65,536 tok</option>
+                        <option value={2048}>2,048</option>
+                        <option value={4096}>4,096</option>
+                        <option value={8192}>8,192</option>
+                        <option value={16384}>16,384</option>
+                        <option value={32768}>32,768</option>
+                        <option value={65536}>65,536</option>
                       </select>
                       <SelectChevron />
                     </span>
                   </div>
-
                   <div>
                     <div class="control-label-row">
                       <label class="control-label" for="conc-input">
                         Concurrency
                       </label>
-                      <span class="control-value">{input.peakConcurrency} reqs</span>
+                      <span class="control-value">{input.peakConcurrency}</span>
                     </div>
                     <input
                       id="conc-input"
@@ -762,279 +871,177 @@ export default function CalculatorApp({
                       min="1"
                       max="256"
                       value={input.peakConcurrency}
-                      onInput={(e) =>
-                        updateField('peakConcurrency', Number((e.target as HTMLInputElement).value))
-                      }
+                      onInput={(e) => updateField('peakConcurrency', Number((e.target as HTMLInputElement).value))}
                     />
                   </div>
                 </div>
 
                 <label class="toggle-row">
                   <span>
-                    <strong style={{ color: 'var(--text)', display: 'block' }}>Auto-stop pods off-hours</strong>
-                    Scheduled batch / internal hours only (bills active window instead of 730.5h/mo)
+                    <strong style={{ color: 'var(--text)', display: 'block' }}>Auto-stop off-hours</strong>
+                    Bills active traffic hours only
                   </span>
                   <input
                     id="autostop-checkbox"
                     name="autoStopOffHours"
                     type="checkbox"
                     checked={input.autoStopOffHours}
-                    onChange={(e) =>
-                      updateField('autoStopOffHours', (e.target as HTMLInputElement).checked)
-                    }
+                    onChange={(e) => updateField('autoStopOffHours', (e.target as HTMLInputElement).checked)}
                   />
                 </label>
-              </div>
-            )}
 
-            {/* Stacked VRAM Telemetry Bar */}
-            <div class="vram-summary" aria-label="VRAM allocation breakdown">
-              <div class="control-label-row" style={{ marginBottom: '2px' }}>
-                <span class="control-label">Required Serving VRAM</span>
-                <span class="control-value">{result.vram.totalRequiredGb} GB</span>
+                <div class="vram-summary" aria-label="VRAM allocation breakdown">
+                  <div class="control-label-row" style={{ marginBottom: '2px' }}>
+                    <span class="control-label">Serving VRAM</span>
+                    <a href="/vram-calculator" class="inline-dim-link mono">
+                      Edit model dims&nbsp;&rarr;
+                    </a>
+                  </div>
+                  <div class="vram-bar">
+                    <div class="vram-seg-weights" style={{ width: `${weightsPct}%` }} />
+                    <div class="vram-seg-kv" style={{ width: `${kvPct}%` }} />
+                    <div class="vram-seg-ovh" style={{ width: `${ovhPct}%` }} />
+                  </div>
+                  <div class="vram-legend mono">
+                    <span>W {result.vram.weightsGb}G</span>
+                    <span>KV {result.vram.kvCacheGb}G</span>
+                    <span>CUDA {result.vram.runtimeOverheadGb}G</span>
+                  </div>
+                </div>
               </div>
-              <div class="vram-bar">
-                <div class="vram-seg-weights" style={{ width: `${weightsPct}%` }} title={`Weights: ${result.vram.weightsGb} GB`} />
-                <div class="vram-seg-kv" style={{ width: `${kvPct}%` }} title={`KV Cache: ${result.vram.kvCacheGb} GB`} />
-                <div class="vram-seg-ovh" style={{ width: `${ovhPct}%` }} title={`CUDA/Activation Overhead: ${result.vram.runtimeOverheadGb} GB`} />
-              </div>
-              <div class="vram-legend mono">
-                <span>Weights {result.vram.weightsGb}G</span>
-                <span>KV {result.vram.kvCacheGb}G</span>
-                <span>CUDA {result.vram.runtimeOverheadGb}G</span>
-              </div>
-            </div>
+            </details>
           </div>
         </aside>
 
-        {/* RIGHT WORKSPACE: Verdict + 3-Col Paradigm Comparator + Interactive SVG Curve + Sortable Live Table */}
+        {/* RIGHT WORKSPACE: Radical Epure Verdict + Compact 3-Col + Full Above-Fold Chart + Top 5 Table */}
         <div class="calc-workspace">
           <section class="panel" aria-label="Break-even verdict and chart">
-            {/* Verdict Banner with Quantified Contextual CTA */}
-            <div class={`verdict-card ${presetPulse ? 'pulse-flash' : ''}`}>
+            <div ref={verdictRef} class={`verdict-card ${presetPulse ? 'pulse-flash' : ''}`}>
               <div class="verdict-top">
-                <div style={{ flex: '1 1 360px', minWidth: 0 }}>
+                <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
                     <span class={`verdict-badge ${result.overallWinner}`}>
                       {result.overallWinner === 'dedicated'
                         ? 'DEDICATED GPU WINS'
                         : result.overallWinner === 'serverless'
-                        ? 'SERVERLESS GPU WINS'
-                        : 'PAY-PER-TOKEN API WINS'}
-                      {' · '}
-                      {result.winnerLabel}
+                        ? 'SERVERLESS WINS'
+                        : 'API WINS'}
                     </span>
                     {result.isCrossTierComparison && (
-                      <span
-                        class="badge badge-warn"
-                        title="Self-hosted model and selected API belong to different model families/tiers. Validate accuracy parity on your own evals."
-                      >
-                        Cross-tier cost comparison &middot; model quality differs
-                      </span>
+                      <span class="badge badge-warn">Cross-tier quality</span>
                     )}
                   </div>
-                  <h2 class="verdict-headline">{result.headlineSummary}</h2>
-                  <p class="verdict-sub">
-                    {result.subHeadline}
-                    {result.serverlessFlipMarginPct !== null && result.serverlessFlipNextLabel && (
-                      <span class="mono" style={{ color: 'var(--warn-text)', marginLeft: '6px' }}>
-                        (+{result.serverlessFlipMarginPct}% overhead flips to {result.serverlessFlipNextLabel})
+
+                  {/* Monumental Apple/Wise Verdict Number */}
+                  <div class="verdict-hero-row">
+                    <span class="verdict-big-num num">{fmtUsd(verdictCost)}/mo</span>
+                    {result.winningOffer && result.winningOffer.monthlySavingsVsApi > 0 ? (
+                      <span class="verdict-save-pill mono">
+                        Save {fmtUsd(result.winningOffer.monthlySavingsVsApi)}/mo (-
+                        {Math.abs(result.winningOffer.savingsPctVsApi).toFixed(0)}%)
                       </span>
+                    ) : (
+                      <span class="verdict-neutral-pill mono">Cheapest option</span>
                     )}
+                  </div>
+
+                  <p class="verdict-sub">
+                    <strong style={{ color: 'var(--text)' }}>{result.winnerLabel}</strong>
+                    {result.bestDedicated?.breakEvenDailyTokensM
+                      ? ` · Dedicated breaks even at ${result.bestDedicated.breakEvenDailyTokensM}M tok/d`
+                      : ''}
                   </p>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px', maxWidth: '100%' }}>
-                  <div class="action-bar">
-                    <a href="#calc-controls" class="btn btn-sm mobile-only-jump">
-                      Customize inputs &darr;
-                    </a>
-                    <button type="button" class="btn btn-sm" onClick={handleShareUrl}>
-                      {copiedState === 'url' ? 'Copied URL' : 'Share link'}
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-brief"
-                      onClick={() => setBriefOpen(true)}
-                      title="Export board-ready CFO Decision Brief (PDF Print + Markdown RFC + 3 Stress Shocks)"
-                    >
-                      Export CFO brief (PDF)
-                    </button>
-                  </div>
+                {/* Clean 1-Row Utility Actions */}
+                <div class="verdict-utils">
+                  <button type="button" class="btn btn-xs" onClick={handleCopySlackVerdict}>
+                    {copiedState === 'slack' ? 'Copied ✓' : 'Share'}
+                  </button>
+                  <button type="button" class="btn btn-xs btn-brief" onClick={() => setBriefOpen(true)}>
+                    CFO Brief
+                  </button>
+                  <button
+                    type="button"
+                    class={`btn btn-xs ${justPinned || pinnedRecord ? 'btn-pinned' : ''}`}
+                    onClick={handlePinStack}
+                    title="Pin this stack locally to track price drops on your next visit (0 PII)"
+                  >
+                    {justPinned ? 'Pinned ✓' : 'Pin'}
+                  </button>
                 </div>
               </div>
 
-              {/* Primary Quantified Outcome CTA Strip */}
-              {result.winningOffer && winnerOutbound && (() => {
-                const w = result.winningOffer;
-                const savingsPctAbs = Math.abs(w.savingsPctVsApi);
-                // Crisp emerald for >=20% savings on partner, clean monochrome Linear primary for 5-19% or neutral winner
-                const btnClass =
-                  savingsPctAbs >= 20 && !winnerIsNeutral
-                    ? 'btn btn-win'
-                    : savingsPctAbs >= 5 || winnerIsNeutral
-                    ? 'btn btn-primary'
-                    : 'btn';
-                const killSwitchText =
-                  result.serverlessFlipMarginPct !== null && result.serverlessFlipNextLabel
-                    ? `Flips to ${result.serverlessFlipNextLabel} at +${result.serverlessFlipMarginPct}% overhead`
-                    : w.breakEvenDailyTokensM
-                    ? `Flips to API below ${w.breakEvenDailyTokensM}M tok/d`
-                    : null;
-                const billingFrictionNote = getProviderFactualNote(w.offer.provider).shortPerk;
+              {/* Single Primary CTA + At Most 1 Clean Secondary Partner Link */}
+              <div class="verdict-cta-row">
+                {result.winningOffer && winnerOutbound ? (
+                  <a
+                    href={winnerOutbound.href}
+                    target="_blank"
+                    rel={winnerOutbound.rel}
+                    data-track-provider={result.winningOffer.offer.provider}
+                    data-track-placement={`${utmCampaignBase}_verdict`}
+                    data-track-item={result.winningOffer.offer.gpu_slug}
+                    class={`btn btn-cta-primary ${
+                      Math.abs(result.winningOffer.savingsPctVsApi) >= 20 && !winnerIsNeutral
+                        ? 'btn-win'
+                        : 'btn-primary'
+                    }`}
+                  >
+                    {`${buildCompactCtaLabel(result.winningOffer, winnerIsNeutral)}\u00A0→`}
+                  </a>
+                ) : (
+                  <a
+                    href={apiOutbound.href}
+                    target="_blank"
+                    rel={apiOutbound.rel}
+                    data-track-provider={apiTrackProvider}
+                    data-track-placement={`${utmCampaignBase}_verdict_api`}
+                    data-track-item={result.apiModel.model_slug}
+                    class="btn btn-primary btn-cta-primary"
+                  >
+                    {`Stay on ${result.apiModel.display_name}\u00A0→`}
+                  </a>
+                )}
 
-                return (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingTop: '2px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxWidth: '100%' }}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                        <a
-                          href={winnerOutbound.href}
-                          target="_blank"
-                          rel={winnerOutbound.rel}
-                          data-track-provider={w.offer.provider}
-                          data-track-placement={`${utmCampaignBase}_verdict`}
-                          data-track-item={w.offer.gpu_slug}
-                          class={`${btnClass} btn-cta-primary`}
-                        >
-                          {`${buildQuantifiedCtaLabel(w, winnerIsNeutral)}\u00A0→`}
-                        </a>
-                        {w.monthlySavingsVsApi > 0 && (
-                          <span class="mono" style={{ fontSize: '0.73rem', color: 'var(--win-text)', fontWeight: 600 }}>
-                            -{savingsPctAbs.toFixed(0)}% vs. API
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center' }}>
-                        <span>{billingFrictionNote}</span>
-                        {winnerOutbound.isAffiliate && (
-                          <>
-                            <span>&middot;</span>
-                            <span title={getInlineAffiliateDisclosure()}>referral link</span>
-                          </>
-                        )}
-                        {killSwitchText && (
-                          <>
-                            <span>&middot;</span>
-                            <span class="mono">{killSwitchText}</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
+                {secondaryPartnerEval && secondaryPartnerOutbound && (
+                  <a
+                    href={secondaryPartnerOutbound.href}
+                    target="_blank"
+                    rel={secondaryPartnerOutbound.rel}
+                    data-track-provider={secondaryPartnerEval.offer.provider}
+                    data-track-placement={`${utmCampaignBase}_verdict_partner`}
+                    data-track-item={secondaryPartnerEval.offer.gpu_slug}
+                    class="verdict-partner-alt mono"
+                  >
+                    {secondaryPartnerEval.offer.billing_mode === 'serverless_per_sec'
+                      ? `or ${secondaryPartnerEval.offer.provider_name} Serverless (${fmtUsd(secondaryPartnerEval.monthlyCost)}/mo)\u00A0→`
+                      : `or 1h test pod on ${secondaryPartnerEval.offer.provider_name} ($${(secondaryPartnerEval.tpSize * secondaryPartnerEval.offer.price_per_hour).toFixed(2)}/hr)\u00A0→`}
+                  </a>
+                )}
+              </div>
 
-              {/* Compact 1-Hour Verification + Unified Deploy Manifest Bar (vLLM | Docker | SkyPilot) */}
-              {result.verifyTestOffer && verifyOutbound && (
-                <div class="vllm-strip" style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0 }}>
-                    <span class="manifest-label mono">Deploy manifest:</span>
-                    <div class="manifest-seg" role="group" aria-label="Copy deployment manifest">
-                      <button
-                        type="button"
-                        class={`manifest-seg-btn ${copiedState === 'vllm' ? 'copied' : ''}`}
-                        onClick={handleCopyVllm}
-                        title={`Copy vLLM benchmark command for ${result.verifyTestOffer.tpSize}x ${result.verifyTestOffer.gpuSpec.shortName}`}
-                      >
-                        {copiedState === 'vllm' ? 'vLLM ✓' : 'vLLM'}
-                      </button>
-                      <button
-                        type="button"
-                        class={`manifest-seg-btn ${copiedState === 'docker' ? 'copied' : ''}`}
-                        onClick={() => handleCopyDeployYaml('docker')}
-                        title="Copy docker-compose.yml for this exact cluster"
-                      >
-                        {copiedState === 'docker' ? 'Docker ✓' : 'Docker'}
-                      </button>
-                      <button
-                        type="button"
-                        class={`manifest-seg-btn ${copiedState === 'skypilot' ? 'copied' : ''}`}
-                        onClick={() => handleCopyDeployYaml('skypilot')}
-                        title="Copy SkyPilot YAML for this exact cluster"
-                      >
-                        {copiedState === 'skypilot' ? 'SkyPilot ✓' : 'SkyPilot'}
-                      </button>
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%', minWidth: 0 }}>
-                    <a
-                      href={verifyOutbound.href}
-                      target="_blank"
-                      rel={verifyOutbound.rel}
-                      data-track-provider={result.verifyTestOffer.offer.provider}
-                      data-track-placement={`${utmCampaignBase}_verify_1hr`}
-                      data-track-item={result.verifyTestOffer.offer.gpu_slug}
-                      style={{ color: 'var(--win-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
-                    >
-                      1h test pod ({result.verifyTestOffer.offer.provider_name} &middot; $
-                      {(result.verifyTestOffer.tpSize * result.verifyTestOffer.offer.price_per_hour).toFixed(2)})&nbsp;&rarr;
-                    </a>
-                    {result.verifyPartnerOffer && verifyPartnerOutbound && (
-                      <a
-                        href={verifyPartnerOutbound.href}
-                        target="_blank"
-                        rel={verifyPartnerOutbound.rel}
-                        data-track-provider={result.verifyPartnerOffer.offer.provider}
-                        data-track-placement={`${utmCampaignBase}_verify_partner_1hr`}
-                        data-track-item={result.verifyPartnerOffer.offer.gpu_slug}
-                        class="btn btn-xs"
-                        style={{ whiteSpace: 'nowrap' }}
-                      >
-                        Spin up 1h test pod on {result.verifyPartnerOffer.offer.provider_name} ($
-                        {(result.verifyPartnerOffer.tpSize * result.verifyPartnerOffer.offer.price_per_hour).toFixed(2)} &middot; per-sec billing)&nbsp;&rarr;
-                      </a>
-                    )}
-                  </div>
+              {result.winningOffer && (
+                <div class="verdict-micro mono">
+                  {getProviderFactualNote(result.winningOffer.offer.provider).shortPerk}
+                  {winnerOutbound?.isAffiliate ? ' · referral link' : ''}
                 </div>
               )}
             </div>
 
-            {/* 3-COLUMN VISUAL PARADIGM COMPARATOR: API vs. Serverless GPU vs. Dedicated Pod */}
-            {(() => {
-              const triMax = Math.max(
-                1,
-                result.apiMonthlyCost,
-                result.bestServerless?.monthlyCost ?? 0,
-                result.bestDedicated?.monthlyCost ?? 0
-              );
-              const apiBarPct = Math.max(4, Math.min(100, (result.apiMonthlyCost / triMax) * 100));
-              const srvBarPct = result.bestServerless
-                ? Math.max(4, Math.min(100, (result.bestServerless.monthlyCost / triMax) * 100))
-                : 0;
-              const dedBarPct = result.bestDedicated
-                ? Math.max(4, Math.min(100, (result.bestDedicated.monthlyCost / triMax) * 100))
-                : 0;
-
-              return (
-            <div class="tri-compare-grid" role="region" aria-label="API vs Serverless GPU vs Dedicated Pod comparison">
-              {/* Column 1: Hosted API */}
+            {/* Ultra-Scannable 3-Column Summary (API vs Serverless vs Dedicated) */}
+            <div class="tri-compare-grid tri-compact" role="region" aria-label="3-way cost comparison">
               <div class={`tri-col ${result.overallWinner === 'api' ? 'winner-api' : ''}`}>
-                <div>
-                  <div class="tri-head">
-                    <span class="provider-row-head">
-                      <ParadigmIcon kind="api" />
-                      <span class="tri-title">1. Hosted LLM API</span>
-                    </span>
-                    {result.overallWinner === 'api' && <span class="badge badge-neutral" style={{ color: 'var(--api-text)', borderColor: 'var(--api-border)' }}>WINNER</span>}
-                  </div>
-                  <div class="kpi-val api" style={{ marginTop: '4px' }}>
-                    {fmtUsd(result.apiMonthlyCost)}/mo
-                  </div>
-                  <div class="tri-meter" aria-hidden="true">
-                    <div class="tri-meter-fill api" style={{ width: `${apiBarPct.toFixed(1)}%` }} />
-                  </div>
-                  <div class="kpi-meta mono" style={{ marginTop: '4px' }}>
-                    ${result.apiBlendedCostPer1M.toFixed(3)}/1M eff.
-                    {result.apiCacheSavingsMonthly > 1 ? ` · -${fmtUsd(result.apiCacheSavingsMonthly)} cache` : ''}
-                  </div>
-                  <div class="tri-rule" style={{ marginTop: '4px' }}>
-                    {result.apiModel.display_name}. Zero ops; wins at low spend or Flash pricing.
-                  </div>
-                </div>
-                <div class="tri-foot mono">
-                  <span style={{ color: 'var(--text-muted)' }}>
-                    {apiOutbound.isAffiliate ? 'Partner API' : 'Baseline'}
+                <div class="tri-head">
+                  <span class="provider-row-head">
+                    <ParadigmIcon kind="api" />
+                    <span class="tri-title">API</span>
                   </span>
+                  {result.overallWinner === 'api' && <span class="badge badge-neutral">Best</span>}
+                </div>
+                <div class="kpi-val api">{fmtUsd(result.apiMonthlyCost)}/mo</div>
+                <div class="tri-foot mono">
+                  <span class="tri-sub-trim">${result.apiBlendedCostPer1M.toFixed(2)}/1M</span>
                   <a
                     href={apiOutbound.href}
                     target="_blank"
@@ -1042,209 +1049,73 @@ export default function CalculatorApp({
                     data-track-provider={apiTrackProvider}
                     data-track-placement={`${utmCampaignBase}_tri_api`}
                     data-track-item={result.apiModel.model_slug}
-                    style={{ textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
+                    class="tri-link"
                   >
-                    {apiOutbound.ctaLabel}&nbsp;&rarr;
+                    Rate &rarr;
                   </a>
                 </div>
               </div>
 
-              {/* Column 2: Serverless GPU (Scale-to-Zero) */}
               <div class={`tri-col ${result.overallWinner === 'serverless' ? 'winner-serverless' : ''}`}>
-                <div>
-                  <div class="tri-head">
-                    <span class="provider-row-head">
-                      <ParadigmIcon kind="serverless" />
-                      <span class="tri-title">2. Serverless GPU</span>
-                    </span>
-                    {result.overallWinner === 'serverless' && <span class="badge badge-warn">WINNER</span>}
-                  </div>
-                  <div class="kpi-val warn" style={{ marginTop: '4px' }}>
-                    {result.bestServerless ? `${fmtUsd(result.bestServerless.monthlyCost)}/mo` : '—'}
-                  </div>
-                  {result.bestServerless && (
-                    <div class="tri-meter" aria-hidden="true">
-                      <div class="tri-meter-fill serverless" style={{ width: `${srvBarPct.toFixed(1)}%` }} />
-                    </div>
-                  )}
-                  <div class="kpi-meta mono" style={{ marginTop: '4px', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
-                    {result.bestServerless && <ProviderBadge provider={result.bestServerless.offer.provider} />}
-                    <span>
-                      {result.bestServerless
-                        ? `${formatFleetLabel(result.bestServerless)} · ${result.bestServerless.offer.provider_name} (${result.bestServerless.billedHoursPerMonth}h)`
-                        : 'None eligible'}
-                    </span>
-                  </div>
-                  {result.bestServerless &&
-                  bestPartnerServerless &&
-                  partnerServerlessOutbound &&
-                  result.bestServerless.offer.provider !== bestPartnerServerless.offer.provider ? (
-                    <div class="srv-compare-box">
-                      <div class="srv-compare-row mono">
-                        <span style={{ color: 'var(--text)' }}>
-                          <strong>#1 {result.bestServerless.offer.provider_name}</strong> ({fmtUsd(result.bestServerless.monthlyCost)}/mo)
-                        </span>
-                        <a
-                          href={bestServerlessOutbound?.href}
-                          target="_blank"
-                          rel={bestServerlessOutbound?.rel}
-                          data-track-provider={result.bestServerless.offer.provider}
-                          data-track-placement={`${utmCampaignBase}_tri_serverless_1`}
-                          data-track-item={result.bestServerless.offer.gpu_slug}
-                          style={{ color: 'var(--warn-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
-                        >
-                          Pricing&nbsp;&rarr;
-                        </a>
-                      </div>
-                      <div class="srv-compare-row srv-compare-partner mono">
-                        <span>
-                          <strong style={{ color: 'var(--text)' }}>
-                            #2 {bestPartnerServerless.offer.provider_name} Serverless
-                          </strong>{' '}
-                          ({fmtUsd(bestPartnerServerless.monthlyCost)}/mo &middot; +
-                          {fmtUsd(Math.max(0, bestPartnerServerless.monthlyCost - result.bestServerless.monthlyCost))}/mo)
-                        </span>
-                        <a
-                          href={partnerServerlessOutbound.href}
-                          target="_blank"
-                          rel={partnerServerlessOutbound.rel}
-                          data-track-provider={bestPartnerServerless.offer.provider}
-                          data-track-placement={`${utmCampaignBase}_tri_partner_serverless`}
-                          data-track-item={bestPartnerServerless.offer.gpu_slug}
-                          style={{ color: 'var(--win-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
-                        >
-                          Instant endpoint&nbsp;&rarr;
-                        </a>
-                      </div>
-                      <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>
-                        Billed per second &middot; no commitment &middot; {result.serverlessWarmFloorPct}% warm-tail floor
-                      </div>
-                    </div>
-                  ) : (
-                    <div class="tri-rule" style={{ marginTop: '4px' }}>
-                      {(() => {
-                        const srv = result.bestServerless;
-                        if (!srv) return 'No eligible serverless GPU fits this VRAM/TP requirement.';
-                        const warmNote = `${result.serverlessWarmFloorPct}% warm-tail floor.`;
-                        if (input.dailyTokensM === 0) {
-                          return `Scales to $0/mo at zero traffic (${warmNote})`;
-                        }
-                        const beatsApi = srv.monthlyCost < result.apiMonthlyCost;
-                        const beatsDed = !result.bestDedicated || srv.monthlyCost < result.bestDedicated.monthlyCost;
-                        if (beatsApi && beatsDed) {
-                          return `Beats both API and 24/7 pods here (${warmNote})`;
-                        }
-                        if (beatsDed && !beatsApi) {
-                          return `Beats 24/7 pods; API stays cheaper at this volume (${warmNote})`;
-                        }
-                        if (beatsApi && !beatsDed) {
-                          return `Beats API; 24/7 dedicated pods win at sustained load (${warmNote})`;
-                        }
-                        return `API and dedicated pods undercut serverless here (${warmNote})`;
-                      })()}
-                    </div>
-                  )}
+                <div class="tri-head">
+                  <span class="provider-row-head">
+                    <ParadigmIcon kind="serverless" />
+                    <span class="tri-title">Serverless</span>
+                  </span>
+                  {result.overallWinner === 'serverless' && <span class="badge badge-warn">Best</span>}
                 </div>
-                <div class="tri-foot">
-                  {result.bestServerless && bestServerlessOutbound ? (
-                    <>
-                      <a
-                        href={bestServerlessOutbound.href}
-                        target="_blank"
-                        rel={bestServerlessOutbound.rel}
-                        data-track-provider={result.bestServerless.offer.provider}
-                        data-track-placement={`${utmCampaignBase}_tri_serverless`}
-                        data-track-item={result.bestServerless.offer.gpu_slug}
-                        style={{ color: 'var(--warn-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
-                      >
-                        {result.bestServerless.offer.provider === 'modal'
-                          ? 'View Modal pricing'
-                          : `${result.bestServerless.offer.provider_name} Serverless ($${result.bestServerless.offer.price_per_hour.toFixed(2)}/hr)`}
-                        &nbsp;&rarr;
-                      </a>
-                      {bestPartnerServerless && partnerServerlessOutbound && result.bestServerless.offer.provider !== bestPartnerServerless.offer.provider && (
-                        <a
-                          href={partnerServerlessOutbound.href}
-                          target="_blank"
-                          rel={partnerServerlessOutbound.rel}
-                          data-track-provider={bestPartnerServerless.offer.provider}
-                          data-track-placement={`${utmCampaignBase}_tri_partner_serverless_foot`}
-                          data-track-item={bestPartnerServerless.offer.gpu_slug}
-                          style={{ color: 'var(--win-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
-                        >
-                          {bestPartnerServerless.offer.provider_name} Serverless&nbsp;&rarr;
-                        </a>
-                      )}
-                    </>
-                  ) : (
-                    <span class="mono" style={{ color: 'var(--text-muted)' }}>No serverless SKU</span>
+                <div class="kpi-val warn">{result.bestServerless ? `${fmtUsd(result.bestServerless.monthlyCost)}/mo` : '—'}</div>
+                <div class="tri-foot mono">
+                  <span class="tri-sub-trim">
+                    {result.bestServerless ? `${result.bestServerless.offer.provider_name} · ${result.bestServerless.gpuSpec.shortName}` : 'N/A'}
+                  </span>
+                  {result.bestServerless && bestServerlessOutbound && (
+                    <a
+                      href={bestServerlessOutbound.href}
+                      target="_blank"
+                      rel={bestServerlessOutbound.rel}
+                      data-track-provider={result.bestServerless.offer.provider}
+                      data-track-placement={`${utmCampaignBase}_tri_serverless`}
+                      data-track-item={result.bestServerless.offer.gpu_slug}
+                      class="tri-link"
+                    >
+                      {result.bestServerless.offer.provider === 'modal' ? 'Pricing' : 'Launch'} &rarr;
+                    </a>
                   )}
                 </div>
               </div>
 
-              {/* Column 3: Dedicated GPU Pod (24/7) */}
               <div class={`tri-col ${result.overallWinner === 'dedicated' ? 'winner-dedicated' : ''}`}>
-                <div>
-                  <div class="tri-head">
-                    <span class="provider-row-head">
-                      <ParadigmIcon kind="dedicated" />
-                      <span class="tri-title">3. Dedicated Pod</span>
-                    </span>
-                    {result.overallWinner === 'dedicated' && <span class="badge badge-win">WINNER</span>}
-                  </div>
-                  <div class="kpi-val win" style={{ marginTop: '4px' }}>
-                    {result.bestDedicated ? `${fmtUsd(result.bestDedicated.monthlyCost)}/mo` : '—'}
-                  </div>
-                  {result.bestDedicated && (
-                    <div class="tri-meter" aria-hidden="true">
-                      <div class="tri-meter-fill dedicated" style={{ width: `${dedBarPct.toFixed(1)}%` }} />
-                    </div>
-                  )}
-                  <div class="kpi-meta mono" style={{ marginTop: '4px', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
-                    {result.bestDedicated && <ProviderBadge provider={result.bestDedicated.offer.provider} />}
-                    <span>
-                      {result.bestDedicated
-                        ? `${formatFleetLabel(result.bestDedicated)} · ${result.bestDedicated.offer.provider_name} ($${(result.bestDedicated.totalGpus * result.bestDedicated.offer.price_per_hour).toFixed(2)}/hr)`
-                        : 'None eligible'}
-                    </span>
-                  </div>
-                  <div class="tri-rule" style={{ marginTop: '4px' }}>
-                    {result.bestDedicated?.breakEvenDailyTokensM
-                      ? `1st crossover vs. API at ${result.bestDedicated.breakEvenDailyTokensM}M tok/d. Lowest $/1M at >50% load.`
-                      : result.evaluations.length === 0
-                      ? 'Selected GPU exceeds single-node VRAM/TP cap.'
-                      : 'API cheaper across 1 replica; justify via data residency or custom LoRAs.'}
-                  </div>
+                <div class="tri-head">
+                  <span class="provider-row-head">
+                    <ParadigmIcon kind="dedicated" />
+                    <span class="tri-title">Dedicated</span>
+                  </span>
+                  {result.overallWinner === 'dedicated' && <span class="badge badge-win">Best</span>}
                 </div>
-                <div class="tri-foot">
-                  {result.bestDedicated && bestDedicatedOutbound ? (
-                    <>
-                      <a
-                        href={bestDedicatedOutbound.href}
-                        target="_blank"
-                        rel={bestDedicatedOutbound.rel}
-                        data-track-provider={result.bestDedicated.offer.provider}
-                        data-track-placement={`${utmCampaignBase}_tri_dedicated`}
-                        data-track-item={result.bestDedicated.offer.gpu_slug}
-                        style={{ color: 'var(--win-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
-                      >
-                        Launch on {result.bestDedicated.offer.provider_name} ($
-                        {(result.bestDedicated.totalGpus * result.bestDedicated.offer.price_per_hour).toFixed(2)}/hr)&nbsp;&rarr;
-                      </a>
-                      <span class="mono" style={{ color: 'var(--text-muted)' }}>
-                        ${result.bestDedicated.effectiveCostPer1MTokens.toFixed(3)}/1M
-                      </span>
-                    </>
-                  ) : (
-                    <span class="mono" style={{ color: 'var(--text-muted)' }}>Clear filter</span>
+                <div class="kpi-val win">{result.bestDedicated ? `${fmtUsd(result.bestDedicated.monthlyCost)}/mo` : '—'}</div>
+                <div class="tri-foot mono">
+                  <span class="tri-sub-trim">
+                    {result.bestDedicated ? `${result.bestDedicated.offer.provider_name} · ${formatFleetLabel(result.bestDedicated)}` : 'N/A'}
+                  </span>
+                  {result.bestDedicated && bestDedicatedOutbound && (
+                    <a
+                      href={bestDedicatedOutbound.href}
+                      target="_blank"
+                      rel={bestDedicatedOutbound.rel}
+                      data-track-provider={result.bestDedicated.offer.provider}
+                      data-track-placement={`${utmCampaignBase}_tri_dedicated`}
+                      data-track-item={result.bestDedicated.offer.gpu_slug}
+                      class="tri-link"
+                    >
+                      Launch &rarr;
+                    </a>
                   )}
                 </div>
               </div>
             </div>
-              );
-            })()}
 
-            {/* Interactive SVG 3-Zone Break-Even Chart with Cursor Tooltip & FinOps Stress-Test */}
+            {/* 3-Zone Break-Even SVG Curve (Visible Above Fold!) + Collapsed Stress-Test Drawer */}
             <BreakEvenChart
               result={result}
               stressSuite={stressSuite}
@@ -1253,67 +1124,98 @@ export default function CalculatorApp({
               onSimulateBatch={handleToggleSimulateBatch}
               isBatchSimulated={prevUtilBeforeBatch !== null}
             />
+
+            {/* Collapsed-by-default Deploy Manifest Drawer (vLLM / Docker / SkyPilot + 1h test pod) */}
+            {result.verifyTestOffer && verifyOutbound && (
+              <div style={{ padding: '0 14px 12px' }}>
+                <details class="chart-drawer">
+                  <summary class="chart-drawer-summary">
+                    <span class="mono" style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
+                      Deploy: vLLM &middot; Docker &middot; SkyPilot ({result.verifyTestOffer.tpSize}x {result.verifyTestOffer.gpuSpec.shortName})
+                    </span>
+                    <span class="drawer-caret mono" aria-hidden="true">&#9662;</span>
+                  </summary>
+                  <div class="vllm-strip" style={{ marginTop: '8px', fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
+                    <div class="manifest-seg" role="group" aria-label="Copy deployment manifest">
+                      <button type="button" class={`manifest-seg-btn ${copiedState === 'vllm' ? 'copied' : ''}`} onClick={handleCopyVllm}>
+                        {copiedState === 'vllm' ? 'vLLM ✓' : 'vLLM'}
+                      </button>
+                      <button type="button" class={`manifest-seg-btn ${copiedState === 'docker' ? 'copied' : ''}`} onClick={() => handleCopyDeployYaml('docker')}>
+                        {copiedState === 'docker' ? 'Docker ✓' : 'Docker'}
+                      </button>
+                      <button type="button" class={`manifest-seg-btn ${copiedState === 'skypilot' ? 'copied' : ''}`} onClick={() => handleCopyDeployYaml('skypilot')}>
+                        {copiedState === 'skypilot' ? 'SkyPilot ✓' : 'SkyPilot'}
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                      <a
+                        href={verifyOutbound.href}
+                        target="_blank"
+                        rel={verifyOutbound.rel}
+                        data-track-provider={result.verifyTestOffer.offer.provider}
+                        data-track-placement={`${utmCampaignBase}_verify_1hr`}
+                        data-track-item={result.verifyTestOffer.offer.gpu_slug}
+                        style={{ color: 'var(--win-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
+                      >
+                        1h test pod ({result.verifyTestOffer.offer.provider_name} &middot; $
+                        {(result.verifyTestOffer.tpSize * result.verifyTestOffer.offer.price_per_hour).toFixed(2)})&nbsp;&rarr;
+                      </a>
+                      {result.verifyPartnerOffer && verifyPartnerOutbound && (
+                        <a
+                          href={verifyPartnerOutbound.href}
+                          target="_blank"
+                          rel={verifyPartnerOutbound.rel}
+                          data-track-provider={result.verifyPartnerOffer.offer.provider}
+                          data-track-placement={`${utmCampaignBase}_verify_partner_1hr`}
+                          data-track-item={result.verifyPartnerOffer.offer.gpu_slug}
+                          class="btn btn-xs"
+                        >
+                          1h test pod on {result.verifyPartnerOffer.offer.provider_name} ($
+                          {(result.verifyPartnerOffer.tpSize * result.verifyPartnerOffer.offer.price_per_hour).toFixed(2)})&nbsp;&rarr;
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </details>
+              </div>
+            )}
           </section>
 
-          {/* Live Sortable Provider Comparison Table */}
+          {/* Live Sortable Provider Comparison Table (Top 5 by default + Expand All) */}
           <section class="panel" aria-label="Live cloud GPU price comparison table">
             <div class="table-toolbar">
               <div>
                 <h3 class="panel-title">
-                  Eligible Cloud GPU Options ({sortedRows.length} verified{result.excludedCount > 0 ? ` · ${result.excludedCount} excluded by VRAM/TP` : ''})
+                  Eligible Cloud GPUs ({sortedRows.length} verified{result.excludedCount > 0 ? ` · ${result.excludedCount} excluded` : ''})
                 </h3>
                 <div class="panel-sub">
-                  Sized for {result.vram.totalRequiredGb} GB VRAM ({input.quantization.toUpperCase()}) &amp; {input.utilizationPct}% peak duty cycle &middot; throughput values are roofline estimates
+                  {result.vram.totalRequiredGb} GB VRAM ({input.quantization.toUpperCase()}) &middot; {input.utilizationPct}% duty
                 </div>
               </div>
 
               <div class="filter-pills">
-                <button
-                  type="button"
-                  class={`preset-chip ${billingFilter === 'all' ? 'active' : ''}`}
-                  onClick={() => {
-                    setBillingFilter('all');
-                    setShowAllOffers(false);
-                  }}
-                >
+                <button type="button" class={`pill-btn ${billingFilter === 'all' ? 'active' : ''}`} onClick={() => setBillingFilter('all')}>
                   All ({result.evaluations.length})
                 </button>
-                <button
-                  type="button"
-                  class={`preset-chip ${billingFilter === 'dedicated_hourly' ? 'active' : ''}`}
-                  onClick={() => {
-                    setBillingFilter('dedicated_hourly');
-                    setShowAllOffers(false);
-                  }}
-                >
+                <button type="button" class={`pill-btn ${billingFilter === 'dedicated_hourly' ? 'active' : ''}`} onClick={() => setBillingFilter('dedicated_hourly')}>
                   Dedicated
                 </button>
-                <button
-                  type="button"
-                  class={`preset-chip ${billingFilter === 'serverless_per_sec' ? 'active' : ''}`}
-                  onClick={() => {
-                    setBillingFilter('serverless_per_sec');
-                    setShowAllOffers(false);
-                  }}
-                >
+                <button type="button" class={`pill-btn ${billingFilter === 'serverless_per_sec' ? 'active' : ''}`} onClick={() => setBillingFilter('serverless_per_sec')}>
                   Serverless
                 </button>
                 <span class="select-wrap select-wrap-compact">
                   <select
                     id="gpu-filter-select"
                     name="gpuFilter"
-                    aria-label="Filter by GPU model"
+                    aria-label="Filter by GPU accelerator"
                     class="select-input select-compact"
                     value={gpuFilter}
-                    onChange={(e) => {
-                      setGpuFilter((e.target as HTMLSelectElement).value as GpuSlug | 'all');
-                      setShowAllOffers(false);
-                    }}
+                    onChange={(e) => setGpuFilter((e.target as HTMLSelectElement).value as GpuSlug | 'all')}
                   >
                     <option value="all">All GPUs</option>
                     {GPU_LIST.map((g) => (
                       <option key={g.slug} value={g.slug}>
-                        {g.shortName} ({g.vramGb}GB)
+                        {g.shortName}
                       </option>
                     ))}
                   </select>
@@ -1323,20 +1225,18 @@ export default function CalculatorApp({
                   <select
                     id="mobile-sort-select"
                     name="mobileSort"
-                    aria-label="Sort offers"
+                    aria-label="Sort GPU offers"
                     class="select-input select-compact mobile-sort-select"
-                    value={`${sortField}:${sortAsc ? 'asc' : 'desc'}`}
+                    value={sortField}
                     onChange={(e) => {
-                      const [field, dir] = (e.target as HTMLSelectElement).value.split(':') as [SortField, 'asc' | 'desc'];
-                      setSortField(field);
-                      setSortAsc(dir === 'asc');
+                      setSortField((e.target as HTMLSelectElement).value as SortField);
+                      setSortAsc(true);
                     }}
                   >
-                    <option value="monthlyCost:asc">Sort: Monthly (Low &rarr; High)</option>
-                    <option value="monthlyCost:desc">Sort: Monthly (High &rarr; Low)</option>
-                    <option value="price_per_hour:asc">Sort: $/GPU-hr (Low &rarr; High)</option>
-                    <option value="effectiveCostPer1MTokens:asc">Sort: Eff. $/1M (Low &rarr; High)</option>
-                    <option value="breakEvenDailyTokensM:asc">Sort: Break-Even (Earliest)</option>
+                    <option value="monthlyCost">Sort: Monthly</option>
+                    <option value="price_per_hour">Sort: $/hr</option>
+                    <option value="effectiveCostPer1MTokens">Sort: $/1M</option>
+                    <option value="breakEvenDailyTokensM">Sort: Break-Even</option>
                   </select>
                   <SelectChevron />
                 </span>
@@ -1344,26 +1244,18 @@ export default function CalculatorApp({
             </div>
 
             {sortedRows.length === 0 ? (
-              <div class="panel-pad" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>
-                  No eligible GPU topology matches this filter ({result.vram.totalRequiredGb} GB VRAM required)
-                </div>
-                <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  {result.excludedReason ??
-                    'This hardware filter cannot host the selected model within verified single-node tensor-parallel limits.'}
-                </p>
-                <div class="action-bar">
-                  {gpuFilter !== 'all' && (
-                    <button type="button" class="btn btn-primary btn-sm" onClick={() => setGpuFilter('all')}>
+              <div class="panel-pad" style={{ color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
+                <strong style={{ color: 'var(--text)', display: 'block', marginBottom: '4px' }}>
+                  No eligible GPU fits {result.model.name} ({result.vram.totalRequiredGb} GB VRAM) under this filter.
+                </strong>
+                <span>{result.excludedReason ?? 'Switch to INT4 or select All GPUs.'}</span>
+                {gpuFilter !== 'all' && (
+                  <div style={{ marginTop: '10px' }}>
+                    <button type="button" class="btn btn-sm btn-primary" onClick={() => setGpuFilter('all')}>
                       Show all eligible GPUs
                     </button>
-                  )}
-                  {input.quantization !== 'int4' && (
-                    <button type="button" class="btn btn-sm" onClick={() => updateField('quantization', 'int4')}>
-                      Try INT4 quantization
-                    </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div class="table-wrap">
@@ -1371,25 +1263,17 @@ export default function CalculatorApp({
                   <thead>
                     <tr>
                       <th>Provider &amp; GPU</th>
-                      <th class="num-col sortable" onClick={() => toggleSort('price_per_hour')}>
-                        $/GPU-hr {sortField === 'price_per_hour' ? (sortAsc ? '↑' : '↓') : ''}
-                      </th>
-                      <th class="num-col">Cluster / Est. Speed</th>
-                      <th class="num-col sortable" onClick={() => toggleSort('monthlyCost')}>
-                        Est. Monthly {sortField === 'monthlyCost' ? (sortAsc ? '↑' : '↓') : ''}
-                      </th>
-                      <th class="num-col sortable" onClick={() => toggleSort('effectiveCostPer1MTokens')}>
-                        Eff. $/1M {sortField === 'effectiveCostPer1MTokens' ? (sortAsc ? '↑' : '↓') : ''}
-                      </th>
-                      <th class="num-col sortable" onClick={() => toggleSort('breakEvenDailyTokensM')}>
-                        Break-Even {sortField === 'breakEvenDailyTokensM' ? (sortAsc ? '↑' : '↓') : ''}
-                      </th>
+                      <th class="num-col"><button type="button" class="sort-btn" onClick={() => toggleSort('price_per_hour')}>$/hr</button></th>
+                      <th class="num-col">Cluster</th>
+                      <th class="num-col"><button type="button" class="sort-btn" onClick={() => toggleSort('monthlyCost')}>Monthly</button></th>
+                      <th class="num-col"><button type="button" class="sort-btn" onClick={() => toggleSort('effectiveCostPer1MTokens')}>Eff. $/1M</button></th>
+                      <th class="num-col"><button type="button" class="sort-btn" onClick={() => toggleSort('breakEvenDailyTokensM')}>Break-Even</button></th>
                       <th class="num-col">vs. API</th>
                       <th class="num-col">Action</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(showAllOffers ? sortedRows : sortedRows.slice(0, 10)).map((row: OfferEvaluation) => {
+                    {visibleTableRows.map((row) => {
                       const link = buildProviderOutboundLink(
                         row.offer.provider,
                         `${utmCampaignBase}_table`,
@@ -1400,8 +1284,6 @@ export default function CalculatorApp({
                       const deltaBarPct = Math.max(8, Math.min(100, Math.abs(row.savingsPctVsApi)));
                       const isCached = Boolean(row.offer.is_cached_fallback);
                       const isStale = !isCached && isOlderThanHours(row.offer.last_verified_utc, nowMs, 72);
-                      const isThinMarket =
-                        typeof row.offer.sample_size === 'number' && row.offer.sample_size < 5;
 
                       return (
                         <tr key={row.offer.id} class={row.isBestValue ? 'row-best' : ''}>
@@ -1414,12 +1296,7 @@ export default function CalculatorApp({
                                 </span>
                                 <GpuChipBadge gpuSlug={row.offer.gpu_slug} compact />
                                 {row.isBestValue && <span class="badge badge-win">Best Value</span>}
-                                {!row.isBestValue && row.isBestServerless && (
-                                  <span class="badge badge-warn">Best Serverless</span>
-                                )}
-                                {isThinMarket && (
-                                  <span class="badge badge-neutral">Thin market (n={row.offer.sample_size})</span>
-                                )}
+                                {!row.isBestValue && row.isBestServerless && <span class="badge badge-warn">Best Serverless</span>}
                               </span>
                               <span class="provider-tier">
                                 {row.offer.tier} &middot;{' '}
@@ -1427,34 +1304,23 @@ export default function CalculatorApp({
                                   href={row.offer.source_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  style={{
-                                    textDecoration: 'underline',
-                                    textUnderlineOffset: '2px',
-                                    color: isCached || isStale ? 'var(--warn-text)' : undefined,
-                                  }}
+                                  style={{ textDecoration: 'underline', textUnderlineOffset: '2px', color: isCached || isStale ? 'var(--warn-text)' : undefined }}
                                 >
                                   {isCached
                                     ? `Cached (${fmtShortDate(row.offer.last_verified_utc)})`
-                                    : isStale
-                                    ? `${row.offer.source_type === 'live_api' ? 'Stale API' : 'Verified'} (${fmtShortDate(row.offer.last_verified_utc)})`
                                     : row.offer.source_type === 'live_api'
                                     ? `Live API (${fmtShortDate(row.offer.last_verified_utc)})`
-                                    : `Verified List (${fmtShortDate(row.offer.last_verified_utc)})`}
+                                    : `Verified (${fmtShortDate(row.offer.last_verified_utc)})`}
                                 </a>
-                                {row.warning ? ` · ${row.warning}` : ''}
                               </span>
                             </div>
                           </td>
-                          <td class="num-col" data-label="$/GPU-hr">${row.offer.price_per_hour.toFixed(2)}</td>
-                          <td class="num-col" data-label="Cluster / Est. Speed">
-                            <div>
-                              {row.totalGpus}x ({row.totalGpus * row.offer.vram_gb}GB)
-                            </div>
-                            <div class="provider-tier">
-                              ~{row.replicaOutputTokSec.toLocaleString('en-US')} est. tok/s
-                            </div>
+                          <td class="num-col" data-label="$/hr">${row.offer.price_per_hour.toFixed(2)}</td>
+                          <td class="num-col" data-label="Cluster">
+                            <div>{row.totalGpus}x ({row.totalGpus * row.offer.vram_gb}GB)</div>
+                            <div class="provider-tier">~{row.replicaOutputTokSec.toLocaleString('en-US')} tok/s</div>
                           </td>
-                          <td class="num-col" data-label="Est. Monthly" style={{ fontWeight: 600 }}>
+                          <td class="num-col" data-label="Monthly" style={{ fontWeight: 600 }}>
                             {fmtUsd(row.monthlyCost)}
                             <div class="provider-tier">{row.billedHoursPerMonth}h/mo</div>
                           </td>
@@ -1476,10 +1342,7 @@ export default function CalculatorApp({
                                   {saves ? `-${Math.abs(row.savingsPctVsApi).toFixed(0)}%` : `+${Math.abs(row.savingsPctVsApi).toFixed(0)}%`}
                                 </div>
                                 <div class="row-meter" aria-hidden="true">
-                                  <div
-                                    class={`row-meter-fill ${saves ? 'save' : 'cost'}`}
-                                    style={{ width: `${deltaBarPct.toFixed(0)}%` }}
-                                  />
+                                  <div class={`row-meter-fill ${saves ? 'save' : 'cost'}`} style={{ width: `${deltaBarPct.toFixed(0)}%` }} />
                                 </div>
                               </span>
                             ) : (
@@ -1514,31 +1377,20 @@ export default function CalculatorApp({
               </div>
             )}
 
-            {sortedRows.length > 10 && (
+            {sortedRows.length > 5 && (
               <div class="table-expand-bar">
-                <span class="mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                  Showing {showAllOffers ? sortedRows.length : 10} of {sortedRows.length} verified offers
+                <span class="mono" style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                  Showing {showAllOffers ? sortedRows.length : 5} of {sortedRows.length} verified offers
                 </span>
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  aria-expanded={showAllOffers}
-                  onClick={() => setShowAllOffers((prev) => !prev)}
-                >
-                  {showAllOffers ? 'Show top 10 offers' : `Show all ${sortedRows.length} offers`}
+                <button type="button" class="btn btn-sm" aria-expanded={showAllOffers} onClick={() => setShowAllOffers((prev) => !prev)}>
+                  {showAllOffers ? 'Show top 5' : `Show all ${sortedRows.length} offers`}
                 </button>
               </div>
             )}
 
             <div class="disclosure-inline">
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                <button type="button" class="btn btn-sm" onClick={handleCopyMarkdown}>
-                  {copiedState === 'md' ? 'Copied Markdown Report!' : 'Copy Markdown Report (RFC / Jira / Slack)'}
-                </button>
-                <span style={{ fontSize: '0.72rem' }}>{getDisclosureText()}</span>
-              </div>
+              <span style={{ fontSize: '0.72rem' }}>{getDisclosureText()}</span>
               <span class="mono">
-                Snapshot UTC: {prices.generated_at_utc.replace('T', ' ').replace('Z', ' UTC')} &middot;{' '}
                 <a href="/api/prices.json">JSON API</a> &middot; <a href="/methodology">Formulas</a>
               </span>
             </div>
@@ -1548,39 +1400,39 @@ export default function CalculatorApp({
 
       <div class="calc-compliance-line">
         <span>
-          Published by Hamza Qaissi — EI (IntelliaCore), SIREN <span class="mono">943 851 030</span> &middot; FTC / EU affiliate transparency &middot; 0 PII stored
+          Hamza Qaissi — EI (IntelliaCore), SIREN <span class="mono">943 851 030</span> &middot; FTC / EU affiliate disclosure &middot; 0 PII
         </span>
         <span class="mono">
-          <a href="/methodology">Methodology</a> &middot; <a href="/legal">Legal Notice</a>
+          <a href="/methodology">Methodology</a> &middot; <a href="/legal">Legal</a>
         </span>
       </div>
 
-      {/* Compact Sticky Bottom Verdict Bar on Mobile (<= 900px) */}
-      <div class="mobile-sticky-verdict" role="region" aria-label="Live verdict summary">
+      {/* Mobile Sticky Verdict Bar — Appears ONLY after bottom of inline verdict exits viewport top (0 overlap, inert when hidden!) */}
+      <div
+        class={`mobile-sticky-verdict ${showMobileSticky ? 'is-visible' : ''}`}
+        role="region"
+        aria-label="Live verdict summary"
+        aria-hidden={!showMobileSticky}
+      >
         <div class="mobile-sticky-info">
           <span class="mobile-sticky-winner">
             {result.winningOffer ? result.winnerLabel : `${result.apiModel.display_name} API`}
           </span>
           <span class="mobile-sticky-meta mono">
-            {result.winningOffer ? (
-              <>
-                <strong>{fmtUsd(result.winningOffer.monthlyCost)}/mo</strong>
-                {result.winningOffer.monthlySavingsVsApi > 0 && (
-                  <span style={{ color: 'var(--win-text)', marginLeft: '6px' }}>
-                    -{fmtUsd(result.winningOffer.monthlySavingsVsApi)} (-{Math.abs(result.winningOffer.savingsPctVsApi).toFixed(0)}%)
-                  </span>
-                )}
-              </>
-            ) : (
-              <strong>{fmtUsd(result.apiMonthlyCost)}/mo · API wins</strong>
+            <strong>{fmtUsd(verdictCost)}/mo</strong>
+            {result.winningOffer && result.winningOffer.monthlySavingsVsApi > 0 && (
+              <span style={{ color: 'var(--win-text)', marginLeft: '6px' }}>
+                -{Math.abs(result.winningOffer.savingsPctVsApi).toFixed(0)}%
+              </span>
             )}
           </span>
         </div>
-        {result.winningOffer && winnerOutbound ? (
+        {result.winningOffer && mobileStickyOutbound ? (
           <a
-            href={winnerOutbound.href}
+            href={mobileStickyOutbound.href}
             target="_blank"
-            rel={winnerOutbound.rel}
+            rel={mobileStickyOutbound.rel}
+            tabIndex={showMobileSticky ? undefined : -1}
             data-track-provider={result.winningOffer.offer.provider}
             data-track-placement={`${utmCampaignBase}_mobile_sticky`}
             data-track-item={result.winningOffer.offer.gpu_slug}
@@ -1592,23 +1444,23 @@ export default function CalculatorApp({
               : `Launch ${result.winningOffer.offer.provider_name}\u00A0→`}
           </a>
         ) : (
-          <a href="#calc-controls" class="btn btn-sm btn-primary" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-            Tune inputs&nbsp;&uarr;
+          <a
+            href="#calc-controls"
+            tabIndex={showMobileSticky ? undefined : -1}
+            class="btn btn-sm btn-primary"
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+          >
+            Tune&nbsp;&uarr;
           </a>
         )}
       </div>
 
-      {/* Executive FinOps Decision Card Modal (RFC Markdown + Permalink + 1-Page Print PDF) */}
       <FinOpsBriefModal
         open={briefOpen}
         onClose={() => setBriefOpen(false)}
         result={result}
         stressSuite={stressSuite}
-        shareUrl={
-          typeof window !== 'undefined'
-            ? `${window.location.origin}${window.location.pathname}?${encodeStateToQuery({ ...input, preferredGpuSlug: gpuFilter })}`
-            : `https://gpubreakeven.dev/?${encodeStateToQuery({ ...input, preferredGpuSlug: gpuFilter })}`
-        }
+        shareUrl={buildShareUrl()}
         generatedAtUtc={prices.generated_at_utc}
         winnerOutbound={winnerOutbound}
         copiedState={copiedState}

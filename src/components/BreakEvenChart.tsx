@@ -61,8 +61,8 @@ export default function BreakEvenChart({
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const width = 720;
-  const height = 208;
-  const pad = { top: 26, right: 16, bottom: 26, left: 56 };
+  const height = 200;
+  const pad = { top: 26, right: 16, bottom: 24, left: 54 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -112,7 +112,6 @@ export default function BreakEvenChart({
       return { line, area };
     };
 
-    // Compute exact 3-zone economic regime bands across X-axis (API vs Serverless vs Dedicated)
     const bands: RegimeBand[] = [];
     for (let i = 0; i < pts.length - 1; i++) {
       const p0 = pts[i];
@@ -147,7 +146,6 @@ export default function BreakEvenChart({
     const srvBuilt = buildLine((p) => p.bestServerlessMonthly);
 
     return {
-      maxY: niceMaxY,
       yTicks: yTickArr,
       xTicks: xTickArr,
       apiPath: apiBuilt.line,
@@ -185,7 +183,6 @@ export default function BreakEvenChart({
     setHoverIdx(Math.max(0, Math.min(result.chartPoints.length - 1, idx)));
   };
 
-  // Compute floating cursor tooltip metadata + safe left/right positioning inside chart box
   const tooltipMeta = useMemo(() => {
     if (!activePoint) return null;
     const xPx = xForVol(activePoint.dailyTokensM);
@@ -223,49 +220,24 @@ export default function BreakEvenChart({
   return (
     <div class="chart-wrap">
       <div class="chart-head">
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <div class="panel-title">3-Zone Economics: Monthly Spend vs. Daily Volume</div>
-            {onSimulateBatch && (
-              <button
-                type="button"
-                class={`chart-sim-pill mono ${isBatchSimulated ? 'active' : ''}`}
-                onClick={onSimulateBatch}
-                title="Toggle 90% sustained 24/7 duty cycle to see Dedicated GPU beat Serverless & API"
-              >
-                {isBatchSimulated ? 'Reset duty cycle' : 'Simulate 90% batch'}
-              </button>
-            )}
-          </div>
-          <div class="panel-sub">
-            {activePoint ? (
-              <span class="mono">
-                Inspecting {activePoint.dailyTokensM}M tok/day &middot; API {fmtUsdFull(activePoint.apiMonthly)}/mo
-                {activePoint.bestServerlessMonthly !== null
-                  ? ` · Serverless ${fmtUsdFull(activePoint.bestServerlessMonthly)}/mo`
-                  : ''}
-                {activePoint.bestDedicatedMonthly !== null
-                  ? ` · Dedicated ${fmtUsdFull(activePoint.bestDedicatedMonthly)}/mo`
-                  : ''}
-              </span>
-            ) : (
-              <span>Estimated lowest cost among the displayed offers &middot; hover or tap curve for exact monthly delta.</span>
-            )}
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div class="panel-title">Monthly Spend vs. Daily Volume</div>
+          {onSimulateBatch && (
+            <button
+              type="button"
+              class={`chart-sim-pill mono ${isBatchSimulated ? 'active' : ''}`}
+              onClick={onSimulateBatch}
+              title="Toggle 90% sustained 24/7 duty cycle"
+            >
+              {isBatchSimulated ? 'Reset duty' : '90% batch'}
+            </button>
+          )}
         </div>
         <div class="chart-legend">
           <span class="legend-item">
             <span class="legend-swatch" style={{ background: 'var(--api)' }} />
-            <span>{result.apiModel.display_name} API</span>
+            <span>API</span>
           </span>
-          {result.bestDedicated && (
-            <span class="legend-item">
-              <span class="legend-swatch" style={{ background: 'var(--win)' }} />
-              <span>
-                {result.bestDedicated.offer.provider_name} {result.bestDedicated.gpuSpec.shortName}
-              </span>
-            </span>
-          )}
           {result.bestServerless && (
             <span class="legend-item">
               <span
@@ -276,7 +248,13 @@ export default function BreakEvenChart({
                   height: '0px',
                 }}
               />
-              <span>{result.bestServerless.offer.provider_name} Serverless ({result.serverlessWarmFloorPct}% warm)</span>
+              <span>Serverless</span>
+            </span>
+          )}
+          {result.bestDedicated && (
+            <span class="legend-item">
+              <span class="legend-swatch" style={{ background: 'var(--win)' }} />
+              <span>Dedicated ({result.bestDedicated.gpuSpec.shortName})</span>
             </span>
           )}
         </div>
@@ -287,7 +265,7 @@ export default function BreakEvenChart({
           viewBox={`0 0 ${width} ${height}`}
           class="chart-svg"
           role="img"
-          aria-label={`Break-even curve comparing ${result.apiModel.display_name} API against self-hosted cloud GPUs across 3 cost regimes`}
+          aria-label={`Break-even curve comparing ${result.apiModel.display_name} API against displayed cloud GPUs`}
           onMouseMove={(e) => handlePointer(e.clientX, e.currentTarget.getBoundingClientRect())}
           onMouseLeave={() => setHoverIdx(null)}
           onTouchMove={(e) => {
@@ -298,38 +276,24 @@ export default function BreakEvenChart({
         >
           <defs>
             <linearGradient id="be-grad-api" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--api)" stop-opacity="0.13" />
+              <stop offset="0%" stop-color="var(--api)" stop-opacity="0.12" />
               <stop offset="100%" stop-color="var(--api)" stop-opacity="0" />
             </linearGradient>
             <linearGradient id="be-grad-ded" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--win)" stop-opacity="0.15" />
+              <stop offset="0%" stop-color="var(--win)" stop-opacity="0.14" />
               <stop offset="100%" stop-color="var(--win)" stop-opacity="0" />
             </linearGradient>
           </defs>
 
-          {/* True 3-Zone Winning Regime Shading + Top 3px Regime Ribbon */}
+          {/* 3-Zone Lowest-Cost Regime Shading + Top 3px Ribbon */}
           {regimeBands.map((band, idx) => {
             const w = Math.max(0, band.x2 - band.x1);
             const col = REGIME_COLOR[band.kind];
-            const showZoneLabel = w >= 72;
+            const showZoneLabel = w >= 80;
             return (
               <g key={`${band.kind}-${idx}`} pointer-events="none">
-                <rect
-                  x={band.x1}
-                  y={pad.top}
-                  width={w}
-                  height={plotH}
-                  fill={col}
-                  opacity="0.04"
-                />
-                <rect
-                  x={band.x1}
-                  y={pad.top}
-                  width={w}
-                  height="3"
-                  fill={col}
-                  opacity="0.72"
-                />
+                <rect x={band.x1} y={pad.top} width={w} height={plotH} fill={col} opacity="0.035" />
+                <rect x={band.x1} y={pad.top} width={w} height="3" fill={col} opacity="0.72" />
                 {showZoneLabel && (
                   <text
                     x={band.x1 + w / 2}
@@ -341,59 +305,36 @@ export default function BreakEvenChart({
                     font-family="var(--font-mono)"
                     opacity="0.78"
                   >
-                    {REGIME_SHORT[band.kind]} zone
+                    {REGIME_SHORT[band.kind]}
                   </text>
                 )}
               </g>
             );
           })}
 
-          {/* Horizontal gridlines + Y labels */}
           {yTicks.map((val, i) => {
             const y = yForCost(val);
             return (
               <g key={i}>
-                <line
-                  x1={pad.left}
-                  x2={width - pad.right}
-                  y1={y}
-                  y2={y}
-                  stroke="var(--chart-grid)"
-                  stroke-width="1"
-                />
-                <text
-                  x={pad.left - 8}
-                  y={y + 4}
-                  text-anchor="end"
-                  fill="var(--text-muted)"
-                  font-size="11"
-                  font-family="var(--font-mono)"
-                >
+                <line x1={pad.left} x2={width - pad.right} y1={y} y2={y} stroke="var(--chart-grid)" stroke-width="1" />
+                <text x={pad.left - 8} y={y + 4} text-anchor="end" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)">
                   {fmtUsd(val)}
                 </text>
               </g>
             );
           })}
 
-          {/* X axis ticks */}
           {xTicks.map((val, i) => {
             const x = xForVol(val);
             return (
               <g key={i}>
-                <line
-                  x1={x}
-                  x2={x}
-                  y1={pad.top + plotH}
-                  y2={pad.top + plotH + 5}
-                  stroke="var(--border-strong)"
-                  stroke-width="1"
-                />
+                <line x1={x} x2={x} y1={pad.top + plotH} y2={pad.top + plotH + 4} stroke="var(--border-strong)" stroke-width="1" />
                 <text
                   x={x}
-                  y={height - 10}
+                  y={height - 8}
                   text-anchor={i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}
                   fill="var(--text-muted)"
-                  font-size="11"
+                  font-size="10.5"
                   font-family="var(--font-mono)"
                 >
                   {val}M/d
@@ -402,19 +343,9 @@ export default function BreakEvenChart({
             );
           })}
 
-          {/* Break-even vertical guide */}
           {beX !== null && beY !== null && beVol !== null && (
             <g>
-              <line
-                x1={beX}
-                x2={beX}
-                y1={pad.top}
-                y2={pad.top + plotH}
-                stroke="var(--win)"
-                stroke-width="1"
-                stroke-dasharray="3 3"
-                opacity="0.75"
-              />
+              <line x1={beX} x2={beX} y1={pad.top} y2={pad.top + plotH} stroke="var(--win)" stroke-width="1" stroke-dasharray="3 3" opacity="0.75" />
               <circle cx={beX} cy={beY} r="4.5" fill="var(--win)" stroke="var(--surface)" stroke-width="2" />
               <rect
                 x={Math.min(width - pad.right - 134, Math.max(pad.left + 4, beX - 66))}
@@ -440,121 +371,38 @@ export default function BreakEvenChart({
             </g>
           )}
 
-          {/* Subtle area fills & Curves */}
           {apiArea && <path d={apiArea} fill="url(#be-grad-api)" pointer-events="none" />}
           {dedArea && <path d={dedArea} fill="url(#be-grad-ded)" pointer-events="none" />}
-          {srvPath && (
-            <path
-              d={srvPath}
-              fill="none"
-              stroke="var(--warn)"
-              stroke-width="1.9"
-              stroke-dasharray="5 4"
-              stroke-linejoin="round"
-            />
-          )}
-          {dedPath && (
-            <path
-              d={dedPath}
-              fill="none"
-              stroke="var(--win)"
-              stroke-width="2.3"
-              stroke-linejoin="round"
-            />
-          )}
-          {apiPath && (
-            <path
-              d={apiPath}
-              fill="none"
-              stroke="var(--api)"
-              stroke-width="2.3"
-              stroke-linejoin="round"
-            />
-          )}
+          {srvPath && <path d={srvPath} fill="none" stroke="var(--warn)" stroke-width="1.9" stroke-dasharray="5 4" stroke-linejoin="round" />}
+          {dedPath && <path d={dedPath} fill="none" stroke="var(--win)" stroke-width="2.3" stroke-linejoin="round" />}
+          {apiPath && <path d={apiPath} fill="none" stroke="var(--api)" stroke-width="2.3" stroke-linejoin="round" />}
 
-          {/* Current volume indicator */}
           {result.input.dailyTokensM > 0 && result.input.dailyTokensM <= result.chartMaxDailyM && (
             <g>
-              <line
-                x1={currentX}
-                x2={currentX}
-                y1={pad.top}
-                y2={pad.top + plotH}
-                stroke="var(--text-muted)"
-                stroke-width="1"
-                stroke-dasharray="2 3"
-                opacity="0.65"
-              />
-              <circle
-                cx={currentX}
-                cy={currentApiY}
-                r="4"
-                fill="var(--api)"
-                stroke="var(--surface)"
-                stroke-width="1.5"
-              />
+              <line x1={currentX} x2={currentX} y1={pad.top} y2={pad.top + plotH} stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="2 3" opacity="0.65" />
+              <circle cx={currentX} cy={currentApiY} r="4" fill="var(--api)" stroke="var(--surface)" stroke-width="1.5" />
               {result.bestDedicated && (
-                <circle
-                  cx={currentX}
-                  cy={yForCost(result.bestDedicated.monthlyCost)}
-                  r="4"
-                  fill="var(--win)"
-                  stroke="var(--surface)"
-                  stroke-width="1.5"
-                />
+                <circle cx={currentX} cy={yForCost(result.bestDedicated.monthlyCost)} r="4" fill="var(--win)" stroke="var(--surface)" stroke-width="1.5" />
               )}
             </g>
           )}
 
-          {/* Hover crosshair */}
           {activePoint && (
             <g pointer-events="none">
-              <line
-                x1={xForVol(activePoint.dailyTokensM)}
-                x2={xForVol(activePoint.dailyTokensM)}
-                y1={pad.top}
-                y2={pad.top + plotH}
-                stroke="var(--text)"
-                stroke-width="1"
-                opacity="0.35"
-              />
-              <circle
-                cx={xForVol(activePoint.dailyTokensM)}
-                cy={yForCost(activePoint.apiMonthly)}
-                r="4.5"
-                fill="var(--api)"
-              />
+              <line x1={xForVol(activePoint.dailyTokensM)} x2={xForVol(activePoint.dailyTokensM)} y1={pad.top} y2={pad.top + plotH} stroke="var(--text)" stroke-width="1" opacity="0.35" />
+              <circle cx={xForVol(activePoint.dailyTokensM)} cy={yForCost(activePoint.apiMonthly)} r="4.5" fill="var(--api)" />
               {activePoint.bestDedicatedMonthly !== null && (
-                <circle
-                  cx={xForVol(activePoint.dailyTokensM)}
-                  cy={yForCost(activePoint.bestDedicatedMonthly)}
-                  r="4.5"
-                  fill="var(--win)"
-                />
+                <circle cx={xForVol(activePoint.dailyTokensM)} cy={yForCost(activePoint.bestDedicatedMonthly)} r="4.5" fill="var(--win)" />
               )}
               {activePoint.bestServerlessMonthly !== null && (
-                <circle
-                  cx={xForVol(activePoint.dailyTokensM)}
-                  cy={yForCost(activePoint.bestServerlessMonthly)}
-                  r="4"
-                  fill="var(--warn)"
-                />
+                <circle cx={xForVol(activePoint.dailyTokensM)} cy={yForCost(activePoint.bestServerlessMonthly)} r="4" fill="var(--warn)" />
               )}
             </g>
           )}
 
-          {/* Invisible hit target */}
-          <rect
-            x={pad.left}
-            y={pad.top}
-            width={plotW}
-            height={plotH}
-            fill="transparent"
-            style={{ cursor: 'crosshair' }}
-          />
+          <rect x={pad.left} y={pad.top} width={plotW} height={plotH} fill="transparent" style={{ cursor: 'crosshair' }} />
         </svg>
 
-        {/* Cursor-following floating tooltip */}
         {activePoint && tooltipMeta && (
           <div
             class="chart-tooltip mono"
@@ -584,19 +432,17 @@ export default function BreakEvenChart({
                 <strong>{fmtUsdFull(activePoint.bestDedicatedMonthly)}/mo</strong>
               </div>
             )}
-            <div class={`chart-tooltip-verdict tone-${tooltipMeta.verdictTone}`}>
-              {tooltipMeta.verdictText}
-            </div>
+            <div class={`chart-tooltip-verdict tone-${tooltipMeta.verdictTone}`}>{tooltipMeta.verdictText}</div>
           </div>
         )}
       </div>
 
-      {/* FinOps Stress-Test Strip: Instant 4-Scenario Robustness Matrix */}
+      {/* Collapsed-by-default Stress-Test Drawer (Zero Screen-1 Clutter, Full FinOps Power on Click) */}
       {stressSuite && (
-        <div class="stress-strip" role="region" aria-label="FinOps stress-test scenarios">
-          <div class="stress-strip-head">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span class="stress-title mono">BASELINE + 3 STRESS SHOCKS</span>
+        <details class="chart-drawer" open={activeStressId !== 'baseline'}>
+          <summary class="chart-drawer-summary">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span class="stress-title mono">STRESS-TEST</span>
               <span
                 class={`badge ${
                   stressSuite.robustnessCount === stressSuite.totalScenarios
@@ -606,14 +452,12 @@ export default function BreakEvenChart({
                     : 'badge-neutral'
                 }`}
               >
-                {stressSuite.robustnessCount}/{stressSuite.totalScenarios} shocks hold {REGIME_SHORT[stressSuite.baselineWinner]}
+                {stressSuite.robustnessCount}/{stressSuite.totalScenarios} shocks hold
               </span>
-            </div>
-            <span class="mono" style={{ fontSize: '0.69rem', color: 'var(--text-muted)' }}>
-              Click any shock to stress-test the cockpit live
             </span>
-          </div>
-          <div class="stress-grid">
+            <span class="drawer-caret mono" aria-hidden="true">&#9662;</span>
+          </summary>
+          <div class="stress-grid" style={{ marginTop: '8px' }}>
             {stressSuite.scenarios.map((sc) => {
               const isSelected = activeStressId === sc.id;
               return (
@@ -626,15 +470,11 @@ export default function BreakEvenChart({
                 >
                   <div class="stress-card-top">
                     <span class="stress-card-name">{sc.shortLabel}</span>
-                    <span class={`stress-pill tone-${sc.overallWinner}`}>
-                      {REGIME_SHORT[sc.overallWinner]}
-                    </span>
+                    <span class={`stress-pill tone-${sc.overallWinner}`}>{REGIME_SHORT[sc.overallWinner]}</span>
                   </div>
                   <div class="stress-card-cost mono">
                     <strong>{fmtUsdFull(sc.winnerMonthlyCost)}/mo</strong>
-                    {sc.monthlySavingsVsApi > 0 && (
-                      <span class="stress-save">-{sc.savingsPctVsApi.toFixed(0)}%</span>
-                    )}
+                    {sc.monthlySavingsVsApi > 0 && <span class="stress-save">-{sc.savingsPctVsApi.toFixed(0)}%</span>}
                   </div>
                   <div class="stress-card-meta">
                     {sc.flippedFromBaseline ? (
@@ -647,7 +487,7 @@ export default function BreakEvenChart({
               );
             })}
           </div>
-        </div>
+        </details>
       )}
     </div>
   );
