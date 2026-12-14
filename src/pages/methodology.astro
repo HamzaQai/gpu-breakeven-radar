@@ -2,12 +2,23 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { LIVE_PRICES } from '../lib/prices-data';
 import { getDisclosureText } from '../lib/affiliates';
+
+const methodologyJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Methodology, Formulas & Affiliate Disclosure — GPU Break-Even Radar',
+  url: 'https://gpubreakeven.dev/methodology',
+  description:
+    'Exact VRAM, GQA/MLA KV-cache, MoE batched roofline throughput, serverless warm-tail, and break-even equations behind GPU Break-Even Radar.',
+  dateModified: LIVE_PRICES.generated_at_utc,
+};
 ---
 
 <BaseLayout
   title="Methodology, Formulas & Affiliate Disclosure — GPU Break-Even Radar"
   description="Exact VRAM, GQA/MLA KV-cache, vLLM throughput, utilization, and break-even formulas behind GPU Break-Even Radar, plus data provenance and FTC/EU affiliate disclosure."
   canonicalPath="/methodology"
+  jsonLd={methodologyJsonLd}
   generatedAtUtc={LIVE_PRICES.generated_at_utc}
 >
   <section class="hero-compact">
@@ -98,7 +109,7 @@ Serverless_GPU_monthly (Modal / RunPod Serverless Flex) =
 
       <h2>5. Affiliate Disclosure &amp; Editorial Independence (FTC / EU)</h2>
       <p>
-        {getDisclosureText()} Specifically, outbound links to RunPod, Vast.ai, DigitalOcean, and Vultr may contain partner referral parameters (tagged with <code>rel="sponsored noopener noreferrer"</code>). Modal and Lambda Labs do not offer public cash affiliate programs and are included purely for editorial accuracy — Modal frequently wins our calculator on spiky workloads because scale-to-zero beats always-on idle GPUs.
+        {getDisclosureText()} Specifically, outbound links to RunPod and DigitalOcean currently contain partner referral parameters (tagged with <code>rel="sponsored noopener noreferrer"</code>). Modal, Lambda Labs, Vast.ai, and Vultr do not currently carry active affiliate tags on this site and are evaluated under the exact same equations — Modal frequently wins our calculator on spiky workloads because scale-to-zero beats always-on idle GPUs.
       </p>
       <p>
         <strong>Privacy:</strong> This site is 100% static HTML + client-side JavaScript. We store zero personal data (0 PII), zero cookies for tracking, and zero server-side logs of your workload parameters.

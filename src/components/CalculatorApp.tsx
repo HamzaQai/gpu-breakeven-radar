@@ -20,6 +20,7 @@ import type {
   Quantization,
 } from '../lib/types';
 import BreakEvenChart from './BreakEvenChart';
+import ProviderBadge from './ProviderBadge';
 
 interface Props {
   prices: PricesPayload;
@@ -58,17 +59,13 @@ function buildQuantifiedCtaLabel(offerEval: OfferEvaluation, isNeutral: boolean)
   const fleetHr = (offerEval.totalGpus * offerEval.offer.price_per_hour).toFixed(2);
   const cluster = `${offerEval.totalGpus}x ${offerEval.gpuSpec.shortName}`;
   const isSrv = offerEval.offer.billing_mode === 'serverless_per_sec';
-  const rateText = isSrv
-    ? `$${perGpuHr}/GPU-hr`
-    : offerEval.totalGpus > 1
-    ? `$${fleetHr}/hr ($${perGpuHr}/GPU-hr)`
-    : `$${perGpuHr}/hr`;
+  const rateText = isSrv ? `$${perGpuHr}/GPU-hr` : `$${fleetHr}/hr`;
 
   if (isNeutral) {
-    return `View ${offerEval.offer.provider_name} (${cluster}) · ${rateText}`;
+    return `${offerEval.offer.provider_name} ${cluster} · ${rateText}`;
   }
   if (isSrv) {
-    return `Open ${cluster} Serverless on ${offerEval.offer.provider_name} · ${rateText}`;
+    return `${offerEval.offer.provider_name} Serverless · ${rateText}`;
   }
   return `Rent ${cluster} on ${offerEval.offer.provider_name} · ${rateText}`;
 }
@@ -90,7 +87,12 @@ export default function CalculatorApp({
   );
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
   const [showAllOffers, setShowAllOffers] = useState<boolean>(false);
+  const [presetPulse, setPresetPulse] = useState<boolean>(false);
   const [copiedState, setCopiedState] = useState<'none' | 'url' | 'md' | 'vllm'>('none');
+  const activePresetSpec = useMemo(
+    () => WORKLOAD_PRESETS.find((w) => w.id === activePreset) ?? null,
+    [activePreset]
+  );
   // Use snapshot timestamp during SSR for hydration safety, then switch to live wall clock on client mount
   const [nowMs, setNowMs] = useState<number>(() => Date.parse(prices.generated_at_utc) || Date.now());
 
@@ -177,6 +179,9 @@ export default function CalculatorApp({
     const p = WORKLOAD_PRESETS.find((w) => w.id === presetId);
     if (!p) return;
     setActivePreset(p.id);
+    setPresetPulse(false);
+    setTimeout(() => setPresetPulse(true), 10);
+    setTimeout(() => setPresetPulse(false), 520);
     setInput((prev) =>
       sanitizeInput({
         ...prev,
@@ -341,6 +346,7 @@ export default function CalculatorApp({
               key={p.id}
               type="button"
               class={`workload-preset-btn ${activePreset === p.id ? 'active' : ''}`}
+              aria-pressed={activePreset === p.id}
               title={p.description}
               onClick={() => applyPreset(p.id)}
             >
@@ -349,11 +355,31 @@ export default function CalculatorApp({
             </button>
           ))}
         </div>
+        {activePresetSpec && (
+          <div class="preset-feedback-bar" role="status" aria-live="polite">
+            <span>
+              <strong>Preset active: {activePresetSpec.label}</strong> &rarr; {result.winnerLabel} (
+              <span class="mono">
+                {result.winningOffer
+                  ? `${fmtUsd(result.winningOffer.monthlyCost)}/mo`
+                  : `${fmtUsd(result.apiMonthlyCost)}/mo`}
+              </span>
+              )
+            </span>
+            <a
+              href="#calc-controls"
+              class="mobile-only-jump mono"
+              style={{ color: 'var(--win-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px' }}
+            >
+              Tune inputs &darr;
+            </a>
+          </div>
+        )}
       </div>
 
       <div class="calc-grid">
         {/* LEFT RAIL: 4 Real Engineering Controls */}
-        <aside class="panel" aria-label="Calculator parameters">
+        <aside id="calc-controls" class="panel calc-controls-rail" aria-label="Calculator parameters">
           <div class="panel-header">
             <div>
               <h2 class="panel-title">Workload &amp; Cluster Parameters</h2>
@@ -669,10 +695,10 @@ export default function CalculatorApp({
         </aside>
 
         {/* RIGHT WORKSPACE: Verdict + 3-Col Paradigm Comparator + Interactive SVG Curve + Sortable Live Table */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px', minWidth: 0 }}>
+        <div class="calc-workspace">
           <section class="panel" aria-label="Break-even verdict and chart">
             {/* Verdict Banner with Quantified Contextual CTA */}
-            <div class="verdict-card">
+            <div class={`verdict-card ${presetPulse ? 'pulse-flash' : ''}`}>
               <div class="verdict-top">
                 <div style={{ flex: '1 1 360px', minWidth: 0 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
@@ -705,11 +731,14 @@ export default function CalculatorApp({
 
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px', maxWidth: '100%' }}>
                   <div class="action-bar">
+                    <a href="#calc-controls" class="btn btn-sm mobile-only-jump">
+                      Customize inputs &darr;
+                    </a>
                     <button type="button" class="btn btn-sm" onClick={handleShareUrl}>
                       {copiedState === 'url' ? 'Copied URL' : 'Share link'}
                     </button>
                     <button type="button" class="btn btn-sm" onClick={handleCopyMarkdown}>
-                      {copiedState === 'md' ? 'Copied Markdown' : 'Copy Markdown Report'}
+                      {copiedState === 'md' ? 'Copied Markdown' : 'Copy Markdown'}
                     </button>
                   </div>
                 </div>
@@ -741,10 +770,9 @@ export default function CalculatorApp({
                           href={winnerOutbound.href}
                           target="_blank"
                           rel={winnerOutbound.rel}
-                          class={btnClass}
-                          style={{ whiteSpace: 'normal', textAlign: 'left', lineHeight: 1.3 }}
+                          class={`${btnClass} btn-cta-primary`}
                         >
-                          {buildQuantifiedCtaLabel(w, winnerIsNeutral)} &rarr;
+                          {`${buildQuantifiedCtaLabel(w, winnerIsNeutral)}\u00A0→`}
                         </a>
                         {w.monthlySavingsVsApi > 0 && (
                           <span class="mono" style={{ fontSize: '0.74rem', color: 'var(--win-text)', fontWeight: 600 }}>
@@ -793,18 +821,40 @@ export default function CalculatorApp({
             </div>
 
             {/* 3-COLUMN VISUAL PARADIGM COMPARATOR: API vs. Serverless GPU vs. Dedicated Pod */}
+            {(() => {
+              const triMax = Math.max(
+                1,
+                result.apiMonthlyCost,
+                result.bestServerless?.monthlyCost ?? 0,
+                result.bestDedicated?.monthlyCost ?? 0
+              );
+              const apiBarPct = Math.max(4, Math.min(100, (result.apiMonthlyCost / triMax) * 100));
+              const srvBarPct = result.bestServerless
+                ? Math.max(4, Math.min(100, (result.bestServerless.monthlyCost / triMax) * 100))
+                : 0;
+              const dedBarPct = result.bestDedicated
+                ? Math.max(4, Math.min(100, (result.bestDedicated.monthlyCost / triMax) * 100))
+                : 0;
+
+              return (
             <div class="tri-compare-grid" role="region" aria-label="API vs Serverless GPU vs Dedicated Pod comparison">
               {/* Column 1: Hosted API */}
               <div class={`tri-col ${result.overallWinner === 'api' ? 'winner-api' : ''}`}>
                 <div>
                   <div class="tri-head">
-                    <span class="tri-title">1. Hosted LLM API</span>
+                    <span class="provider-row-head">
+                      <ProviderBadge provider="api" />
+                      <span class="tri-title">1. Hosted LLM API</span>
+                    </span>
                     {result.overallWinner === 'api' && <span class="badge badge-neutral" style={{ color: 'var(--api-text)', borderColor: 'var(--api-border)' }}>WINNER</span>}
                   </div>
                   <div class="kpi-val api" style={{ marginTop: '6px' }}>
                     {fmtUsd(result.apiMonthlyCost)}/mo
                   </div>
-                  <div class="kpi-meta mono">
+                  <div class="tri-meter" aria-hidden="true">
+                    <div class="tri-meter-fill api" style={{ width: `${apiBarPct.toFixed(1)}%` }} />
+                  </div>
+                  <div class="kpi-meta mono" style={{ marginTop: '5px' }}>
                     ${result.apiBlendedCostPer1M.toFixed(3)}/1M eff.
                     {result.apiCacheSavingsMonthly > 1 ? ` · -${fmtUsd(result.apiCacheSavingsMonthly)} cache` : ''}
                   </div>
@@ -814,7 +864,7 @@ export default function CalculatorApp({
                 </div>
                 <div class="tri-foot mono">
                   <span style={{ color: 'var(--text-muted)' }}>Baseline</span>
-                  <a href={result.apiModel.source_url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline', textUnderlineOffset: '2px' }}>
+                  <a href={result.apiModel.source_url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}>
                     Official rate &rarr;
                   </a>
                 </div>
@@ -824,13 +874,21 @@ export default function CalculatorApp({
               <div class={`tri-col ${result.overallWinner === 'serverless' ? 'winner-serverless' : ''}`}>
                 <div>
                   <div class="tri-head">
-                    <span class="tri-title">2. Serverless GPU</span>
+                    <span class="provider-row-head">
+                      {result.bestServerless && <ProviderBadge provider={result.bestServerless.offer.provider} />}
+                      <span class="tri-title">2. Serverless GPU</span>
+                    </span>
                     {result.overallWinner === 'serverless' && <span class="badge badge-warn">WINNER</span>}
                   </div>
                   <div class="kpi-val warn" style={{ marginTop: '6px' }}>
                     {result.bestServerless ? `${fmtUsd(result.bestServerless.monthlyCost)}/mo` : '—'}
                   </div>
-                  <div class="kpi-meta mono">
+                  {result.bestServerless && (
+                    <div class="tri-meter" aria-hidden="true">
+                      <div class="tri-meter-fill serverless" style={{ width: `${srvBarPct.toFixed(1)}%` }} />
+                    </div>
+                  )}
+                  <div class="kpi-meta mono" style={{ marginTop: '5px' }}>
                     {result.bestServerless
                       ? `${formatFleetLabel(result.bestServerless)} · ${result.bestServerless.offer.provider_name} (${result.bestServerless.billedHoursPerMonth} replica-hrs/mo)`
                       : 'None eligible'}
@@ -870,7 +928,7 @@ export default function CalculatorApp({
                         href={bestServerlessOutbound.href}
                         target="_blank"
                         rel={bestServerlessOutbound.rel}
-                        style={{ color: 'var(--warn-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                        style={{ color: 'var(--warn-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
                       >
                         {result.bestServerless.offer.provider === 'modal'
                           ? 'View Modal pricing'
@@ -882,7 +940,7 @@ export default function CalculatorApp({
                           href={runpodServerlessOutbound.href}
                           target="_blank"
                           rel={runpodServerlessOutbound.rel}
-                          style={{ color: 'var(--text-secondary)', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                          style={{ color: 'var(--text-secondary)', textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
                         >
                           RunPod Serverless &rarr;
                         </a>
@@ -898,13 +956,21 @@ export default function CalculatorApp({
               <div class={`tri-col ${result.overallWinner === 'dedicated' ? 'winner-dedicated' : ''}`}>
                 <div>
                   <div class="tri-head">
-                    <span class="tri-title">3. Dedicated GPU Pod</span>
+                    <span class="provider-row-head">
+                      {result.bestDedicated && <ProviderBadge provider={result.bestDedicated.offer.provider} />}
+                      <span class="tri-title">3. Dedicated GPU Pod</span>
+                    </span>
                     {result.overallWinner === 'dedicated' && <span class="badge badge-win">WINNER</span>}
                   </div>
                   <div class="kpi-val win" style={{ marginTop: '6px' }}>
                     {result.bestDedicated ? `${fmtUsd(result.bestDedicated.monthlyCost)}/mo` : '—'}
                   </div>
-                  <div class="kpi-meta mono">
+                  {result.bestDedicated && (
+                    <div class="tri-meter" aria-hidden="true">
+                      <div class="tri-meter-fill dedicated" style={{ width: `${dedBarPct.toFixed(1)}%` }} />
+                    </div>
+                  )}
+                  <div class="kpi-meta mono" style={{ marginTop: '5px' }}>
                     {result.bestDedicated
                       ? `${formatFleetLabel(result.bestDedicated)} · ${result.bestDedicated.offer.provider_name} ($${(result.bestDedicated.totalGpus * result.bestDedicated.offer.price_per_hour).toFixed(2)}/hr total · $${result.bestDedicated.offer.price_per_hour.toFixed(2)}/GPU-hr)`
                       : 'None eligible'}
@@ -924,7 +990,7 @@ export default function CalculatorApp({
                         href={bestDedicatedOutbound.href}
                         target="_blank"
                         rel={bestDedicatedOutbound.rel}
-                        style={{ color: 'var(--win-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                        style={{ color: 'var(--win-text)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px', whiteSpace: 'nowrap' }}
                       >
                         Rent on {result.bestDedicated.offer.provider_name} ($
                         {(result.bestDedicated.totalGpus * result.bestDedicated.offer.price_per_hour).toFixed(2)}/hr) &rarr;
@@ -939,6 +1005,8 @@ export default function CalculatorApp({
                 </div>
               </div>
             </div>
+              );
+            })()}
 
             {/* Interactive SVG Break-Even Chart */}
             <BreakEvenChart result={result} />
@@ -1006,6 +1074,25 @@ export default function CalculatorApp({
                     </option>
                   ))}
                 </select>
+                <select
+                  id="mobile-sort-select"
+                  name="mobileSort"
+                  aria-label="Sort offers"
+                  class="select-input mobile-sort-select"
+                  style={{ width: 'auto', minHeight: '34px', padding: '4px 30px 4px 10px', fontSize: '0.76rem' }}
+                  value={`${sortField}:${sortAsc ? 'asc' : 'desc'}`}
+                  onChange={(e) => {
+                    const [field, dir] = (e.target as HTMLSelectElement).value.split(':') as [SortField, 'asc' | 'desc'];
+                    setSortField(field);
+                    setSortAsc(dir === 'asc');
+                  }}
+                >
+                  <option value="monthlyCost:asc">Sort: Est. Monthly (Low &rarr; High)</option>
+                  <option value="monthlyCost:desc">Sort: Est. Monthly (High &rarr; Low)</option>
+                  <option value="price_per_hour:asc">Sort: $/GPU-hr (Low &rarr; High)</option>
+                  <option value="effectiveCostPer1MTokens:asc">Sort: Eff. $/1M (Low &rarr; High)</option>
+                  <option value="breakEvenDailyTokensM:asc">Sort: Break-Even (Earliest)</option>
+                </select>
               </div>
             </div>
 
@@ -1033,7 +1120,7 @@ export default function CalculatorApp({
               </div>
             ) : (
               <div class="table-wrap">
-                <table class="data-table">
+                <table class="data-table responsive-cards">
                   <thead>
                     <tr>
                       <th>Provider &amp; GPU</th>
@@ -1063,6 +1150,7 @@ export default function CalculatorApp({
                         row.offer.billing_mode
                       );
                       const saves = row.monthlySavingsVsApi >= 0;
+                      const deltaBarPct = Math.max(8, Math.min(100, Math.abs(row.savingsPctVsApi)));
                       const isCached = Boolean(row.offer.is_cached_fallback);
                       const isStale = !isCached && isOlderThanHours(row.offer.last_verified_utc, nowMs, 72);
                       const isThinMarket =
@@ -1070,9 +1158,10 @@ export default function CalculatorApp({
 
                       return (
                         <tr key={row.offer.id} class={row.isBestValue ? 'row-best' : ''}>
-                          <td>
+                          <td class="col-provider">
                             <div class="provider-cell">
                               <span class="provider-name">
+                                <ProviderBadge provider={row.offer.provider} />
                                 <span style={{ whiteSpace: 'nowrap' }}>
                                   {row.offer.provider_name} &middot; {row.gpuSpec.shortName}
                                 </span>
@@ -1108,8 +1197,8 @@ export default function CalculatorApp({
                               </span>
                             </div>
                           </td>
-                          <td class="num-col">${row.offer.price_per_hour.toFixed(2)}</td>
-                          <td class="num-col">
+                          <td class="num-col" data-label="$/GPU-hr">${row.offer.price_per_hour.toFixed(2)}</td>
+                          <td class="num-col" data-label="Cluster / Est. Speed">
                             <div>
                               {row.totalGpus}x ({row.totalGpus * row.offer.vram_gb}GB)
                             </div>
@@ -1117,45 +1206,53 @@ export default function CalculatorApp({
                               ~{row.replicaOutputTokSec.toLocaleString('en-US')} est. tok/s
                             </div>
                           </td>
-                          <td class="num-col" style={{ fontWeight: 600 }}>
+                          <td class="num-col" data-label="Est. Monthly" style={{ fontWeight: 600 }}>
                             {fmtUsd(row.monthlyCost)}
                             <div class="provider-tier">{row.billedHoursPerMonth}h/mo</div>
                           </td>
-                          <td class="num-col">
+                          <td class="num-col" data-label="Eff. $/1M">
                             {input.dailyTokensM > 0 ? `$${row.effectiveCostPer1MTokens.toFixed(3)}` : '—'}
                           </td>
-                          <td class="num-col">
+                          <td class="num-col" data-label="Break-Even">
                             {row.offer.billing_mode === 'serverless_per_sec'
                               ? 'Per-sec'
                               : row.breakEvenDailyTokensM !== null
                               ? `${row.breakEvenDailyTokensM}M/d`
                               : 'Never'}
                           </td>
-                          <td class="num-col">
+                          <td class="num-col" data-label="vs. API">
                             {input.dailyTokensM > 0 ? (
                               <span class={saves ? 'delta-pos' : 'delta-neg'}>
                                 {saves ? `-${fmtUsd(row.monthlySavingsVsApi)}` : `+${fmtUsd(Math.abs(row.monthlySavingsVsApi))}`}
                                 <div class="provider-tier">
                                   {saves ? `-${Math.abs(row.savingsPctVsApi).toFixed(0)}%` : `+${Math.abs(row.savingsPctVsApi).toFixed(0)}%`}
                                 </div>
+                                <div class="row-meter" aria-hidden="true">
+                                  <div
+                                    class={`row-meter-fill ${saves ? 'save' : 'cost'}`}
+                                    style={{ width: `${deltaBarPct.toFixed(0)}%` }}
+                                  />
+                                </div>
                               </span>
                             ) : (
                               '—'
                             )}
                           </td>
-                          <td class="num-col">
+                          <td class="num-col col-action">
                             <a
                               href={link.href}
                               target="_blank"
                               rel={link.rel}
                               class={`btn btn-sm ${row.isBestValue ? 'btn-primary' : ''}`}
                             >
-                              {row.offer.provider === 'modal' || row.offer.provider === 'lambda'
-                                ? 'Pricing'
-                                : row.offer.billing_mode === 'serverless_per_sec'
-                                ? 'Serverless'
-                                : 'Launch'}{' '}
-                              &rarr;
+                              <span>
+                                {row.offer.provider === 'modal' || row.offer.provider === 'lambda'
+                                  ? 'Pricing'
+                                  : row.offer.billing_mode === 'serverless_per_sec'
+                                  ? 'Serverless'
+                                  : 'Launch'}
+                              </span>
+                              <span aria-hidden="true">&rarr;</span>
                             </a>
                           </td>
                         </tr>
@@ -1196,6 +1293,15 @@ export default function CalculatorApp({
             </div>
           </section>
         </div>
+      </div>
+
+      <div class="calc-compliance-line">
+        <span>
+          Published by Hamza Qaissi — EI (IntelliaCore), SIREN <span class="mono">943 851 030</span> &middot; FTC / EU affiliate transparency &middot; 0 PII stored
+        </span>
+        <span class="mono">
+          <a href="/methodology">Methodology</a> &middot; <a href="/legal">Legal Notice</a>
+        </span>
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ import {
 } from '../lib/calculator';
 import { SELF_HOSTED_MODELS, getSelfHostedModel } from '../lib/catalog';
 import type { KvPrecision, PricesPayload, Quantization, SelfHostedModelSpec } from '../lib/types';
+import ProviderBadge from './ProviderBadge';
 
 interface Props {
   prices: PricesPayload;
@@ -145,7 +146,7 @@ export default function VramCalculatorApp({ prices }: Props) {
   return (
     <div class="calc-grid">
       {/* LEFT CONTROLS */}
-      <aside class="panel" aria-label="VRAM calculator controls">
+      <aside id="vram-controls" class="panel calc-controls-rail" aria-label="VRAM calculator controls">
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Model &amp; KV-Cache Sizing</h2>
@@ -370,7 +371,7 @@ export default function VramCalculatorApp({ prices }: Props) {
       </aside>
 
       {/* RIGHT WORKSPACE */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px', minWidth: 0 }}>
+      <div class="calc-workspace">
         <section class="panel" aria-label="VRAM sizing verdict">
           <div class="verdict-card">
             <div class="verdict-top">
@@ -391,9 +392,13 @@ export default function VramCalculatorApp({ prices }: Props) {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
                 <div class="action-bar">
+                  <a href="#vram-controls" class="btn btn-sm mobile-only-jump">
+                    Model inputs &darr;
+                  </a>
                   {breakEvenHref && (
                     <a href={breakEvenHref} class="btn btn-sm">
-                      Open in Break-Even Calculator &rarr;
+                      <span>Break-Even Calc</span>
+                      <span aria-hidden="true">&rarr;</span>
                     </a>
                   )}
                   {bestFit?.deployPartner && bestPartnerLink && (
@@ -401,10 +406,9 @@ export default function VramCalculatorApp({ prices }: Props) {
                       href={bestPartnerLink.href}
                       target="_blank"
                       rel={bestPartnerLink.rel}
-                      class="btn btn-primary btn-sm"
+                      class="btn btn-primary btn-sm btn-cta-primary"
                     >
-                      Rent {bestFit.deployPartner.offerTp}x {bestFit.spec.shortName} on {bestFit.deployPartner.offer.provider_name} &middot; $
-                      {(bestFit.deployPartner.offerTp * bestFit.deployPartner.offer.price_per_hour).toFixed(2)}/hr &rarr;
+                      {`Rent ${bestFit.deployPartner.offerTp}x ${bestFit.spec.shortName} · $${(bestFit.deployPartner.offerTp * bestFit.deployPartner.offer.price_per_hour).toFixed(2)}/hr\u00A0→`}
                     </a>
                   )}
                 </div>
@@ -428,7 +432,7 @@ export default function VramCalculatorApp({ prices }: Props) {
 
           {/* 9-GPU Hardware Fit Matrix */}
           <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table responsive-cards">
               <thead>
                 <tr>
                   <th>GPU Accelerator</th>
@@ -471,9 +475,10 @@ export default function VramCalculatorApp({ prices }: Props) {
 
                   return (
                     <tr key={row.spec.slug} class={bestFit?.spec.slug === row.spec.slug ? 'row-best' : ''}>
-                      <td>
+                      <td class="col-provider">
                         <div class="provider-cell">
                           <span class="provider-name">
+                            {row.cheapest && <ProviderBadge provider={row.cheapest.offer.provider} />}
                             <a href={`/gpu/${row.spec.slug}`} style={{ textDecoration: 'underline', textUnderlineOffset: '2px' }}>
                               {row.spec.shortName}
                             </a>
@@ -489,14 +494,14 @@ export default function VramCalculatorApp({ prices }: Props) {
                           </span>
                         </div>
                       </td>
-                      <td class="num-col">
+                      <td class="num-col" data-label="Min GPUs (TP)">
                         {row.blockedByTp ? (
                           <span class="badge badge-warn">Exceeds {row.spec.maxTpPerNode}x TP</span>
                         ) : (
                           <strong>{row.cheapest?.offerTp ?? row.tpSize}x</strong>
                         )}
                       </td>
-                      <td class="num-col">
+                      <td class="num-col" data-label="Usable VRAM (90%)">
                         {row.blockedByTp ? (
                           '—'
                         ) : (
@@ -506,10 +511,10 @@ export default function VramCalculatorApp({ prices }: Props) {
                           </div>
                         )}
                       </td>
-                      <td class="num-col">
+                      <td class="num-col" data-label="Est. Decode">
                         {row.estTokSec ? `~${row.estTokSec.toLocaleString('en-US')} tok/s` : '—'}
                       </td>
-                      <td class="num-col">
+                      <td class="num-col" data-label="Lowest Live Rate">
                         {row.cheapest ? (
                           <div>
                             ${(row.cheapest.offerTp * row.cheapest.offer.price_per_hour).toFixed(2)}/hr
@@ -521,14 +526,14 @@ export default function VramCalculatorApp({ prices }: Props) {
                           '—'
                         )}
                       </td>
-                      <td class="num-col" style={{ fontWeight: 600 }}>
+                      <td class="num-col" data-label="24/7 Monthly" style={{ fontWeight: 600 }}>
                         {row.cheapest
                           ? `${fmtUsd(row.cheapest.offerTp * row.cheapest.offer.price_per_hour * HOURS_PER_MONTH)}/mo`
                           : '—'}
                       </td>
-                      <td class="num-col">
+                      <td class="num-col col-action">
                         {!row.blockedByTp && deploy && outLink ? (
-                          <span style={{ display: 'inline-flex', gap: '6px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                          <span class="card-action-pair" style={{ display: 'inline-flex', gap: '6px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                             <a href={beUrl} class="btn btn-sm">
                               {mode === 'catalog' ? 'Break-Even' : 'GPU pricing'}
                             </a>
@@ -538,7 +543,8 @@ export default function VramCalculatorApp({ prices }: Props) {
                               rel={outLink.rel}
                               class={`btn btn-sm ${bestFit?.spec.slug === row.spec.slug ? 'btn-primary' : ''}`}
                             >
-                              {deploy.offer.provider_name} &rarr;
+                              <span>{deploy.offer.provider_name}</span>
+                              <span aria-hidden="true">&rarr;</span>
                             </a>
                           </span>
                         ) : (

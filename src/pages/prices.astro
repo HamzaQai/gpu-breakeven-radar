@@ -16,7 +16,7 @@ const jsonLd = {
 
 <BaseLayout
   title="Live Cloud GPU & LLM API Pricing Index (2026) — GPU Break-Even Radar"
-  description="Complete source-verified index of 41 live cloud GPU hourly prices (H100, H200, B200, A100, L40S, RTX 5090, RTX 4090) and 30 LLM API token pricing schedules."
+  description={`Complete source-verified index of ${LIVE_PRICES.gpu_offers.length} live cloud GPU hourly prices (B200, MI300X, H200, H100, A100, L40S, RTX 5090, RTX 4090) and ${LIVE_PRICES.api_models.length} LLM API token pricing schedules.`}
   canonicalPath="/prices"
   jsonLd={jsonLd}
   generatedAtUtc={LIVE_PRICES.generated_at_utc}
@@ -58,7 +58,7 @@ const jsonLd = {
             </thead>
             <tbody>
               {LIVE_PRICES.gpu_offers.map((o) => {
-                const link = buildProviderOutboundLink(o.provider, 'prices_index', o.gpu_slug);
+                const link = buildProviderOutboundLink(o.provider, 'prices_index', o.gpu_slug, o.billing_mode);
                 return (
                   <tr>
                     <td>
