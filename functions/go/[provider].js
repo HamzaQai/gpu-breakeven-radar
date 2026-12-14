@@ -17,8 +17,8 @@ const ALLOWLIST = {
   },
   vultr: {
     base: 'https://www.vultr.com/products/cloud-gpu/',
-    param: null,
-    id: null,
+    param: 'ref',
+    id: '9942246-9J',
     subidParam: 'aff_sub',
   },
   vastai: {
