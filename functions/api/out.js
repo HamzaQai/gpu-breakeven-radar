@@ -2,6 +2,8 @@
 // Counts outbound clicks by provider, placement, and page into env.CLICK_METRICS KV (when bound)
 // and emits structured zero-PII JSON logs to Cloudflare Real-Time Logs. Never reads IP/cookies/UA.
 
+import { isBotOrQaRequest } from '../go/[provider].js';
+
 const ALLOWED_PROVIDERS = new Set([
   'runpod',
   'digitalocean',
@@ -48,10 +50,24 @@ export async function onRequestPost(context) {
     return new Response(null, { status: 400, headers: { 'Cache-Control': 'no-store' } });
   }
 
+  const reqUrl = new URL(request.url);
+  const botOrQa = isBotOrQaRequest(request, reqUrl);
+
   const placement = cleanToken(body.placement, 64) || 'unknown';
   const item = cleanToken(body.item, 32) || 'none';
   const path = cleanToken(body.path, 80) || '/';
   const day = new Date().toISOString().slice(0, 10);
+
+  if (botOrQa) {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Click-Filtered': 'bot-or-qa',
+      },
+    });
+  }
 
   // Zero-PII structured event log (visible immediately in Cloudflare Pages Real-Time Logs)
   console.log(

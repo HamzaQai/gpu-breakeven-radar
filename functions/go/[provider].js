@@ -41,6 +41,18 @@ const ALLOWLIST = {
   },
 };
 
+const BOT_UA_RE = /bot|crawl|spider|slurp|bingpreview|headlesschrome|playwright|puppeteer|lighthouse|curl|wget|python-requests|httpx|aiohttp|go-http-client|facebookexternalhit|twitterbot|linkedinbot|slackbot|discordbot|whatsapp|telegrambot|uptimerobot|ahrefs|semrush|mj12|bytespider/i;
+
+export function isBotOrQaRequest(request, urlObj) {
+  if (!request) return false;
+  const method = String(request.method || 'GET').toUpperCase();
+  if (method === 'HEAD') return true;
+  if (urlObj?.searchParams?.get('qa') === '1') return true;
+  const ua = request.headers?.get?.('user-agent') || '';
+  if (!ua) return false;
+  return BOT_UA_RE.test(ua);
+}
+
 function cleanToken(val, maxLen = 64) {
   return String(val ?? '')
     .toLowerCase()
@@ -62,12 +74,13 @@ export async function onRequestGet(context) {
   }
 
   const reqUrl = new URL(request.url);
+  const botOrQa = isBotOrQaRequest(request, reqUrl);
   const mode = cleanToken(reqUrl.searchParams.get('mode'), 24);
   const placement = cleanToken(reqUrl.searchParams.get('p') || reqUrl.searchParams.get('campaign'), 64) || 'go_redirect';
   const gpu = cleanToken(reqUrl.searchParams.get('gpu'), 24);
 
   const target = new URL(mode === 'serverless' && spec.serverless ? spec.serverless : spec.base);
-  if (spec.param && spec.id) {
+  if (!botOrQa && spec.param && spec.id) {
     target.searchParams.set(spec.param, spec.id);
     if (spec.subidParam) {
       target.searchParams.set(spec.subidParam, cleanToken(gpu ? `${placement}_${gpu}` : placement, 64));
@@ -79,9 +92,13 @@ export async function onRequestGet(context) {
   if (gpu) target.searchParams.set('utm_content', gpu);
 
   const day = new Date().toISOString().slice(0, 10);
-  console.log(JSON.stringify({ event: 'go_redirect', day, provider, placement, gpu: gpu || 'none' }));
+  if (botOrQa) {
+    console.log(JSON.stringify({ event: 'go_redirect_filtered', bot_filtered: true, day, provider, placement, gpu: gpu || 'none' }));
+  } else {
+    console.log(JSON.stringify({ event: 'go_redirect', day, provider, placement, gpu: gpu || 'none' }));
+  }
 
-  if (env && env.CLICK_METRICS && typeof env.CLICK_METRICS.get === 'function') {
+  if (!botOrQa && env && env.CLICK_METRICS && typeof env.CLICK_METRICS.get === 'function') {
     const kvKey = `go:${day}:${provider}:${placement}`;
     context.waitUntil(
       (async () => {
@@ -95,13 +112,20 @@ export async function onRequestGet(context) {
     );
   }
 
+  const headers = {
+    Location: target.toString(),
+    'Cache-Control': 'no-store',
+    'X-Robots-Tag': 'noindex, nofollow',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  };
+  if (botOrQa) {
+    headers['X-Click-Filtered'] = 'bot-or-qa';
+  }
+
   return new Response(null, {
     status: 302,
-    headers: {
-      Location: target.toString(),
-      'Cache-Control': 'no-store',
-      'X-Robots-Tag': 'noindex, nofollow',
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
-    },
+    headers,
   });
 }
+
+export const onRequestHead = onRequestGet;
