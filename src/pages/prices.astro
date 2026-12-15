@@ -11,6 +11,19 @@ const jsonLd = {
     'Hourly cloud GPU pricing across RunPod, Vast.ai, Vultr, DigitalOcean, Lambda Labs & Modal plus per-1M token LLM API pricing across OpenAI, Anthropic, Google, DeepSeek, Together AI, Fireworks & Groq.',
   dateModified: LIVE_PRICES.generated_at_utc,
   url: 'https://gpubreakeven.dev/prices',
+  license: 'https://creativecommons.org/licenses/by/4.0/',
+  creator: {
+    '@type': 'Organization',
+    name: 'GPU Break-Even Radar (IntelliaCore)',
+    url: 'https://gpubreakeven.dev',
+  },
+  distribution: [
+    {
+      '@type': 'DataDownload',
+      encodingFormat: 'application/json',
+      contentUrl: 'https://gpubreakeven.dev/api/prices.json',
+    },
+  ],
 };
 ---
 
