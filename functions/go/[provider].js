@@ -23,8 +23,8 @@ const ALLOWLIST = {
   },
   vastai: {
     base: 'https://cloud.vast.ai/create/',
-    param: null,
-    id: null,
+    param: 'ref_id',
+    id: '917648',
     subidParam: 'subid',
   },
   lambda: {

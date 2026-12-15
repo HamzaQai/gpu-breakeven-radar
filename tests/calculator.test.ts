@@ -426,12 +426,12 @@ describe('Edge-Case Resilience', () => {
     expect(skyYaml).toContain('vllm serve ');
   });
 
-  it('populates secondary active-partner 1h test pod when cheapest dedicated host is non-affiliated (e.g. Vast.ai)', () => {
-    // Qwen 3 32B FP8 fits on 1x H100 SXM (tpSize=1), so Vast.ai 1-GPU marketplace offer is eligible & cheapest
+  it('populates secondary active-partner 1h test pod when cheapest dedicated host is non-affiliated (e.g. Lambda)', () => {
+    // Qwen 3 32B FP8 fits on 1x H100 SXM (tpSize=1), so Lambda 1-GPU offer (non-affiliated) triggers verifyPartnerOffer
     const customPrices = {
       ...LIVE_PRICES,
       gpu_offers: LIVE_PRICES.gpu_offers.map((o) =>
-        o.provider === 'vastai' && o.gpu_slug === 'h100-sxm'
+        o.provider === 'lambda' && o.gpu_slug === 'h100-sxm'
           ? { ...o, price_per_hour: 1.05 }
           : o
       ),
@@ -447,9 +447,9 @@ describe('Edge-Case Resilience', () => {
       },
       customPrices
     );
-    expect(res.verifyTestOffer?.offer.provider).toBe('vastai');
+    expect(res.verifyTestOffer?.offer.provider).toBe('lambda');
     expect(res.verifyPartnerOffer).not.toBeNull();
-    expect(['runpod', 'digitalocean']).toContain(res.verifyPartnerOffer!.offer.provider);
+    expect(['runpod', 'digitalocean', 'vastai']).toContain(res.verifyPartnerOffer!.offer.provider);
 
     // When cheapest dedicated IS already an active partner (MI300X on RunPod), verifyPartnerOffer stays null (no duplicate button)
     const runpodFirst = calculateBreakEven(

@@ -133,6 +133,12 @@ describe('Programmatic SEO & Super Board Affiliate Honesty Guard', () => {
     expect(vultrLink.rel).toBe('sponsored noopener noreferrer');
     expect(getProviderFactualNote('vultr').shortPerk).toContain('bare-metal GPUs');
 
+    const vastLink = buildProviderOutboundLink('vastai', 'vram_matrix', 'h100-sxm', 'dedicated_hourly');
+    expect(isProviderAffiliateActive('vastai')).toBe(true);
+    expect(vastLink.href).toContain('ref_id=917648');
+    expect(vastLink.href).toContain('subid=vram_matrix_h100-sxm');
+    expect(vastLink.rel).toBe('sponsored noopener noreferrer');
+
     // Inactive API partner preserves official URL without rel="sponsored"
     const togetherModel = LIVE_PRICES.api_models.find((m) => m.id === 'together-llama-3-3-70b')!;
     const inactiveApi = buildApiOutboundLink(togetherModel, 'home_tri_api');
