@@ -114,5 +114,44 @@
       "qwen-3-235b": 0.205,
       "qwen-3-32b": 0.13
     }
+  },
+  {
+    "date_utc": "2026-12-16",
+    "generated_at_utc": "2026-12-16T07:42:34Z",
+    "gpu_min_hourly": {
+      "a100-80gb": 1.071,
+      "b200": 5.98,
+      "h100-pcie": 1.99,
+      "h100-sxm": 2.69,
+      "h200-sxm": 3.59,
+      "l40s": 0.79,
+      "mi300x": 2.39,
+      "rtx-4090": 0.34,
+      "rtx-5090": 0.534
+    },
+    "api_blended_3to1_per_1m": {
+      "claude-haiku-5-5": 0.2,
+      "claude-opus-5-5": 8.0,
+      "claude-sonnet-5-5": 4.0,
+      "deepseek-r1": 0.9125,
+      "deepseek-v3": 0.425,
+      "deepseek-v4-flash": 0.1575,
+      "deepseek-v4-pro": 1.98,
+      "gemini-3-6-flash": 1.5,
+      "gemini-4-carbon": 8.0,
+      "gemini-4-neon": 6.0,
+      "gpt-4o": 4.375,
+      "gpt-5": 3.4375,
+      "gpt-6-2-astra": 16.0,
+      "gpt-6-2-sol": 4.0,
+      "gpt-6-luna": 0.2,
+      "llama-3-3-70b": 0.64,
+      "llama-4-maverick": 0.5125,
+      "llama-4-scout": 0.15,
+      "mistral-large-4": 1.05,
+      "qwen-2-5-72b": 0.37,
+      "qwen-3-235b": 0.205,
+      "qwen-3-32b": 0.13
+    }
   }
 ]
