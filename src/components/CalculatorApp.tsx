@@ -691,14 +691,14 @@ export default function CalculatorApp({
                   <optgroup label="Open-Weight Hosted APIs (Same-Class)">
                     {openWeightApis.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.display_name} (${m.input_per_1m}/${m.output_per_1m})
+                        {m.display_name.replace(' Instruct Turbo', '').replace(' (Together AI)', ' · Together').replace(' (OpenRouter)', ' · OpenRouter')} (${m.input_per_1m}/{m.output_per_1m})
                       </option>
                     ))}
                   </optgroup>
                   <optgroup label="Proprietary Frontier APIs (Cross-Tier)">
                     {proprietaryApis.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.display_name} (${m.input_per_1m}/${m.output_per_1m})
+                        {m.display_name.replace(' (Anthropic)', '').replace(' (OpenAI)', '')} (${m.input_per_1m}/{m.output_per_1m})
                       </option>
                     ))}
                   </optgroup>
