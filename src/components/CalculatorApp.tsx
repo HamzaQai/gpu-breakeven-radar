@@ -761,7 +761,7 @@ export default function CalculatorApp({
             {/* 1 Collapsed Expert Drawer: Caching, Precision, KV-Cache & Exact VRAM */}
             <details class="expert-drawer">
               <summary class="expert-drawer-summary">
-                <span>Advanced: cache, precision &amp; VRAM</span>
+                <span>Cache, precision &amp; VRAM</span>
                 <span class="mono" style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>
                   {input.quantization.toUpperCase()} &middot; {result.vram.totalRequiredGb}GB &#9662;
                 </span>
@@ -1035,7 +1035,7 @@ export default function CalculatorApp({
                   >
                     {secondaryPartnerEval.offer.billing_mode === 'serverless_per_sec'
                       ? `or ${secondaryPartnerEval.offer.provider_name} Serverless (${fmtUsd(secondaryPartnerEval.monthlyCost)}/mo)\u00A0→`
-                      : `or 1h test pod on ${secondaryPartnerEval.offer.provider_name} ($${(secondaryPartnerEval.tpSize * secondaryPartnerEval.offer.price_per_hour).toFixed(2)}/hr)\u00A0→`}
+                      : `or ${secondaryPartnerEval.offer.provider_name} Dedicated (${fmtUsd(secondaryPartnerEval.monthlyCost)}/mo · $${(secondaryPartnerEval.totalGpus * secondaryPartnerEval.offer.price_per_hour).toFixed(2)}/hr)\u00A0→`}
                   </a>
                 )}
               </div>
@@ -1153,7 +1153,7 @@ export default function CalculatorApp({
                 <details class="chart-drawer">
                   <summary class="chart-drawer-summary">
                     <span class="mono" style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
-                      Deploy: vLLM &middot; Docker &middot; SkyPilot ({result.verifyTestOffer.tpSize}x {result.verifyTestOffer.gpuSpec.shortName})
+                      Deploy: vLLM &middot; Docker &middot; SkyPilot ({result.verifyTestOffer.tpSize}x {result.verifyTestOffer.gpuSpec.shortName}/replica{result.verifyTestOffer.replicas > 1 ? ` · ${result.verifyTestOffer.totalGpus}x fleet` : ''})
                     </span>
                     <span class="drawer-caret mono" aria-hidden="true">&#9662;</span>
                   </summary>

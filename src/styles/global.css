@@ -327,11 +327,12 @@ input[type='number'] {
     width: 100%;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 2px;
-    padding-top: 6px;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 6px 12px 2px;
     border-top: 1px solid var(--border);
     overflow-x: auto;
+    scroll-padding-inline: 12px;
     scrollbar-width: none;
   }
   .nav-links::-webkit-scrollbar {
@@ -760,6 +761,9 @@ h1 {
   padding-right: 32px;
   cursor: pointer;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .select-input::-ms-expand {

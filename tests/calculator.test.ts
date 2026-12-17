@@ -530,4 +530,42 @@ describe('Edge-Case Resilience', () => {
     expect(Math.abs(t2x.apiMonthlyCost - direct.apiMonthlyCost)).toBeLessThan(0.01);
     expect(t2x.assumption).toContain('0.4M/d');
   });
+
+  it('keeps totalGpus = replicas * tpSize on 80M/day fleet scenarios while YAML manifests use per-replica tpSize', () => {
+    const res = calculateBreakEven(
+      {
+        selfHostedModelSlug: 'llama-3-3-70b',
+        apiModelId: 'together-llama-3-3-70b',
+        dailyTokensM: 80,
+        utilizationPct: 100,
+        quantization: 'fp8',
+      },
+      LIVE_PRICES
+    );
+    expect(res.bestDedicated).not.toBeNull();
+    expect(res.verifyTestOffer).not.toBeNull();
+
+    const evalRow = res.verifyTestOffer!;
+    expect(evalRow.totalGpus).toBe(evalRow.replicas * evalRow.tpSize);
+
+    const compose = buildDockerComposeYaml({
+      model: res.model,
+      gpuSpec: evalRow.gpuSpec,
+      tpSize: evalRow.tpSize,
+      maxModelLen: 8192,
+      quantization: 'fp8',
+    });
+    const sky = buildSkyPilotYaml({
+      model: res.model,
+      gpuSpec: evalRow.gpuSpec,
+      tpSize: evalRow.tpSize,
+      maxModelLen: 8192,
+      quantization: 'fp8',
+    });
+
+    expect(compose).toContain(`# Topology: ${evalRow.tpSize}x `);
+    expect(compose).toContain(`"--tensor-parallel-size"`);
+    expect(compose).toContain(`"${evalRow.tpSize}"`);
+    expect(sky).toContain(`--tensor-parallel-size ${evalRow.tpSize}`);
+  });
 });
