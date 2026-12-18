@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CalculatorApp from '../components/CalculatorApp';
+import SponsorStrip from '../components/SponsorStrip.astro';
 import { LIVE_PRICES, getLowestPriceByGpu } from '../lib/prices-data';
 import { GPU_SPECS } from '../lib/catalog';
 import { BREAKEVEN_PAGES, COMPARE_PAGES, GPU_PAGES } from '../lib/seo-pages';
@@ -70,6 +71,8 @@ const featuredDuels = COMPARE_PAGES.slice(0, 6);
       <CalculatorApp client:load prices={LIVE_PRICES} campaign="home_main" />
     </div>
   </section>
+
+  <SponsorStrip />
 
   <!-- Compact Programmatic SEO/GEO Directory (100% of internal links crawlable in semantic HTML, zero scroll wall) -->
   <section class="section-block dir-section">
