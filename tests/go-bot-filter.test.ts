@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import routesConfig from '../public/_routes.json';
 import { onRequestGet as goGet, onRequestHead as goHead } from '../functions/go/[provider].js';
 import { onRequestPost as outPost } from '../functions/api/out.js';
 
@@ -69,7 +68,7 @@ describe('Anti-Bot & QA Click Bypass + _routes.json guard (GPU Break-Even)', () 
     expect(botOut.headers.get('X-Click-Filtered')).toBe('bot-or-qa');
     expect(kvPuts).toBe(1);
 
-    const routes = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'public/_routes.json'), 'utf-8'));
-    expect(routes.include).toEqual(['/go/*', '/api/out']);
+    expect(routesConfig.version).toBe(1);
+    expect(routesConfig.include).toEqual(['/go/*', '/api/out']);
   });
 });
