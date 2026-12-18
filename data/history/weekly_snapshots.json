@@ -1,13 +1,13 @@
 [
   {
     "week_key": "2026-W51",
-    "snapshot_date_utc": "2026-12-14",
-    "generated_at_utc": "2026-12-14T09:02:31Z",
+    "snapshot_date_utc": "2026-12-18",
+    "generated_at_utc": "2026-12-18T12:01:25Z",
     "gpu_offer_count": 48,
     "api_model_count": 30,
     "gpu_floors": {
       "a100-80gb": {
-        "price_per_hour": 1.069,
+        "price_per_hour": 1.043,
         "provider": "vastai",
         "provider_name": "Vast.ai",
         "tier": "Verified Marketplace (Median of 2)",
@@ -63,7 +63,7 @@
         "billing_mode": "dedicated_hourly"
       },
       "rtx-5090": {
-        "price_per_hour": 0.483,
+        "price_per_hour": 0.516,
         "provider": "vastai",
         "provider_name": "Vast.ai",
         "tier": "Verified Marketplace (Median of 2)",
@@ -114,11 +114,11 @@
         "output_per_1m": 0.48
       },
       "deepseek-v4-pro": {
-        "blended_3to1_per_1m": 0.9125,
+        "blended_3to1_per_1m": 0.99,
         "display_name": "DeepSeek V4 Pro",
         "provider_name": "DeepSeek",
-        "input_per_1m": 0.55,
-        "output_per_1m": 2.0
+        "input_per_1m": 0.66,
+        "output_per_1m": 1.98
       },
       "gemini-3-6-flash": {
         "blended_3to1_per_1m": 1.5,

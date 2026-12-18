@@ -6,12 +6,12 @@
     {
       "week_key": "2026-W51",
       "slug": "weekly-gpu-price-index-2026-w51",
-      "snapshot_date_utc": "2026-12-14",
-      "generated_at_utc": "2026-12-14T09:02:31Z",
+      "snapshot_date_utc": "2026-12-18",
+      "generated_at_utc": "2026-12-18T12:01:25Z",
       "compared_against_date_utc": "2026-12-13",
       "gpu_offer_count": 48,
       "api_model_count": 30,
-      "headline_stat": "NVIDIA RTX 5090 (32GB) fell 8.7% to $0.483/hr",
+      "headline_stat": "NVIDIA A100 80GB fell 6.0% to $1.043/hr",
       "key_floors": {
         "h100_sxm": 2.69,
         "h200_sxm": 3.59,
@@ -20,7 +20,7 @@
       },
       "gpu_floors": {
         "a100-80gb": {
-          "price_per_hour": 1.069,
+          "price_per_hour": 1.043,
           "provider": "vastai",
           "provider_name": "Vast.ai",
           "tier": "Verified Marketplace (Median of 2)",
@@ -76,7 +76,7 @@
           "billing_mode": "dedicated_hourly"
         },
         "rtx-5090": {
-          "price_per_hour": 0.483,
+          "price_per_hour": 0.516,
           "provider": "vastai",
           "provider_name": "Vast.ai",
           "tier": "Verified Marketplace (Median of 2)",
@@ -85,22 +85,22 @@
       },
       "gpu_moves": [
         {
-          "gpu_slug": "rtx-5090",
-          "gpu_name": "NVIDIA RTX 5090 (32GB)",
-          "prev_hourly": 0.529,
-          "curr_hourly": 0.483,
-          "delta_usd_hr": -0.046,
-          "delta_pct": -8.7,
+          "gpu_slug": "a100-80gb",
+          "gpu_name": "NVIDIA A100 80GB",
+          "prev_hourly": 1.11,
+          "curr_hourly": 1.043,
+          "delta_usd_hr": -0.067,
+          "delta_pct": -6.04,
           "provider": "vastai",
           "provider_name": "Vast.ai"
         },
         {
-          "gpu_slug": "a100-80gb",
-          "gpu_name": "NVIDIA A100 80GB",
-          "prev_hourly": 1.11,
-          "curr_hourly": 1.069,
-          "delta_usd_hr": -0.041,
-          "delta_pct": -3.69,
+          "gpu_slug": "rtx-5090",
+          "gpu_name": "NVIDIA RTX 5090 (32GB)",
+          "prev_hourly": 0.529,
+          "curr_hourly": 0.516,
+          "delta_usd_hr": -0.013,
+          "delta_pct": -2.46,
           "provider": "vastai",
           "provider_name": "Vast.ai"
         }
@@ -112,13 +112,20 @@
           "prev_blended_1m": 0.21,
           "curr_blended_1m": 0.1575,
           "delta_pct": -25.0
+        },
+        {
+          "model_slug": "deepseek-v4-pro",
+          "display_name": "DeepSeek V4 Pro",
+          "prev_blended_1m": 0.9125,
+          "curr_blended_1m": 0.99,
+          "delta_pct": 8.49
         }
       ],
       "newly_tracked_gpus": [
         "mi300x"
       ],
       "has_verified_moves": true,
-      "last_checked_utc": "2026-12-14T09:02:31Z"
+      "last_checked_utc": "2026-12-18T12:01:25Z"
     }
   ]
 }
