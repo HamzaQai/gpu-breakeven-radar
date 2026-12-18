@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import SponsorStrip from '../components/SponsorStrip.astro';
 import { LIVE_PRICES } from '../lib/prices-data';
 import { buildApiOutboundLink, buildProviderOutboundLink, getDisclosureText, resolveApiProviderId } from '../lib/affiliates';
 
@@ -191,4 +192,6 @@ const jsonLd = {
       </div>
     </div>
   </section>
+
+  <SponsorStrip />
 </BaseLayout>

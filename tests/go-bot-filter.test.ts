@@ -70,5 +70,15 @@ describe('Anti-Bot & QA Click Bypass + _routes.json guard (GPU Break-Even)', () 
 
     expect(routesConfig.version).toBe(1);
     expect(routesConfig.include).toEqual(['/go/*', '/api/out']);
+
+    for (const badSlug of ['constructor', '__proto__', 'toString']) {
+      const badResp = await goGet({
+        params: { provider: badSlug },
+        request: new Request(`https://gpubreakeven.dev/go/${badSlug}?p=home`),
+        env,
+        waitUntil,
+      });
+      expect(badResp.status, badSlug).toBe(404);
+    }
   });
 });

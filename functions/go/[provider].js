@@ -64,7 +64,7 @@ function cleanToken(val, maxLen = 64) {
 export async function onRequestGet(context) {
   const { params, request, env } = context;
   const provider = cleanToken(params.provider, 24);
-  const spec = ALLOWLIST[provider];
+  const spec = Object.hasOwn(ALLOWLIST, provider) ? ALLOWLIST[provider] : null;
 
   if (!spec) {
     return new Response('Unknown provider', {
