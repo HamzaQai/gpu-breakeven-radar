@@ -226,5 +226,233 @@
         "output_per_1m": 0.28
       }
     }
+  },
+  {
+    "week_key": "2026-W52",
+    "snapshot_date_utc": "2026-12-21",
+    "generated_at_utc": "2026-12-21T15:47:23Z",
+    "gpu_offer_count": 48,
+    "api_model_count": 30,
+    "gpu_floors": {
+      "a100-80gb": {
+        "price_per_hour": 1.052,
+        "provider": "vastai",
+        "provider_name": "Vast.ai",
+        "tier": "Verified Marketplace (Median of 2)",
+        "billing_mode": "dedicated_hourly"
+      },
+      "b200": {
+        "price_per_hour": 5.98,
+        "provider": "runpod",
+        "provider_name": "RunPod",
+        "tier": "Community Cloud",
+        "billing_mode": "dedicated_hourly"
+      },
+      "h100-pcie": {
+        "price_per_hour": 1.99,
+        "provider": "runpod",
+        "provider_name": "RunPod",
+        "tier": "Community Cloud",
+        "billing_mode": "dedicated_hourly"
+      },
+      "h100-sxm": {
+        "price_per_hour": 2.69,
+        "provider": "runpod",
+        "provider_name": "RunPod",
+        "tier": "Community Cloud",
+        "billing_mode": "dedicated_hourly"
+      },
+      "h200-sxm": {
+        "price_per_hour": 3.59,
+        "provider": "runpod",
+        "provider_name": "RunPod",
+        "tier": "Community Cloud",
+        "billing_mode": "dedicated_hourly"
+      },
+      "l40s": {
+        "price_per_hour": 0.762,
+        "provider": "vastai",
+        "provider_name": "Vast.ai",
+        "tier": "Verified Marketplace (Median of 2)",
+        "billing_mode": "dedicated_hourly"
+      },
+      "mi300x": {
+        "price_per_hour": 2.39,
+        "provider": "runpod",
+        "provider_name": "RunPod",
+        "tier": "Secure Cloud",
+        "billing_mode": "dedicated_hourly"
+      },
+      "rtx-4090": {
+        "price_per_hour": 0.304,
+        "provider": "vastai",
+        "provider_name": "Vast.ai",
+        "tier": "Verified Marketplace (Median of 1)",
+        "billing_mode": "dedicated_hourly"
+      },
+      "rtx-5090": {
+        "price_per_hour": 0.492,
+        "provider": "vastai",
+        "provider_name": "Vast.ai",
+        "tier": "Verified Marketplace (Median of 2)",
+        "billing_mode": "dedicated_hourly"
+      }
+    },
+    "api_floors": {
+      "claude-haiku-5-5": {
+        "blended_3to1_per_1m": 0.2,
+        "display_name": "Claude Haiku 5.5",
+        "provider_name": "Anthropic",
+        "input_per_1m": 0.1,
+        "output_per_1m": 0.5
+      },
+      "claude-opus-5-5": {
+        "blended_3to1_per_1m": 8.0,
+        "display_name": "Claude Opus 5.5",
+        "provider_name": "Anthropic",
+        "input_per_1m": 4.0,
+        "output_per_1m": 20.0
+      },
+      "claude-sonnet-5-5": {
+        "blended_3to1_per_1m": 4.0,
+        "display_name": "Claude Sonnet 5.5",
+        "provider_name": "Anthropic",
+        "input_per_1m": 2.0,
+        "output_per_1m": 10.0
+      },
+      "deepseek-r1": {
+        "blended_3to1_per_1m": 0.9125,
+        "display_name": "DeepSeek-R1 (API)",
+        "provider_name": "DeepSeek",
+        "input_per_1m": 0.5,
+        "output_per_1m": 2.15
+      },
+      "deepseek-v3": {
+        "blended_3to1_per_1m": 0.425,
+        "display_name": "DeepSeek-V3.1 (API)",
+        "provider_name": "DeepSeek",
+        "input_per_1m": 0.25,
+        "output_per_1m": 0.95
+      },
+      "deepseek-v4-flash": {
+        "blended_3to1_per_1m": 0.245,
+        "display_name": "DeepSeek V4.1 Flash",
+        "provider_name": "DeepSeek",
+        "input_per_1m": 0.13,
+        "output_per_1m": 0.59
+      },
+      "deepseek-v4-pro": {
+        "blended_3to1_per_1m": 0.99,
+        "display_name": "DeepSeek V4 Pro",
+        "provider_name": "DeepSeek",
+        "input_per_1m": 0.66,
+        "output_per_1m": 1.98
+      },
+      "gemini-3-6-flash": {
+        "blended_3to1_per_1m": 1.5,
+        "display_name": "Gemini 3.6 Flash",
+        "provider_name": "Google",
+        "input_per_1m": 0.75,
+        "output_per_1m": 3.75
+      },
+      "gemini-4-carbon": {
+        "blended_3to1_per_1m": 8.0,
+        "display_name": "Gemini 4 Carbon",
+        "provider_name": "Google",
+        "input_per_1m": 4.0,
+        "output_per_1m": 20.0
+      },
+      "gemini-4-neon": {
+        "blended_3to1_per_1m": 6.0,
+        "display_name": "Gemini 4 Neon",
+        "provider_name": "Google",
+        "input_per_1m": 3.0,
+        "output_per_1m": 15.0
+      },
+      "gpt-4o": {
+        "blended_3to1_per_1m": 4.375,
+        "display_name": "GPT-4o",
+        "provider_name": "OpenAI",
+        "input_per_1m": 2.5,
+        "output_per_1m": 10.0
+      },
+      "gpt-5": {
+        "blended_3to1_per_1m": 3.4375,
+        "display_name": "GPT-5",
+        "provider_name": "OpenAI",
+        "input_per_1m": 1.25,
+        "output_per_1m": 10.0
+      },
+      "gpt-6-2-astra": {
+        "blended_3to1_per_1m": 16.0,
+        "display_name": "GPT-6.2 Astra",
+        "provider_name": "OpenAI",
+        "input_per_1m": 8.0,
+        "output_per_1m": 40.0
+      },
+      "gpt-6-2-sol": {
+        "blended_3to1_per_1m": 4.0,
+        "display_name": "GPT-6.2 Sol",
+        "provider_name": "OpenAI",
+        "input_per_1m": 2.0,
+        "output_per_1m": 10.0
+      },
+      "gpt-6-luna": {
+        "blended_3to1_per_1m": 0.2,
+        "display_name": "GPT-6 Luna",
+        "provider_name": "OpenAI",
+        "input_per_1m": 0.1,
+        "output_per_1m": 0.5
+      },
+      "llama-3-3-70b": {
+        "blended_3to1_per_1m": 0.64,
+        "display_name": "Llama 3.3 70B Versatile (Groq LPU)",
+        "provider_name": "Groq",
+        "input_per_1m": 0.59,
+        "output_per_1m": 0.79
+      },
+      "llama-4-maverick": {
+        "blended_3to1_per_1m": 0.5125,
+        "display_name": "Llama 4 Maverick 400B (API)",
+        "provider_name": "OpenRouter / Meta",
+        "input_per_1m": 0.35,
+        "output_per_1m": 1.0
+      },
+      "llama-4-scout": {
+        "blended_3to1_per_1m": 0.15,
+        "display_name": "Llama 4 Scout 109B (API)",
+        "provider_name": "OpenRouter / Meta",
+        "input_per_1m": 0.1,
+        "output_per_1m": 0.3
+      },
+      "mistral-large-4": {
+        "blended_3to1_per_1m": 1.05,
+        "display_name": "Mistral Large 4 (API)",
+        "provider_name": "Mistral",
+        "input_per_1m": 0.7,
+        "output_per_1m": 2.1
+      },
+      "qwen-2-5-72b": {
+        "blended_3to1_per_1m": 0.37,
+        "display_name": "Qwen 2.5 72B Instruct (API)",
+        "provider_name": "OpenRouter / Qwen",
+        "input_per_1m": 0.36,
+        "output_per_1m": 0.4
+      },
+      "qwen-3-235b": {
+        "blended_3to1_per_1m": 0.305,
+        "display_name": "Qwen 3 235B-A22B (API)",
+        "provider_name": "OpenRouter / Qwen",
+        "input_per_1m": 0.14,
+        "output_per_1m": 0.8
+      },
+      "qwen-3-32b": {
+        "blended_3to1_per_1m": 0.13,
+        "display_name": "Qwen 3 32B Dense (API)",
+        "provider_name": "OpenRouter / Qwen",
+        "input_per_1m": 0.08,
+        "output_per_1m": 0.28
+      }
+    }
   }
 ]
