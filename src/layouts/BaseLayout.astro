@@ -23,7 +23,7 @@ const {
   ogType = 'website',
 } = Astro.props;
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') ?? 'https://gpubreakeven.dev';
-const canonicalUrl = `${siteOrigin}${canonicalPath === '/' ? '' : canonicalPath}`;
+const canonicalUrl = `${siteOrigin}${canonicalPath === '/' ? '/' : canonicalPath}`;
 const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 ---
 

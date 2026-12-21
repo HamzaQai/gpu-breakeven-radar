@@ -17,7 +17,7 @@ export const GET: APIRoute = ({ site }) => {
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...routes.map((route) => {
-      const loc = route === '/' ? origin : `${origin}${route}`;
+      const loc = route === '/' ? `${origin}/` : `${origin}${route}`;
       const insight = insightByRoute.get(route);
 
       let lastmod = liveDate;

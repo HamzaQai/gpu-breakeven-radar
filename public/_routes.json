@@ -1,5 +1,18 @@
 {
   "version": 1,
-  "include": ["/go/*", "/api/out"],
-  "exclude": []
+  "include": ["/*"],
+  "exclude": [
+    "/_astro/*",
+    "/data/*",
+    "/js/*",
+    "/fonts/*",
+    "/api/prices.json",
+    "/favicon.svg",
+    "/og-image.png",
+    "/apple-touch-icon.png",
+    "/robots.txt",
+    "/llms.txt",
+    "/feed.xml",
+    "/sitemap.xml"
+  ]
 }

@@ -69,7 +69,11 @@ describe('Anti-Bot & QA Click Bypass + _routes.json guard (GPU Break-Even)', () 
     expect(kvPuts).toBe(1);
 
     expect(routesConfig.version).toBe(1);
-    expect(routesConfig.include).toEqual(['/go/*', '/api/out']);
+    expect(routesConfig.include).toEqual(['/*']);
+    expect(routesConfig.exclude).toContain('/_astro/*');
+    expect(routesConfig.exclude).toContain('/api/prices.json');
+    expect(routesConfig.exclude).not.toContain('/go/*');
+    expect(routesConfig.exclude).not.toContain('/api/out');
 
     for (const badSlug of ['constructor', '__proto__', 'toString']) {
       const badResp = await goGet({
