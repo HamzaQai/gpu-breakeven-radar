@@ -21,7 +21,7 @@ const shortDate = generatedAtUtc.slice(0, 16).replace('T', ' ') + ' UTC';
       <span class="brand-sub" style="color: var(--text-muted); font-weight: 400;">/ Radar</span>
     </a>
 
-    <nav class="nav-links" aria-label="Main navigation">
+    <nav id="mobile-nav-menu" class="nav-links" aria-label="Main navigation">
       <a href="/" class={`nav-link ${currentPath === '/' ? 'active' : ''}`}>Break-Even</a>
       <a href="/vram-calculator" class={`nav-link ${currentPath === '/vram-calculator' ? 'active' : ''}`}>VRAM Calc</a>
       <a href="/prices" class={`nav-link ${currentPath === '/prices' ? 'active' : ''}`}>Prices</a>
@@ -35,6 +35,16 @@ const shortDate = generatedAtUtc.slice(0, 16).replace('T', ' ') + ' UTC';
         <span class="live-dot" aria-hidden="true"></span>
         <span>Synced {shortDate}</span>
       </a>
+      <button
+        id="mobile-menu-btn"
+        type="button"
+        class="mobile-menu-btn"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="mobile-nav-menu"
+      >
+        Menu
+      </button>
       <button
         id="theme-toggle"
         type="button"
@@ -61,3 +71,15 @@ const shortDate = generatedAtUtc.slice(0, 16).replace('T', ' ') + ' UTC';
     </div>
   </div>
 </header>
+
+<script is:inline>
+  (() => {
+    const btn = document.getElementById('mobile-menu-btn');
+    const nav = document.getElementById('mobile-nav-menu');
+    if (!btn || !nav) return;
+    btn.addEventListener('click', () => {
+      const open = nav.classList.toggle('is-open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  })();
+</script>

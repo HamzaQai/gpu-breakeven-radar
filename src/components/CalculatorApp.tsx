@@ -1036,6 +1036,9 @@ export default function CalculatorApp({
                     {secondaryPartnerEval.offer.billing_mode === 'serverless_per_sec'
                       ? `or ${secondaryPartnerEval.offer.provider_name} Serverless (${fmtUsd(secondaryPartnerEval.monthlyCost)}/mo)\u00A0→`
                       : `or ${secondaryPartnerEval.offer.provider_name} Dedicated (${fmtUsd(secondaryPartnerEval.monthlyCost)}/mo · $${(secondaryPartnerEval.totalGpus * secondaryPartnerEval.offer.price_per_hour).toFixed(2)}/hr)\u00A0→`}
+                    {isProviderAffiliateActive(secondaryPartnerEval.offer.provider) && (
+                      <span class="partner-inline-pill">Partner</span>
+                    )}
                   </a>
                 )}
               </div>

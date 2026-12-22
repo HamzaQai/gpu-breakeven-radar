@@ -9,10 +9,6 @@
     "/api/prices.json",
     "/favicon.svg",
     "/og-image.png",
-    "/apple-touch-icon.png",
-    "/robots.txt",
-    "/llms.txt",
-    "/feed.xml",
-    "/sitemap.xml"
+    "/apple-touch-icon.png"
   ]
 }
