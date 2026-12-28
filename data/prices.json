@@ -1,30 +1,30 @@
 {
   "schema_version": "1.0.0",
-  "generated_at_utc": "2026-12-28T06:44:02Z",
+  "generated_at_utc": "2026-12-28T16:57:07Z",
   "sources": {
     "runpod": {
       "status": "ok",
       "mode": "live_api",
       "count": 19,
-      "last_success_utc": "2026-12-28T06:44:02Z"
+      "last_success_utc": "2026-12-28T16:57:07Z"
     },
     "vastai": {
       "status": "ok",
       "mode": "live_api",
-      "count": 5,
-      "last_success_utc": "2026-12-28T06:44:02Z"
+      "count": 7,
+      "last_success_utc": "2026-12-28T16:57:07Z"
     },
     "vultr": {
       "status": "ok",
       "mode": "live_api",
       "count": 5,
-      "last_success_utc": "2026-12-28T06:44:02Z"
+      "last_success_utc": "2026-12-28T16:57:07Z"
     },
     "openrouter": {
       "status": "ok",
       "mode": "live_api",
       "count": 22,
-      "last_success_utc": "2026-12-28T06:44:02Z"
+      "last_success_utc": "2026-12-28T16:57:07Z"
     },
     "verified_static_rates": {
       "status": "ok",
@@ -38,21 +38,21 @@
       "id": "vastai-verified-a100-80gb",
       "provider": "vastai",
       "provider_name": "Vast.ai",
-      "tier": "Verified Marketplace (Median of 2)",
+      "tier": "Verified Marketplace (Median of 1)",
       "billing_mode": "dedicated_hourly",
       "gpu_slug": "a100-80gb",
       "gpu_name": "NVIDIA A100 80GB SXM",
       "vram_gb": 80,
-      "price_per_hour": 1.084,
+      "price_per_hour": 0.991,
       "price_p25_per_hour": 0.991,
-      "sample_size": 2,
+      "sample_size": 1,
       "min_gpus": 1,
       "max_verified_gpus": 1,
       "source_type": "live_api",
       "source_url": "https://vast.ai/pricing",
       "api_endpoint": "https://console.vast.ai/api/v0/bundles/",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
-      "notes": "Live median across 2 verified 1-GPU hosts (p25: $0.99/hr).",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
+      "notes": "Live median across 1 verified 1-GPU hosts (p25: $0.99/hr).",
       "is_cached_fallback": false
     },
     {
@@ -70,7 +70,7 @@
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Billed per second on RunPod Community Cloud (verified third-party hosts).",
       "is_cached_fallback": false
     },
@@ -85,11 +85,11 @@
       "vram_gb": 80,
       "price_per_hour": 1.39,
       "min_gpus": 1,
-      "stock_status": "Medium",
+      "stock_status": "Low",
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Billed per second on RunPod Community Cloud (verified third-party hosts).",
       "is_cached_fallback": false
     },
@@ -108,7 +108,7 @@
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Tier-3/4 datacenter SLA on RunPod Secure Cloud; billed per second.",
       "is_cached_fallback": false
     },
@@ -123,11 +123,11 @@
       "vram_gb": 80,
       "price_per_hour": 2.19,
       "min_gpus": 1,
-      "stock_status": "Medium",
+      "stock_status": "Low",
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Tier-3/4 datacenter SLA on RunPod Secure Cloud; billed per second.",
       "is_cached_fallback": false
     },
@@ -145,7 +145,7 @@
       "source_type": "live_api",
       "source_url": "https://www.vultr.com/pricing/#cloud-gpu",
       "api_endpoint": "https://api.vultr.com/v2/plans-metal",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Bare-metal 4-GPU node ($9.59/hr total -> $2.40/GPU-hr).",
       "is_cached_fallback": false
     },
@@ -214,7 +214,7 @@
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Billed per second on RunPod Community Cloud (verified third-party hosts).",
       "is_cached_fallback": false
     },
@@ -260,16 +260,16 @@
       "gpu_slug": "b200",
       "gpu_name": "NVIDIA B200",
       "vram_gb": 180,
-      "price_per_hour": 7.506,
-      "price_p25_per_hour": 7.502,
+      "price_per_hour": 7.51,
+      "price_p25_per_hour": 7.51,
       "sample_size": 2,
       "min_gpus": 1,
       "max_verified_gpus": 1,
       "source_type": "live_api",
       "source_url": "https://vast.ai/pricing",
       "api_endpoint": "https://console.vast.ai/api/v0/bundles/",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
-      "notes": "Live median across 2 verified 1-GPU hosts (p25: $7.50/hr).",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
+      "notes": "Live median across 2 verified 1-GPU hosts (p25: $7.51/hr).",
       "is_cached_fallback": false
     },
     {
@@ -286,7 +286,7 @@
       "source_type": "live_api",
       "source_url": "https://www.vultr.com/pricing/#cloud-gpu",
       "api_endpoint": "https://api.vultr.com/v2/plans-metal",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Bare-metal 8-GPU node ($67.92/hr total -> $8.49/GPU-hr).",
       "is_cached_fallback": false
     },
@@ -305,7 +305,7 @@
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Tier-3/4 datacenter SLA on RunPod Secure Cloud; billed per second.",
       "is_cached_fallback": false
     },
@@ -341,8 +341,29 @@
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Billed per second on RunPod Community Cloud (verified third-party hosts).",
+      "is_cached_fallback": false
+    },
+    {
+      "id": "vastai-verified-h100-pcie",
+      "provider": "vastai",
+      "provider_name": "Vast.ai",
+      "tier": "Verified Marketplace (Median of 1)",
+      "billing_mode": "dedicated_hourly",
+      "gpu_slug": "h100-pcie",
+      "gpu_name": "NVIDIA H100 PCIe",
+      "vram_gb": 80,
+      "price_per_hour": 2.536,
+      "price_p25_per_hour": 2.536,
+      "sample_size": 1,
+      "min_gpus": 1,
+      "max_verified_gpus": 1,
+      "source_type": "live_api",
+      "source_url": "https://vast.ai/pricing",
+      "api_endpoint": "https://console.vast.ai/api/v0/bundles/",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
+      "notes": "Live median across 1 verified 1-GPU hosts (p25: $2.54/hr).",
       "is_cached_fallback": false
     },
     {
@@ -360,7 +381,7 @@
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Tier-3/4 datacenter SLA on RunPod Secure Cloud; billed per second.",
       "is_cached_fallback": false
     },
@@ -395,8 +416,29 @@
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Billed per second on RunPod Community Cloud (verified third-party hosts).",
+      "is_cached_fallback": false
+    },
+    {
+      "id": "vastai-verified-h100-sxm",
+      "provider": "vastai",
+      "provider_name": "Vast.ai",
+      "tier": "Verified Marketplace (Median of 1)",
+      "billing_mode": "dedicated_hourly",
+      "gpu_slug": "h100-sxm",
+      "gpu_name": "NVIDIA H100 SXM",
+      "vram_gb": 80,
+      "price_per_hour": 3.55,
+      "price_p25_per_hour": 3.55,
+      "sample_size": 1,
+      "min_gpus": 1,
+      "max_verified_gpus": 1,
+      "source_type": "live_api",
+      "source_url": "https://vast.ai/pricing",
+      "api_endpoint": "https://console.vast.ai/api/v0/bundles/",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
+      "notes": "Live median across 1 verified 1-GPU hosts (p25: $3.55/hr).",
       "is_cached_fallback": false
     },
     {
@@ -447,7 +489,7 @@
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Tier-3/4 datacenter SLA on RunPod Secure Cloud; billed per second.",
       "is_cached_fallback": false
     },
@@ -481,7 +523,7 @@
       "source_type": "live_api",
       "source_url": "https://www.vultr.com/pricing/#cloud-gpu",
       "api_endpoint": "https://api.vultr.com/v2/plans-metal",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Bare-metal 8-GPU node ($35.60/hr total -> $4.45/GPU-hr).",
       "is_cached_fallback": false
     },
@@ -517,7 +559,7 @@
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Billed per second on RunPod Community Cloud (verified third-party hosts).",
       "is_cached_fallback": false
     },
@@ -530,16 +572,16 @@
       "gpu_slug": "h200-sxm",
       "gpu_name": "NVIDIA H200 SXM",
       "vram_gb": 141,
-      "price_per_hour": 4.432,
-      "price_p25_per_hour": 4.015,
+      "price_per_hour": 4.121,
+      "price_p25_per_hour": 3.099,
       "sample_size": 2,
       "min_gpus": 1,
       "max_verified_gpus": 1,
       "source_type": "live_api",
       "source_url": "https://vast.ai/pricing",
       "api_endpoint": "https://console.vast.ai/api/v0/bundles/",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
-      "notes": "Live median across 2 verified 1-GPU hosts (p25: $4.01/hr).",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
+      "notes": "Live median across 2 verified 1-GPU hosts (p25: $3.10/hr).",
       "is_cached_fallback": false
     },
     {
@@ -590,7 +632,7 @@
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Tier-3/4 datacenter SLA on RunPod Secure Cloud; billed per second.",
       "is_cached_fallback": false
     },
@@ -622,11 +664,11 @@
       "vram_gb": 48,
       "price_per_hour": 0.79,
       "min_gpus": 1,
-      "stock_status": "Low",
+      "stock_status": "Unknown",
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Billed per second on RunPod Community Cloud (verified third-party hosts).",
       "is_cached_fallback": false
     },
@@ -641,11 +683,11 @@
       "vram_gb": 48,
       "price_per_hour": 1.09,
       "min_gpus": 1,
-      "stock_status": "Low",
+      "stock_status": "Unknown",
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Tier-3/4 datacenter SLA on RunPod Secure Cloud; billed per second.",
       "is_cached_fallback": false
     },
@@ -679,7 +721,7 @@
       "source_type": "live_api",
       "source_url": "https://www.vultr.com/pricing/#cloud-gpu",
       "api_endpoint": "https://api.vultr.com/v2/plans?type=vcg",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Single-GPU Vultr Cloud GPU L40S instance.",
       "is_cached_fallback": false
     },
@@ -715,7 +757,7 @@
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Tier-3/4 datacenter SLA on RunPod Secure Cloud; billed per second.",
       "is_cached_fallback": false
     },
@@ -749,7 +791,7 @@
       "source_type": "live_api",
       "source_url": "https://www.vultr.com/pricing/#cloud-gpu",
       "api_endpoint": "https://api.vultr.com/v2/plans-metal",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Bare-metal 8-GPU node ($30.80/hr total -> $3.85/GPU-hr).",
       "is_cached_fallback": false
     },
@@ -764,11 +806,11 @@
       "vram_gb": 24,
       "price_per_hour": 0.34,
       "min_gpus": 1,
-      "stock_status": "Medium",
+      "stock_status": "Low",
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Billed per second on RunPod Community Cloud (verified third-party hosts).",
       "is_cached_fallback": false
     },
@@ -789,7 +831,7 @@
       "source_type": "live_api",
       "source_url": "https://vast.ai/pricing",
       "api_endpoint": "https://console.vast.ai/api/v0/bundles/",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Live median across 1 verified 1-GPU hosts (p25: $0.43/hr).",
       "is_cached_fallback": false
     },
@@ -804,11 +846,11 @@
       "vram_gb": 24,
       "price_per_hour": 0.89,
       "min_gpus": 1,
-      "stock_status": "Medium",
+      "stock_status": "Low",
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Tier-3/4 datacenter SLA on RunPod Secure Cloud; billed per second.",
       "is_cached_fallback": false
     },
@@ -829,7 +871,7 @@
       "source_type": "live_api",
       "source_url": "https://vast.ai/pricing",
       "api_endpoint": "https://console.vast.ai/api/v0/bundles/",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Live median across 2 verified 1-GPU hosts (p25: $0.40/hr).",
       "is_cached_fallback": false
     },
@@ -844,11 +886,11 @@
       "vram_gb": 32,
       "price_per_hour": 0.69,
       "min_gpus": 1,
-      "stock_status": "Low",
+      "stock_status": "Unknown",
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Billed per second on RunPod Community Cloud (verified third-party hosts).",
       "is_cached_fallback": false
     },
@@ -863,11 +905,11 @@
       "vram_gb": 32,
       "price_per_hour": 1.39,
       "min_gpus": 1,
-      "stock_status": "Low",
+      "stock_status": "Unknown",
       "source_type": "live_api",
       "source_url": "https://www.runpod.io/pricing",
       "api_endpoint": "https://api.runpod.io/graphql",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "notes": "Tier-3/4 datacenter SLA on RunPod Secure Cloud; billed per second.",
       "is_cached_fallback": false
     }
@@ -887,7 +929,7 @@
       "source_type": "live_api",
       "source_url": "https://platform.claude.com/docs/en/pricing",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -904,7 +946,7 @@
       "source_type": "live_api",
       "source_url": "https://platform.claude.com/docs/en/pricing",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -921,7 +963,7 @@
       "source_type": "live_api",
       "source_url": "https://platform.claude.com/docs/en/pricing",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -938,7 +980,7 @@
       "source_type": "live_api",
       "source_url": "https://api-docs.deepseek.com/",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -981,7 +1023,7 @@
       "source_type": "live_api",
       "source_url": "https://api-docs.deepseek.com/",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1011,7 +1053,7 @@
       "source_type": "live_api",
       "source_url": "https://api-docs.deepseek.com/",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1028,7 +1070,7 @@
       "source_type": "live_api",
       "source_url": "https://api-docs.deepseek.com/",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1045,7 +1087,7 @@
       "source_type": "live_api",
       "source_url": "https://ai.google.dev/pricing",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1062,7 +1104,7 @@
       "source_type": "live_api",
       "source_url": "https://ai.google.dev/pricing",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1079,7 +1121,7 @@
       "source_type": "live_api",
       "source_url": "https://ai.google.dev/pricing",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1096,7 +1138,7 @@
       "source_type": "live_api",
       "source_url": "https://openai.com/api/pricing/",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1113,7 +1155,7 @@
       "source_type": "live_api",
       "source_url": "https://openai.com/api/pricing/",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1130,7 +1172,7 @@
       "source_type": "live_api",
       "source_url": "https://openai.com/api/pricing/",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1147,7 +1189,7 @@
       "source_type": "live_api",
       "source_url": "https://openai.com/api/pricing/",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1164,7 +1206,7 @@
       "source_type": "live_api",
       "source_url": "https://openai.com/api/pricing/",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1194,7 +1236,7 @@
       "source_type": "live_api",
       "source_url": "https://openrouter.ai/meta-llama/llama-3.3-70b-instruct",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1237,7 +1279,7 @@
       "source_type": "live_api",
       "source_url": "https://openrouter.ai/meta-llama/llama-4-maverick",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1254,7 +1296,7 @@
       "source_type": "live_api",
       "source_url": "https://openrouter.ai/meta-llama/llama-4-scout",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1271,7 +1313,7 @@
       "source_type": "live_api",
       "source_url": "https://openrouter.ai/mistralai/mistral-large-4-0",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1288,7 +1330,7 @@
       "source_type": "live_api",
       "source_url": "https://openrouter.ai/qwen/qwen-2.5-72b-instruct",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1331,7 +1373,7 @@
       "source_type": "live_api",
       "source_url": "https://openrouter.ai/qwen/qwen3-235b-a22b-2507",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     },
     {
@@ -1348,7 +1390,7 @@
       "source_type": "live_api",
       "source_url": "https://openrouter.ai/qwen/qwen3-32b",
       "api_endpoint": "https://openrouter.ai/api/v1/models",
-      "last_verified_utc": "2026-12-28T06:44:02Z",
+      "last_verified_utc": "2026-12-28T16:57:07Z",
       "is_cached_fallback": false
     }
   ]
