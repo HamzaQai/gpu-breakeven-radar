@@ -121,6 +121,34 @@ class WeeklyBulletinAndIndexNowTests(unittest.TestCase):
         rec = gwb.build_bulletin_record(snap, None)
         self.assertIsNone(rec["key_floors"]["mi300x"])
 
+    def test_weekly_focus_rotation_across_year_boundary(self) -> None:
+        timestamps = [
+            ("2026-12-18T12:00:00Z", 2.69, 0.516, 0.48),  # 2026-W51
+            ("2026-12-21T12:00:00Z", 2.69, 0.492, 0.59),  # 2026-W52
+            ("2026-12-28T12:00:00Z", 2.69, 0.482, 0.24),  # 2026-W53
+            ("2027-01-05T12:00:00Z", 2.59, 0.470, 0.24),  # 2027-W01
+        ]
+        snaps = [gwb.build_snapshot_from_prices(_make_prices(*row)) for row in timestamps]
+        records = [
+            gwb.build_bulletin_record(snaps[i], snaps[i - 1] if i > 0 else None)
+            for i in range(len(snaps))
+        ]
+
+        slots = [r["focus_slot"] for r in records]
+        themes = [r["focus_theme"] for r in records]
+        h1s = [r["editorial"]["h1"] for r in records]
+        self.assertEqual(len(set(slots)), 4)
+        self.assertEqual(len(set(themes)), 4)
+        self.assertEqual(len(set(h1s)), 4)
+
+        for r in records:
+            ed = r["editorial"]
+            self.assertGreaterEqual(len(ed["seo_title"]), 32)
+            self.assertLessEqual(len(ed["seo_title"]), 60)
+            self.assertGreaterEqual(len(ed["seo_description"]), 105)
+            self.assertLessEqual(len(ed["seo_description"]), 158)
+            self.assertGreaterEqual(len(ed["faq"]), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

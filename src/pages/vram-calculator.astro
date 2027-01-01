@@ -31,7 +31,8 @@ const jsonLd = [
     name: 'LLM VRAM & Multi-GPU Calculator (GQA, MLA KV-Cache, BF16/FP8/INT4)',
     applicationCategory: 'DeveloperApplication',
     operatingSystem: 'Web',
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    isAccessibleForFree: true,
+    image: 'https://gpubreakeven.dev/og-image.png',
     description:
       'Calculate exact GPU VRAM requirements and minimum H100, H200, B200, MI300X, A100, L40S, RTX 5090, or RTX 4090 GPU count for Llama 3.3, DeepSeek-V3/R1, Qwen 3, Mistral Large, and custom LLMs.',
     url: 'https://gpubreakeven.dev/vram-calculator',
@@ -49,8 +50,8 @@ const jsonLd = [
 ---
 
 <BaseLayout
-  title="LLM VRAM & GPU Sizing Calculator (BF16 / FP8 / INT4 + KV-Cache) — GPU Break-Even Radar"
-  description="How much VRAM and how many H100, H200, B200, MI300X, A100, L40S, or RTX 5090/4090 GPUs do you need to run Llama 3.3 70B, DeepSeek-V3/R1, Qwen 3, or custom LLMs with real KV-cache?"
+  title="LLM VRAM & Multi-GPU Calculator (BF16, FP8, INT4 + KV)"
+  description="Calculate exact GPU VRAM for weights, GQA/MLA KV-cache & CUDA overhead across BF16, FP8, and INT4, then size H100, H200, B200, MI300X, or RTX 5090 pods."
   canonicalPath="/vram-calculator"
   jsonLd={jsonLd}
   generatedAtUtc={LIVE_PRICES.generated_at_utc}

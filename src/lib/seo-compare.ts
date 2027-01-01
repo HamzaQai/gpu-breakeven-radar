@@ -19,7 +19,7 @@ export interface ComparePageConfig {
 export const COMPARE_PAGES: ComparePageConfig[] = [
   {
     slug: 'serverless-vs-dedicated-gpu',
-    seoTitle: 'Serverless GPU vs. Dedicated Cloud GPU Pod (2026): Exact Crossover Math',
+    seoTitle: 'Serverless GPU vs. Dedicated Pod: Duty Crossover Math',
     seoDescription:
       'When do scale-to-zero Serverless GPUs (Modal, RunPod Serverless Flex) beat 24/7 Dedicated GPU pods AND hosted APIs? Live utilization crossover calculator.',
     h1: 'Serverless GPU vs. Dedicated Pod: Utilization Crossover Math',
@@ -67,7 +67,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'api-vs-self-hosted-gpu',
-    seoTitle: 'LLM API vs. Self-Hosted Cloud GPU: The Complete 2026 Break-Even Guide',
+    seoTitle: 'LLM API vs. Self-Hosted Cloud GPU Break-Even Guide',
     seoDescription:
       'The 3-zone economics of AI inference in 2026: when to stay on APIs, when to use scale-to-zero serverless GPUs, and when to rent dedicated MI300X/H200/H100 pods.',
     h1: 'LLM API vs. Self-Hosted Cloud GPU: Exact Break-Even Math',
@@ -116,9 +116,9 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'runpod-vs-vast-ai',
-    seoTitle: 'RunPod vs. Vast.ai (2026): Live GPU Pricing & Reliability Breakdown',
+    seoTitle: 'RunPod vs. Vast.ai: Live GPU Pricing & SLA Breakdown',
     seoDescription:
-      'Head-to-head live hourly GPU pricing comparison between RunPod (Community & Secure Cloud) and Vast.ai verified hosts across B200, H200, H100, A100, L40S & RTX 4090.',
+      'Head-to-head live hourly GPU pricing between RunPod (Community & Secure Cloud) and Vast.ai verified hosts across B200, H200, H100, A100, L40S & RTX 4090.',
     h1: 'RunPod vs. Vast.ai: Live GPU Cloud Comparison',
     lead: 'Both deliver aggressive hourly GPU pricing, but differ sharply on SLA predictability, network storage, MI300X/Serverless availability, and multi-GPU verification.',
     kind: 'providers',
@@ -165,7 +165,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'runpod-vs-lambda',
-    seoTitle: 'RunPod vs. Lambda Labs (2026): Live H100, B200 & A100 Pricing Comparison',
+    seoTitle: 'RunPod vs. Lambda Labs: H100, B200 & A100 Price Duel',
     seoDescription:
       'Compare live RunPod hourly rates against Lambda Labs on-demand H100, B200 & A100 instances with real break-even math.',
     h1: 'RunPod vs. Lambda Labs: Cloud GPU Comparison',
@@ -214,7 +214,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'runpod-vs-modal',
-    seoTitle: 'RunPod vs. Modal (2026): Dedicated 24/7 Pods vs. Scale-to-Zero Serverless',
+    seoTitle: 'RunPod vs. Modal: 24/7 Pods vs. Scale-to-Zero GPU',
     seoDescription:
       'Exact utilization crossover between Modal per-second scale-to-zero GPUs and RunPod dedicated pods & Serverless Flex. Stop overpaying for idle GPUs.',
     h1: 'RunPod vs. Modal: Dedicated Pods vs. Scale-to-Zero GPU',
@@ -264,7 +264,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'modal-vs-runpod-serverless',
-    seoTitle: 'Modal vs. RunPod Serverless Flex (2026): Per-Second GPU Comparison',
+    seoTitle: 'Modal vs. RunPod Serverless Flex: Per-Second GPU Duel',
     seoDescription:
       'Head-to-head serverless GPU pricing comparison: Modal scale-to-zero vs. RunPod Serverless Flex (FlashBoot) across B200, H200, H100, A100 & L40S.',
     h1: 'Modal vs. RunPod Serverless Flex: Serverless GPU Duel',
@@ -314,7 +314,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'runpod-vs-digitalocean',
-    seoTitle: 'RunPod vs. DigitalOcean GPU Droplets (2026): Live Pricing Comparison',
+    seoTitle: 'RunPod vs. DigitalOcean GPU Droplets: Pricing Duel',
     seoDescription:
       'Compare RunPod Secure & Community Cloud against DigitalOcean MI300X ($2.59/hr), HGX H200 ($4.47/hr), H100 ($4.41/hr) & L40S ($1.57/hr) GPU Droplets.',
     h1: 'RunPod vs. DigitalOcean GPU Droplets: Pricing & Break-Even',
@@ -363,7 +363,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'runpod-vs-vultr',
-    seoTitle: 'RunPod vs. Vultr Cloud GPU (2026): Live API Pricing Comparison',
+    seoTitle: 'RunPod vs. Vultr Cloud GPU: Live API Pricing Duel',
     seoDescription:
       'Compare live hourly GPU rates from RunPod GraphQL and Vultr v2 API across MI300X, L40S, A100, H100 & B200 nodes.',
     h1: 'RunPod vs. Vultr Cloud GPU: Live Pricing Comparison',
@@ -412,9 +412,9 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'mi300x-vs-h200',
-    seoTitle: 'AMD MI300X (192GB) vs. NVIDIA H200 (141GB) Cloud Pricing & TCO (2026)',
+    seoTitle: 'AMD MI300X (192GB) vs. NVIDIA H200 (141GB) Cloud TCO',
     seoDescription:
-      'Live cloud price & LLM inference duel: AMD MI300X ($2.39/hr RunPod, $2.59/hr DO, 192GB) vs. NVIDIA H200 SXM ($3.59/hr, 141GB). Includes honest 0.85x ROCm modeling.',
+      'Live cloud price & LLM inference duel: AMD MI300X ($2.39/hr RunPod, 192GB) vs. NVIDIA H200 SXM ($3.59/hr, 141GB), including honest 0.85x ROCm modeling.',
     h1: 'AMD MI300X (192GB) vs. NVIDIA H200 (141GB): Cloud Inference Duel',
     lead: 'MI300X delivers 36% more VRAM (192GB vs 141GB) and 10% higher raw HBM bandwidth at 33% lower hourly cost ($2.39 vs $3.59/hr) — weighed honestly against CUDA vs. ROCm ecosystem maturity.',
     kind: 'gpus',
@@ -461,7 +461,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'mi300x-vs-h100',
-    seoTitle: 'AMD MI300X (192GB) vs. NVIDIA H100 SXM (80GB) Cloud Pricing (2026)',
+    seoTitle: 'AMD MI300X (192GB) vs. NVIDIA H100 SXM (80GB) Pricing',
     seoDescription:
       'Compare 1x AMD MI300X ($2.39/hr, 192GB) against 2x NVIDIA H100 SXM ($5.38/hr, 160GB) for Llama 3.3 70B FP8 and Qwen 72B production inference.',
     h1: 'AMD MI300X (192GB) vs. NVIDIA H100 SXM (80GB): 70B Cost Duel',
@@ -510,7 +510,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'mi300x-vs-b200',
-    seoTitle: 'AMD MI300X (192GB) vs. NVIDIA B200 (180GB) Cloud GPU Duel (2026)',
+    seoTitle: 'AMD MI300X (192GB) vs. NVIDIA B200 (180GB) TCO Duel',
     seoDescription:
       'Compare budget 192GB HBM3 AMD MI300X ($2.39/hr) against flagship 180GB HBM3e NVIDIA Blackwell B200 ($5.98–$8.99/hr) for large LLM inference.',
     h1: 'AMD MI300X (192GB) vs. NVIDIA B200 (180GB): Value vs. Speed',
@@ -559,7 +559,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'h100-vs-h200',
-    seoTitle: 'NVIDIA H100 vs. H200 for LLM Inference (2026): Live Cloud Pricing & TCO',
+    seoTitle: 'NVIDIA H100 vs. H200 for LLM Inference: Pricing & TCO',
     seoDescription:
       'Compare H100 80GB vs. H200 141GB HBM3e live cloud prices, memory bandwidth (3.35 vs 4.8 TB/s), and 70B FP8 total monthly cost.',
     h1: 'NVIDIA H100 SXM vs. H200 SXM: Inference Cost Duel',
@@ -608,7 +608,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'h100-vs-b200',
-    seoTitle: 'NVIDIA H100 vs. B200 Blackwell (2026): Cloud GPU Price & Performance Duel',
+    seoTitle: 'NVIDIA H100 vs. B200 Blackwell: Price & Throughput',
     seoDescription:
       'Live hourly rates and throughput-per-dollar comparison between NVIDIA H100 SXM (80GB) and Blackwell B200 (180GB).',
     h1: 'NVIDIA H100 SXM vs. B200 Blackwell: Cost per Million Tokens',
@@ -657,7 +657,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'h200-vs-b200',
-    seoTitle: 'NVIDIA H200 (141GB) vs. B200 Blackwell (180GB) Cloud Pricing (2026)',
+    seoTitle: 'NVIDIA H200 (141GB) vs. B200 Blackwell Cloud Pricing',
     seoDescription:
       'Compare NVIDIA H200 SXM (141GB, 4.8 TB/s) against Blackwell B200 (180GB, 8.0 TB/s) across RunPod, Modal, Vast.ai, Lambda & Vultr.',
     h1: 'NVIDIA H200 SXM vs. B200 Blackwell: Flagship Inference Duel',
@@ -706,7 +706,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'h100-vs-a100-80gb',
-    seoTitle: 'NVIDIA H100 vs. A100 80GB (2026): Live Pricing & FP8 vs. INT4 Math',
+    seoTitle: 'NVIDIA H100 vs. A100 80GB: Pricing & FP8 vs. INT4',
     seoDescription:
       'Compare H100 80GB and A100 80GB cloud pricing across RunPod, Vast.ai, Lambda, Vultr & Modal. See why FP8 favors H100 while INT4 favors A100.',
     h1: 'NVIDIA H100 vs. A100 80GB: Which 80GB GPU Wins?',
@@ -755,7 +755,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'a100-vs-l40s',
-    seoTitle: 'NVIDIA A100 (80GB) vs. L40S (48GB) Cloud GPU Pricing & Inference (2026)',
+    seoTitle: 'NVIDIA A100 (80GB) vs. L40S (48GB) Cloud GPU Pricing',
     seoDescription:
       'Compare NVIDIA A100 80GB (HBM2e, 2.0 TB/s, no FP8) vs. L40S 48GB (GDDR6, 864 GB/s, native FP8) across RunPod, DigitalOcean, Vultr, Vast.ai & Modal.',
     h1: 'NVIDIA A100 (80GB) vs. L40S (48GB): Mid-Tier Inference Duel',
@@ -804,7 +804,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'l40s-vs-rtx-4090',
-    seoTitle: 'NVIDIA L40S (48GB) vs. RTX 4090 (24GB) Cloud GPU Pricing (2026)',
+    seoTitle: 'NVIDIA L40S (48GB) vs. RTX 4090 (24GB) Cloud Pricing',
     seoDescription:
       'Compare datacenter L40S 48GB against consumer RTX 4090 24GB for 8B–32B LLM inference across RunPod, Vast.ai, DigitalOcean & Vultr.',
     h1: 'NVIDIA L40S (48GB) vs. RTX 4090 (24GB): Sub-$1/hr GPU Duel',
@@ -853,7 +853,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'rtx-5090-vs-rtx-4090',
-    seoTitle: 'NVIDIA RTX 5090 (32GB) vs. RTX 4090 (24GB) Cloud GPU Pricing (2026)',
+    seoTitle: 'NVIDIA RTX 5090 (32GB) vs. RTX 4090 (24GB) Pricing',
     seoDescription:
       'Compare Blackwell RTX 5090 32GB GDDR7 (1.79 TB/s) vs. RTX 4090 24GB GDDR6X (1.01 TB/s) cloud pricing on RunPod and Vast.ai for 8B–32B inference.',
     h1: 'NVIDIA RTX 5090 (32GB) vs. RTX 4090 (24GB): Consumer Cloud Duel',
@@ -902,7 +902,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'rtx-5090-vs-l40s',
-    seoTitle: 'NVIDIA RTX 5090 (32GB) vs. L40S (48GB) Cloud GPU Pricing (2026)',
+    seoTitle: 'NVIDIA RTX 5090 (32GB) vs. L40S (48GB) Cloud Pricing',
     seoDescription:
       'Compare consumer RTX 5090 32GB GDDR7 (1.79 TB/s, ~$0.50–$0.69/hr) vs. datacenter L40S 48GB ECC (864 GB/s, $0.79–$1.57/hr) for 32B inference.',
     h1: 'NVIDIA RTX 5090 (32GB) vs. L40S (48GB): Speed vs. Enterprise VRAM',
@@ -951,7 +951,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'h100-sxm-vs-h100-pcie',
-    seoTitle: 'NVIDIA H100 SXM vs. H100 PCIe (80GB) Cloud Pricing & Speed (2026)',
+    seoTitle: 'NVIDIA H100 SXM vs. H100 PCIe (80GB) Pricing & Speed',
     seoDescription:
       'Compare H100 SXM5 ($2.69/hr, 3.35 TB/s NVLink) against H100 PCIe ($1.99/hr, 2.0 TB/s) across RunPod, Vast.ai, Lambda Labs & DigitalOcean.',
     h1: 'NVIDIA H100 SXM vs. H100 PCIe (80GB): Is SXM Worth +35%?',
@@ -1000,7 +1000,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'vast-ai-vs-lambda',
-    seoTitle: 'Vast.ai vs. Lambda Labs (2026): Live Cloud GPU Pricing Comparison',
+    seoTitle: 'Vast.ai vs. Lambda Labs: Cloud GPU Pricing Comparison',
     seoDescription:
       'Compare Vast.ai verified 1-GPU marketplace pricing against Lambda Labs enterprise on-demand H100, B200 & A100 clusters.',
     h1: 'Vast.ai vs. Lambda Labs: Marketplace vs. AI Neocloud',
@@ -1049,7 +1049,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'vast-ai-vs-modal',
-    seoTitle: 'Vast.ai vs. Modal (2026): Cheapest Marketplace GPU vs. Scale-to-Zero',
+    seoTitle: 'Vast.ai vs. Modal: Marketplace GPU vs. Scale-to-Zero',
     seoDescription:
       'Compare Vast.ai lowest verified hourly GPU rates against Modal per-second scale-to-zero Serverless GPUs across utilization duty cycles.',
     h1: 'Vast.ai vs. Modal: Budget 24/7 GPU vs. Scale-to-Zero Serverless',
@@ -1099,7 +1099,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'digitalocean-vs-lambda',
-    seoTitle: 'DigitalOcean GPU Droplets vs. Lambda Labs (2026): Live Pricing Duel',
+    seoTitle: 'DigitalOcean GPU Droplets vs. Lambda Labs Price Duel',
     seoDescription:
       'Compare DigitalOcean GPU Droplets (MI300X $2.59/hr, H200 $4.47/hr, H100 $4.41/hr, L40S $1.57/hr) against Lambda Labs on-demand GPUs.',
     h1: 'DigitalOcean GPU Droplets vs. Lambda Labs: Enterprise Cloud Duel',
@@ -1148,7 +1148,7 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
   },
   {
     slug: 'digitalocean-vs-vultr',
-    seoTitle: 'DigitalOcean GPU Droplets vs. Vultr Cloud GPU (2026): Live Pricing',
+    seoTitle: 'DigitalOcean GPU Droplets vs. Vultr Cloud GPU Pricing',
     seoDescription:
       'Compare DigitalOcean GPU Droplets (MI300X, H200, H100, L40S) against Vultr Cloud GPU & 8x Bare Metal nodes (L40S, A100, H100, MI300X, B200).',
     h1: 'DigitalOcean vs. Vultr Cloud GPU: Developer Cloud Showdown',
@@ -1157,9 +1157,9 @@ export const COMPARE_PAGES: ComparePageConfig[] = [
     leftProvider: 'digitalocean',
     rightProvider: 'vultr',
     defaultCalculator: {
-      selfHostedModelSlug: 'llama-3-3-70b',
-      apiModelId: 'together-llama-3-3-70b',
-      dailyTokensM: 80,
+      selfHostedModelSlug: 'mistral-large-4',
+      apiModelId: 'openrouter-mistral-large-4',
+      dailyTokensM: 95,
       quantization: 'fp8',
     },
     verdictBullets: [

@@ -1,5 +1,5 @@
 import rawWeeklyBulletins from '../../data/history/weekly_bulletins.json';
-import { getProviderFactualNote, isProviderAffiliateActive } from './affiliates';
+import { buildGoRedirectRel, getProviderFactualNote, isProviderAffiliateActive } from './affiliates';
 import {
   HOURS_PER_MONTH,
   calculateBreakEven,
@@ -110,6 +110,32 @@ interface WeeklyFloorEntry {
   billing_mode: string;
 }
 
+export interface WeeklyEditorialCalloutMeta {
+  eyebrow: string;
+  headline: string;
+  metric: string;
+  detail: string;
+  calc_label: string;
+  calc_href: string;
+  target_gpu?: GpuSlug;
+}
+
+export interface WeeklyEditorialPayload {
+  focus_slot: number;
+  focus_theme: string;
+  seo_title: string;
+  seo_description: string;
+  h1: string;
+  subtitle: string;
+  key_verdict: string;
+  table_metric_header?: string;
+  sections: InsightSection[];
+  faq: InsightFaq[];
+  mid_callout: WeeklyEditorialCalloutMeta;
+  end_callout: WeeklyEditorialCalloutMeta;
+  related_tools: RelatedLink[];
+}
+
 export interface WeeklyBulletinRecord {
   week_key: string;
   slug: string;
@@ -119,6 +145,8 @@ export interface WeeklyBulletinRecord {
   gpu_offer_count: number;
   api_model_count: number;
   headline_stat: string;
+  focus_slot?: number;
+  focus_theme?: string;
   key_floors: {
     h100_sxm: number | null;
     h200_sxm: number | null;
@@ -131,6 +159,7 @@ export interface WeeklyBulletinRecord {
   newly_tracked_gpus: string[];
   has_verified_moves: boolean;
   last_checked_utc?: string;
+  editorial?: WeeklyEditorialPayload;
 }
 
 interface WeeklyBulletinsPayload {
@@ -240,7 +269,7 @@ function buildOfferPartnerProps(
   return {
     partnerLabel: label,
     partnerHref: `/go/${provider}?${params.toString()}`,
-    partnerRel: isAffiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer',
+    partnerRel: buildGoRedirectRel(isAffiliate),
     partnerProvider: provider,
     partnerPlacement: placement,
     partnerItem: offer.gpu_slug,
@@ -1530,6 +1559,137 @@ function buildCodingAgentsCachingArticle(prices: PricesPayload, liveDate: string
   };
 }
 
+function computeFocusSlotFromWeekKey(weekKey: string): number {
+  const m = /^(\d{4})-W(\d{2})$/i.exec(weekKey.trim());
+  if (!m) return 0;
+  const isoYear = Number(m[1]);
+  const isoWeek = Number(m[2]);
+  const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+  const jan4Dow = jan4.getUTCDay() || 7;
+  const week1MonMs = jan4.getTime() - (jan4Dow - 1) * 86_400_000;
+  const mondayMs = week1MonMs + (isoWeek - 1) * 7 * 86_400_000;
+  const epochMs = Date.UTC(2025, 11, 29);
+  const ordinal = Math.round((mondayMs - epochMs) / (7 * 86_400_000));
+  return (((ordinal + 3) % 4) + 4) % 4;
+}
+
+function buildWeeklyFocusTable(
+  record: WeeklyBulletinRecord,
+  focusSlot: number
+): InsightTable {
+  const fmtFloor = (v: number | null | undefined) =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0 ? `$${v.toFixed(2)}/hr` : 'No verified offer';
+
+  const deltaLabel = (slug: GpuSlug, hasFloor: boolean, shortMode = false): string => {
+    const move = record.gpu_moves.find((m) => m.gpu_slug === slug);
+    if (move) return `${move.delta_pct > 0 ? '+' : ''}${move.delta_pct.toFixed(1)}%`;
+    if (record.newly_tracked_gpus.includes(slug)) return shortMode ? 'New SKU' : 'Newly tracked';
+    return hasFloor ? (shortMode ? 'Flat' : '0.0% (flat)') : '—';
+  };
+
+  if (focusSlot === 1) {
+    // Focus 1: High-HBM & MoE Bandwidth Matrix (8-GPU node sizing & $/GB-HBM)
+    const rows = GPU_LIST.map((g) => {
+      const f = record.gpu_floors[g.slug];
+      const rate = f?.price_per_hour ?? null;
+      const perGb = rate !== null && rate > 0 ? `$${(rate / g.vramGb).toFixed(4)}` : '—';
+      const node8 = rate !== null && rate > 0 ? fmtUsd(rate * HOURS_PER_MONTH * 8) : '—';
+      return [
+        g.shortName,
+        `${g.vramGb} GB (${g.memBandwidthTBs} TB/s)`,
+        rate !== null ? `${fmtRate(rate, rate < 1 ? 3 : 2)}/hr` : 'No verified offer',
+        perGb,
+        deltaLabel(g.slug, Boolean(f), true),
+        node8,
+      ];
+    });
+    return {
+      caption: `High-HBM & MoE Bandwidth Matrix (${record.week_key} · ${record.snapshot_date_utc})`,
+      headers: ['Accelerator', 'HBM & Bandwidth', 'Verified $/hr', '$/GB-hr', 'WoW Shift', '8-GPU Node /mo'],
+      numericCols: [1, 2, 3, 4, 5],
+      rows,
+      footnote: record.compared_against_date_utc
+        ? `8-GPU Node /mo models continuous 8x cluster burn (730.5h) for 400B–671B MoE sizing; deltas vs. ${record.compared_against_date_utc}.`
+        : 'Initial verified high-HBM baseline snapshot.',
+    };
+  }
+
+  if (focusSlot === 2) {
+    // Focus 2: Workstation/Ada Sub-$1 Bandwidth & Quantized 32B TCO Matrix
+    const rows = GPU_LIST.map((g) => {
+      const f = record.gpu_floors[g.slug];
+      const rate = f?.price_per_hour ?? null;
+      const perTbs = rate !== null && rate > 0 ? `$${(rate / g.memBandwidthTBs).toFixed(2)}` : '—';
+      const pod1Mo = rate !== null && rate > 0 ? fmtUsd(rate * HOURS_PER_MONTH + 12) : '—';
+      return [
+        g.shortName,
+        `${g.memBandwidthTBs} TB/s`,
+        rate !== null ? `${fmtRate(rate, rate < 1 ? 3 : 2)}/hr` : 'No verified offer',
+        perTbs,
+        deltaLabel(g.slug, Boolean(f), true),
+        pod1Mo,
+      ];
+    });
+    return {
+      caption: `Decode Bandwidth & Single-Pod TCO Matrix (${record.week_key} · ${record.snapshot_date_utc})`,
+      headers: ['GPU SKU', 'Mem Bus BW', 'Floor $/hr', '$/TB-s-hr', '7-Day Move', '1-GPU Pod + NVMe'],
+      numericCols: [1, 2, 3, 4, 5],
+      rows,
+      footnote: record.compared_against_date_utc
+        ? `$/TB-s-hr divides verified hourly floor (${record.snapshot_date_utc} vs. ${record.compared_against_date_utc}) by memory bandwidth; 1-GPU Pod includes $12/mo NVMe weights volume.`
+        : 'Decode bandwidth per dollar baseline.',
+    };
+  }
+
+  if (focusSlot === 3) {
+    // Focus 3: Usable KV-Cache Ceiling & Continuous Prefix-Caching Pod Ledger
+    const rows = GPU_LIST.map((g) => {
+      const f = record.gpu_floors[g.slug];
+      const rate = f?.price_per_hour ?? null;
+      const usableVram = `${(g.vramGb * 0.9).toFixed(1)} GB`;
+      return [
+        g.shortName,
+        usableVram,
+        rate !== null ? `${fmtRate(rate, rate < 1 ? 3 : 2)}/hr` : 'No verified offer',
+        f ? f.provider_name : '—',
+        deltaLabel(g.slug, Boolean(f), false),
+        rate !== null ? fmtUsd(rate * HOURS_PER_MONTH) : '—',
+      ];
+    });
+    return {
+      caption: `vLLM Usable KV Pool & Floor Ledger (${record.week_key} · ${record.snapshot_date_utc})`,
+      headers: ['GPU Model', 'Usable (0.9x)', 'Hourly Rate', 'Lowest Cloud', 'Weekly Delta', 'Continuous /mo'],
+      numericCols: [1, 2, 4, 5],
+      rows,
+      footnote: record.compared_against_date_utc
+        ? `Usable (0.9x) reflects vLLM --gpu-memory-utilization 0.90 ceiling for weights + resident prefix KV blocks; weekly deltas vs. ${record.compared_against_date_utc}.`
+        : `Initial KV-cache capacity & hourly floor baseline (${fmtFloor(record.key_floors.h100_sxm)} H100).`,
+    };
+  }
+
+  // Focus 0: Hopper Dedicated vs Serverless & Concurrency Snapshot
+  const floorRows = GPU_LIST.map((g) => {
+    const f = record.gpu_floors[g.slug];
+    return [
+      g.shortName,
+      `${g.vramGb} GB`,
+      f ? `${fmtRate(f.price_per_hour, f.price_per_hour < 1 ? 3 : 2)}/hr` : 'No verified offer',
+      f ? f.provider_name : '—',
+      deltaLabel(g.slug, Boolean(f), false),
+      f ? fmtUsd(f.price_per_hour * HOURS_PER_MONTH) : '—',
+    ];
+  });
+  return {
+    caption: `Verified Weekly Cloud GPU Floor Snapshot (${record.week_key} · ${record.snapshot_date_utc})`,
+    headers: ['GPU', 'VRAM', 'Floor $/hr', 'Cheapest Cloud', 'Weekly Move', '24/7 Monthly'],
+    numericCols: [1, 2, 4, 5],
+    rows: floorRows,
+    footnote: record.compared_against_date_utc
+      ? `Weekly deltas computed deterministically against prior verified snapshot (${record.compared_against_date_utc}).`
+      : 'Initial verified baseline snapshot.',
+  };
+}
+
 /**
  * Convert each archived WeeklyBulletinRecord into a full Stripe Press Living Data Bulletin.
  * Null-safe: absent GPU rates render as "No verified offer" (never "$0.00/hr") and never truncate mid-word.
@@ -1546,25 +1706,74 @@ export function buildWeeklyBulletinArticle(
   const h200Display = fmtFloor(record.key_floors.h200_sxm);
   const b200Display = fmtFloor(record.key_floors.b200);
 
-  const floorRows = GPU_LIST.map((g) => {
-    const f = record.gpu_floors[g.slug];
-    const move = record.gpu_moves.find((m) => m.gpu_slug === g.slug);
-    const deltaStr = move
-      ? `${move.delta_pct > 0 ? '+' : ''}${move.delta_pct.toFixed(1)}%`
-      : record.newly_tracked_gpus.includes(g.slug)
-      ? 'Newly tracked'
-      : f
-      ? '0.0% (flat)'
-      : '—';
-    return [
-      g.shortName,
-      `${g.vramGb} GB`,
-      f ? `${fmtRate(f.price_per_hour, f.price_per_hour < 1 ? 3 : 2)}/hr` : 'No verified offer',
-      f ? f.provider_name : '—',
-      deltaStr,
-      f ? fmtUsd(f.price_per_hour * HOURS_PER_MONTH) : '—',
-    ];
-  });
+  const focusSlot =
+    record.editorial?.focus_slot ??
+    record.focus_slot ??
+    computeFocusSlotFromWeekKey(record.week_key);
+
+  const primaryTable = buildWeeklyFocusTable(record, focusSlot);
+  const ed = record.editorial;
+
+  const resolvePartnerForGpu = (targetGpu?: GpuSlug, fallbackGpu: GpuSlug = 'h100-sxm'): GpuOffer | null => {
+    const slug = targetGpu ?? fallbackGpu;
+    return (
+      cheapestAffiliateOfferForGpu(prices, slug, 'dedicated_hourly') ??
+      lowestOfferForProviderGpu(prices, 'runpod', 'mi300x', 'dedicated_hourly') ??
+      cheapestAffiliateOfferForGpu(prices, fallbackGpu, 'dedicated_hourly')
+    );
+  };
+
+  if (ed) {
+    const midPartner = resolvePartnerForGpu(ed.mid_callout.target_gpu, 'mi300x');
+    const endPartner = resolvePartnerForGpu(ed.end_callout.target_gpu, 'h100-sxm');
+    const safeVerdict =
+      record.key_floors.mi300x === null && !ed.key_verdict.includes('No verified offer')
+        ? `${ed.key_verdict} (MI300X: No verified offer in current feed.)`
+        : ed.key_verdict;
+
+    return {
+      slug: record.slug,
+      kind: 'weekly_bulletin',
+      category: 'Weekly Bulletin',
+      seoTitle: ed.seo_title,
+      seoDescription: ed.seo_description,
+      h1: ed.h1,
+      subtitle: ed.subtitle,
+      heroMetric: record.headline_stat,
+      readingMinutes: 4,
+      datePublished: record.snapshot_date_utc,
+      dateModified: (record.last_checked_utc ?? record.generated_at_utc).slice(0, 10),
+      keyVerdict: safeVerdict,
+      primaryTable,
+      midCallout: {
+        eyebrow: ed.mid_callout.eyebrow,
+        headline: ed.mid_callout.headline,
+        metric: ed.mid_callout.metric,
+        detail: ed.mid_callout.detail,
+        calcLabel: ed.mid_callout.calc_label,
+        calcHref: ed.mid_callout.calc_href,
+        ...buildOfferPartnerProps(midPartner, `insight_bulletin_${record.week_key.toLowerCase()}_mid`, {
+          prefix: 'Confirmed?',
+        }),
+      },
+      sections: ed.sections,
+      endCallout: {
+        eyebrow: ed.end_callout.eyebrow,
+        headline: ed.end_callout.headline,
+        metric: ed.end_callout.metric,
+        detail: ed.end_callout.detail,
+        calcLabel: ed.end_callout.calc_label,
+        calcHref: ed.end_callout.calc_href,
+        ...buildOfferPartnerProps(endPartner, `insight_bulletin_${record.week_key.toLowerCase()}_end`, {
+          prefix: 'Confirmed?',
+        }),
+      },
+      faq: ed.faq,
+      relatedTools: ed.related_tools,
+      relatedTags: ['prices', 'weekly'],
+      llmsOneLiner: `Weekly GPU Price Bulletin ${record.week_key} (${record.snapshot_date_utc}, ${ed.focus_theme}): ${record.headline_stat}; H100 ${h100Display}, MI300X ${mi300xDisplay}, H200 ${h200Display}.`,
+    };
+  }
 
   const moveBullets: string[] = [
     ...record.gpu_moves.map(
@@ -1609,7 +1818,10 @@ export function buildWeeklyBulletinArticle(
     kind: 'weekly_bulletin',
     category: 'Weekly Bulletin',
     seoTitle,
-    seoDescription: seoDescription.length <= 158 ? seoDescription : `Verified ${record.week_key} cloud GPU price bulletin (${record.snapshot_date_utc}): H100 ${h100Display}, MI300X ${mi300xDisplay}, H200 ${h200Display}, B200 ${b200Display}.`,
+    seoDescription:
+      seoDescription.length <= 158
+        ? seoDescription
+        : `Verified ${record.week_key} cloud GPU price bulletin (${record.snapshot_date_utc}): H100 ${h100Display}, MI300X ${mi300xDisplay}, H200 ${h200Display}, B200 ${b200Display}.`,
     h1: `Weekly Cloud GPU & LLM API Price Bulletin — ${record.week_key}`,
     subtitle: `Deterministic weekly price-movement ledger verified on ${record.snapshot_date_utc} across ${record.gpu_offer_count} GPU offers and ${record.api_model_count} API models.`,
     heroMetric: record.headline_stat,
@@ -1617,15 +1829,7 @@ export function buildWeeklyBulletinArticle(
     datePublished: record.snapshot_date_utc,
     dateModified: (record.last_checked_utc ?? record.generated_at_utc).slice(0, 10),
     keyVerdict: `In week ${record.week_key} (${record.snapshot_date_utc}), lowest verified cloud GPU floors stand at ${mi300xDisplay} for AMD MI300X, ${h100Display} for NVIDIA H100 SXM, ${h200Display} for H200 SXM, and ${b200Display} for B200. Top verified weekly movement: ${moveSummary}`,
-    primaryTable: {
-      caption: `Verified Weekly Cloud GPU Floor Snapshot (${record.week_key} · ${record.snapshot_date_utc})`,
-      headers: ['GPU', 'VRAM', 'Floor $/hr', 'Cheapest Cloud', 'Weekly Move', '24/7 Monthly'],
-      numericCols: [1, 2, 4, 5],
-      rows: floorRows,
-      footnote: record.compared_against_date_utc
-        ? `Weekly deltas computed deterministically against prior verified snapshot (${record.compared_against_date_utc}).`
-        : 'Initial verified baseline snapshot.',
-    },
+    primaryTable,
     midCallout: {
       eyebrow: `Bulletin ${record.week_key} Action`,
       headline: `Re-check your API-vs-GPU break-even at ${record.week_key} rates`,

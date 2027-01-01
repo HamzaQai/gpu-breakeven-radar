@@ -14,9 +14,9 @@ export interface BreakEvenPageConfig {
 export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   {
     slug: 'llama-3-3-70b',
-    seoTitle: 'Llama 3.3 70B Self-Hosted GPU vs. API Break-Even Calculator (2026)',
+    seoTitle: 'Llama 3.3 70B Self-Hosted GPU vs. API Break-Even Math',
     seoDescription:
-      'Exact break-even calculator for Llama 3.3 70B Instruct: compare Together AI, Fireworks, Groq & OpenRouter API spend against RunPod, Vast.ai, DigitalOcean & Modal GPUs.',
+      'Exact break-even calculator for Llama 3.3 70B Instruct: compare Together AI, Fireworks & Groq API spend against RunPod, Vast.ai, DigitalOcean & Modal GPUs.',
     h1: 'Llama 3.3 70B: API vs. Dedicated GPU Break-Even',
     lead: 'Calculate the exact daily token volume where self-hosting Llama 3.3 70B on MI300X, H200, H100, or A100 beats Together AI, Fireworks, Groq, or proprietary APIs.',
     defaultCalculator: {
@@ -54,9 +54,9 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'deepseek-v3',
-    seoTitle: 'DeepSeek-V3 (671B MoE) Self-Hosted vs. API Break-Even Calculator (2026)',
+    seoTitle: 'DeepSeek-V3 (671B MoE) Self-Host vs. API Break-Even',
     seoDescription:
-      'Should you self-host DeepSeek-V3 671B on 8x H200/B200/MI300X or pay per token? Live break-even calculator modeling batched MoE expert-union reads & MLA KV cache.',
+      'Self-host DeepSeek-V3 671B on 8x MI300X, H200, or B200 vs. pay-per-token APIs: live break-even calculator with batched MoE expert reads & MLA KV cache.',
     h1: 'DeepSeek-V3 (671B MoE): Self-Host vs. API Break-Even',
     lead: 'DeepSeek-V3 uses Multi-head Latent Attention (MLA) to shrink KV cache ~15x, yet batched decoding reads the union of active experts (~277B params/step at B=16) and requires ~740+ GB VRAM.',
     defaultCalculator: {
@@ -94,7 +94,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'deepseek-r1',
-    seoTitle: 'DeepSeek-R1 Reasoning Self-Hosted vs. API Break-Even Calculator (2026)',
+    seoTitle: 'DeepSeek-R1 (671B) Reasoning GPU vs. API Break-Even',
     seoDescription:
       'Compare self-hosting DeepSeek-R1 671B on 8x MI300X/H200/B200 vs. Together AI, Fireworks & OpenRouter reasoning token pricing (1:2 input/output ratio).',
     h1: 'DeepSeek-R1 (671B): Reasoning API vs. Dedicated GPU Break-Even',
@@ -134,7 +134,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'deepseek-v4-flash',
-    seoTitle: 'DeepSeek V4.1 Flash API vs. Self-Hosted GPU Break-Even (2026)',
+    seoTitle: 'DeepSeek V4.1 Flash API vs. Self-Hosted GPU Break-Even',
     seoDescription:
       'Can any dedicated cloud GPU beat DeepSeek V4.1 Flash ($0.14/$0.42 per 1M tokens)? Run the honest break-even math with utilization & cache hits.',
     h1: 'DeepSeek V4.1 Flash API vs. Self-Hosted GPU Math',
@@ -174,7 +174,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'deepseek-v4-pro',
-    seoTitle: 'DeepSeek V4 Pro API vs. Self-Hosted GPU Break-Even Calculator (2026)',
+    seoTitle: 'DeepSeek V4 Pro API vs. Self-Hosted GPU Break-Even',
     seoDescription:
       'Live break-even analysis comparing DeepSeek V4 Pro API pricing against self-hosting DeepSeek-V3/R1 or Qwen 3 235B on 8x MI300X, H200, or B200.',
     h1: 'DeepSeek V4 Pro API vs. Self-Hosted Cloud GPUs',
@@ -213,7 +213,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'qwen-2-5-72b',
-    seoTitle: 'Qwen 2.5 72B Self-Hosted GPU vs. API Break-Even Calculator (2026)',
+    seoTitle: 'Qwen 2.5 72B Self-Hosted GPU vs. API Break-Even Math',
     seoDescription:
       'Live break-even analysis for Qwen 2.5 72B Instruct on MI300X, H200, H100 & A100 vs. Together AI, Fireworks & OpenRouter APIs.',
     h1: 'Qwen 2.5 72B: API vs. Dedicated GPU Break-Even',
@@ -252,9 +252,9 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'qwen-3-32b',
-    seoTitle: 'Qwen 3 32B Self-Hosted GPU vs. API Break-Even Calculator (2026)',
+    seoTitle: 'Qwen 3 32B Single-GPU vs. API Break-Even Calculator',
     seoDescription:
-      'Single-GPU Apache 2.0 inference math: Qwen 3 32B on L40S, RTX 5090, RTX 4090 & H100 vs. API pricing.',
+      'Single-GPU Apache 2.0 inference math: compare self-hosting Qwen 3 32B on L40S, RTX 5090, RTX 4090 & H100 against serverless and frontier LLM APIs.',
     h1: 'Qwen 3 32B Dense: Single-GPU Break-Even Calculator',
     lead: 'Apache 2.0 32B models unlock sub-$600/mo dedicated single-GPU hosting on L40S and RTX 5090 — slashing break-even thresholds for mid-sized SaaS apps.',
     defaultCalculator: {
@@ -291,7 +291,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'qwen-3-235b',
-    seoTitle: 'Qwen 3 235B-A22B MoE Self-Hosted vs. API Break-Even (2026)',
+    seoTitle: 'Qwen 3 235B-A22B MoE Self-Host vs. API Break-Even',
     seoDescription:
       'Calculate exact GPU count (2x MI300X / 2x H200 / 4x H100) and token break-even for Qwen 3 235B-A22B Apache 2.0 MoE.',
     h1: 'Qwen 3 235B-A22B (MoE): Dedicated GPU Break-Even',
@@ -330,9 +330,9 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'llama-4-maverick',
-    seoTitle: 'Llama 4 Maverick (400B MoE) GPU vs. API Break-Even Calculator (2026)',
+    seoTitle: 'Llama 4 Maverick (400B MoE) GPU vs. API Break-Even',
     seoDescription:
-      'VRAM, KV-cache, and hourly cloud GPU break-even math for Llama 4 Maverick (400B total / 17B active MoE).',
+      'VRAM, GQA KV-cache, and live cloud GPU break-even math for Llama 4 Maverick (400B total / 17B active MoE) across 4x MI300X, 4x H200, and hosted APIs.',
     h1: 'Llama 4 Maverick (400B MoE): API vs. Dedicated GPU',
     lead: '128 experts with top-1 routed + 1 shared expert (17B active) keep batched memory reads far leaner than top-8 MoEs — calculate 4x MI300X/H200 vs. API economics.',
     defaultCalculator: {
@@ -369,7 +369,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'llama-4-scout',
-    seoTitle: 'Llama 4 Scout (109B MoE) GPU vs. API Break-Even Calculator (2026)',
+    seoTitle: 'Llama 4 Scout (109B MoE) Single-GPU vs. API Break-Even',
     seoDescription:
       'Single-H200 / single-MI300X / single-H100 INT4 break-even analysis for Llama 4 Scout (109B total / 17B active MoE).',
     h1: 'Llama 4 Scout (109B MoE): Single-GPU Break-Even',
@@ -408,7 +408,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'mistral-large-4',
-    seoTitle: 'Mistral Large 4 Self-Hosted GPU vs. API Break-Even Calculator (2026)',
+    seoTitle: 'Mistral Large 4 Self-Hosted GPU vs. API Break-Even',
     seoDescription:
       'Calculate the exact daily token break-even for self-hosting Mistral Large 4 on MI300X/H100/H200/B200 vs. Mistral API.',
     h1: 'Mistral Large 4: API vs. Self-Hosted GPU Break-Even',
@@ -447,7 +447,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'mistral-large',
-    seoTitle: 'Mistral Large Sovereign GPU vs. Frontier API Break-Even (2026)',
+    seoTitle: 'Mistral Large (123B) Sovereign GPU vs. API Break-Even',
     seoDescription:
       'Compare self-hosting Mistral Large (123B) on dedicated EU/US GPUs (MI300X, B200, 2x H100) against GPT-6.2 Sol and Claude Sonnet 5.5 APIs.',
     h1: 'Mistral Large (123B): Sovereign GPU vs. Frontier API Break-Even',
@@ -486,7 +486,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'claude-sonnet-5-5-vs-self-hosted',
-    seoTitle: 'Claude Sonnet 5.5 API vs. Self-Hosted GPU Break-Even (2026)',
+    seoTitle: 'Claude Sonnet 5.5 API vs. Self-Hosted GPU Break-Even',
     seoDescription:
       'Spending $5k–$50k/mo on Claude Sonnet 5.5 ($2/$10 per 1M)? See the exact daily token threshold where offloading traffic to dedicated GPUs saves 60–80%.',
     h1: 'Claude Sonnet 5.5 API vs. Self-Hosted Open-Weight GPUs',
@@ -525,7 +525,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'claude-vs-self-host',
-    seoTitle: 'Anthropic Claude API vs. Self-Hosted Cloud GPU Break-Even (2026)',
+    seoTitle: 'Anthropic Claude API vs. Self-Hosted GPU Break-Even',
     seoDescription:
       'Complete Anthropic Claude (Haiku, Sonnet, Opus 5.5) vs. self-hosted GPU break-even calculator modeling 95% prompt cache discounts, duty cycles & vLLM VRAM.',
     h1: 'Anthropic Claude API vs. Self-Hosted GPU: Break-Even Math',
@@ -564,7 +564,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'claude-opus-5-5-vs-self-hosted',
-    seoTitle: 'Claude Opus 5.5 ($5/$25) API vs. Self-Hosted GPU Break-Even (2026)',
+    seoTitle: 'Claude Opus 5.5 ($5/$25) vs. Self-Hosted GPU Math',
     seoDescription:
       'Quantify exact monthly savings from offloading high-volume Claude Opus 5.5 tasks to Qwen 3 235B or DeepSeek-R1 on dedicated cloud GPUs.',
     h1: 'Claude Opus 5.5 API vs. Self-Hosted Cloud GPUs',
@@ -603,9 +603,9 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'gpt-6-2-sol-vs-self-hosted',
-    seoTitle: 'OpenAI GPT-6.2 Sol API vs. Self-Hosted GPU Break-Even (2026)',
+    seoTitle: 'OpenAI GPT-6.2 Sol API vs. Self-Hosted GPU Break-Even',
     seoDescription:
-      'Live migration calculator: compare OpenAI GPT-6.2 Sol ($2/$10 per 1M) spend against self-hosting Llama 3.3 70B or Qwen 3 on RunPod, DigitalOcean, Vast.ai, or Modal.',
+      'Live migration calculator: compare OpenAI GPT-6.2 Sol ($2/$10 per 1M) spend against self-hosting Llama 3.3 70B or Qwen 3 on RunPod, DigitalOcean & Modal.',
     h1: 'OpenAI GPT-6.2 Sol API vs. Self-Hosted Cloud GPUs',
     lead: 'Quantify exact dollar savings from migrating high-volume OpenAI GPT-6.2 Sol pipelines to dedicated or scale-to-zero cloud GPUs.',
     defaultCalculator: {
@@ -642,7 +642,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'openai-vs-self-host',
-    seoTitle: 'OpenAI API vs. Self-Hosted Cloud GPU Break-Even Calculator (2026)',
+    seoTitle: 'OpenAI API vs. Self-Hosted Cloud GPU Break-Even Math',
     seoDescription:
       'Compare OpenAI GPT-6.2 Sol, GPT-6.2 Astra, GPT-5, GPT-4o & GPT-6 Luna API bills against dedicated & serverless GPUs on RunPod, DigitalOcean, Vast.ai & Modal.',
     h1: 'OpenAI API vs. Self-Hosted GPU: Complete Break-Even Calculator',
@@ -681,9 +681,9 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'gpt-4o-vs-self-hosted',
-    seoTitle: 'OpenAI GPT-4o API vs. Self-Hosted GPU Break-Even Calculator (2026)',
+    seoTitle: 'OpenAI GPT-4o API vs. Self-Hosted GPU Break-Even',
     seoDescription:
-      'Still paying $2.50/$10 per 1M tokens on GPT-4o? Calculate exact monthly savings from migrating legacy GPT-4o workloads to Llama 3.3 70B or Qwen 3 32B on cloud GPUs.',
+      'Still paying $2.50/$10 per 1M tokens on GPT-4o? Calculate exact monthly savings from migrating GPT-4o workloads to Llama 3.3 70B or Qwen 3 32B on cloud GPUs.',
     h1: 'GPT-4o API vs. Self-Hosted Cloud GPUs: Migration Math',
     lead: 'Legacy GPT-4o pipelines ($2.50 in / $10.00 out) carry some of the highest margin-recovery upside when migrated to modern 32B–70B open-weight models on dedicated GPUs.',
     defaultCalculator: {
@@ -720,7 +720,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'gemini-vs-self-host',
-    seoTitle: 'Google Gemini API vs. Self-Hosted Cloud GPU Break-Even (2026)',
+    seoTitle: 'Google Gemini API vs. Self-Hosted GPU Break-Even',
     seoDescription:
       'Compare Google Gemini 4 Carbon, Gemini 4 Neon & Gemini 3.6 Flash API bills against self-hosting open-weight LLMs on MI300X, H200, H100 & B200.',
     h1: 'Google Gemini API vs. Self-Hosted Cloud GPU: Break-Even',
@@ -759,9 +759,9 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'coding-agents-api-vs-gpu',
-    seoTitle: 'Coding Agents Team (100 Devs): API vs. Cloud GPU Break-Even (2026)',
+    seoTitle: 'Coding Agents (100 Devs): API vs. Cloud GPU Break-Even',
     seoDescription:
-      'Calculate real LLM costs for 100 developers running coding agents (15:1 input/output, 85% prompt cache hit, 16k context) on Claude/OpenAI APIs vs. dedicated GPUs.',
+      'Calculate real LLM costs for 100 developers running coding agents (15:1 in/out, 85% prompt cache hit, 16k context) on Claude/OpenAI APIs vs. dedicated GPUs.',
     h1: 'Coding Agents Team (100 Devs): API vs. Self-Hosted GPU Math',
     lead: 'Coding agents have extreme token economics: 15:1 input-to-output ratio, 85% prefix cache hits, and 16k active context. See why prompt caching changes the break-even equation dramatically.',
     defaultCalculator: {
@@ -800,7 +800,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'rag-pipeline-api-vs-gpu',
-    seoTitle: 'RAG & Customer Support Bot (50k Reqs/Day): API vs. GPU Break-Even',
+    seoTitle: 'RAG & Support Bot (50k Reqs/d): API vs. GPU Break-Even',
     seoDescription:
       'Model exact VRAM, 8k retrieved context KV-cache, and monthly cost for a 50,000 req/day RAG or support bot across APIs, Serverless GPUs, and Dedicated Pods.',
     h1: 'RAG / Support Bot (50k Reqs/Day, 8k Ctx): API vs. GPU',
@@ -841,7 +841,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'batch-ocr-extraction-api-vs-gpu',
-    seoTitle: 'Batch Extraction & OCR (10M Pages/Mo): API vs. Cloud GPU Break-Even',
+    seoTitle: 'Batch OCR & Extraction (10M Pages): API vs. Cloud GPU',
     seoDescription:
       'At 90% 24/7 utilization (10M pages/month), dedicated cloud GPUs crush pay-per-token LLM APIs by 60–80%. Run the exact batch inference break-even math.',
     h1: 'Batch Extraction / OCR (10M Pages/Mo): API vs. Dedicated GPU',
@@ -882,7 +882,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'voice-realtime-chat-api-vs-gpu',
-    seoTitle: 'Real-Time Voice & Chat AI (8h/Day Peak): API vs. Serverless vs. GPU',
+    seoTitle: 'Real-Time Voice & Chat AI: API vs. Serverless vs. GPU',
     seoDescription:
       'Bursty 8h/day voice & chat assistants expose the hidden idle-GPU trap. Compare Hosted APIs, Modal/RunPod Serverless GPUs, and Dedicated Pods.',
     h1: 'Real-Time Voice / Chat (8h/Day Peak): API vs. Serverless vs. GPU',
@@ -923,7 +923,7 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'groq-vs-self-hosted-gpu',
-    seoTitle: 'Groq LPU API vs. Self-Hosted Cloud GPU Break-Even Calculator (2026)',
+    seoTitle: 'Groq LPU API vs. Self-Hosted Cloud GPU Break-Even',
     seoDescription:
       'Compare Groq LPU Llama 3.3 70B ($0.59/$0.79 per 1M, 50% cached) against self-hosting on RunPod MI300X, H200, H100 & DigitalOcean GPUs.',
     h1: 'Groq API vs. Self-Hosted Cloud GPU: Honest Break-Even Math',
@@ -962,18 +962,18 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'together-ai-vs-self-hosted-gpu',
-    seoTitle: 'Together AI Serverless API vs. Self-Hosted GPU Break-Even (2026)',
+    seoTitle: 'Together AI API vs. Self-Hosted Cloud GPU Break-Even',
     seoDescription:
       'Compare Together AI Llama 3.3 70B ($1.04), Qwen 2.5 72B ($1.20), and DeepSeek-V3/R1 API bills against renting GPUs on RunPod, DigitalOcean, Vast.ai & Modal.',
     h1: 'Together AI API vs. Self-Hosted Cloud GPUs: Break-Even',
     lead: 'Together AI charges flat serverless rates ($1.04–$1.25/1M for 70B/DeepSeek-V3, $3/$7 for R1) with no prompt-cache discount. See exact daily volume where renting your own GPU saves 30–65%.',
     defaultCalculator: {
-      selfHostedModelSlug: 'llama-3-3-70b',
-      apiModelId: 'together-llama-3-3-70b',
-      dailyTokensM: 80,
+      selfHostedModelSlug: 'qwen-2-5-72b',
+      apiModelId: 'together-qwen-2-5-72b',
+      dailyTokensM: 85,
       inputRatio: 0.75,
       cacheHitRate: 0.25,
-      utilizationPct: 50,
+      utilizationPct: 55,
       quantization: 'fp8',
     },
     keyTakeaways: [
@@ -1001,9 +1001,9 @@ export const BREAKEVEN_PAGES: BreakEvenPageConfig[] = [
   },
   {
     slug: 'fireworks-ai-vs-self-hosted-gpu',
-    seoTitle: 'Fireworks AI Serverless API vs. Self-Hosted GPU Break-Even (2026)',
+    seoTitle: 'Fireworks AI API vs. Self-Hosted Cloud GPU Break-Even',
     seoDescription:
-      'Live break-even calculator comparing Fireworks AI Llama 3.3 70B ($0.90), Qwen 2.5 72B ($0.90), and DeepSeek-R1 ($3/$8) against RunPod, DigitalOcean & Modal GPUs.',
+      'Compare Fireworks AI Llama 3.3 70B ($0.90), Qwen 2.5 72B ($0.90) & DeepSeek-R1 ($3/$8) API bills against dedicated RunPod, DigitalOcean & Modal GPUs.',
     h1: 'Fireworks AI API vs. Self-Hosted Cloud GPUs: Break-Even',
     lead: 'Fireworks AI delivers ultra-fast FP8 serverless inference at $0.90/1M for 70B models and $3/$8 for DeepSeek-R1. Calculate exact crossover volume against your own cloud GPUs.',
     defaultCalculator: {

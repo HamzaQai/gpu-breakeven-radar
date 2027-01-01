@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "latest_week_key": "2026-W53",
   "max_archived_weeks": 12,
   "bulletins": [
@@ -12,6 +12,8 @@
       "gpu_offer_count": 48,
       "api_model_count": 30,
       "headline_stat": "NVIDIA A100 80GB fell 5.8% to $0.991/hr",
+      "focus_slot": 3,
+      "focus_theme": "caching_long_context_kv",
       "key_floors": {
         "h100_sxm": 2.69,
         "h200_sxm": 3.59,
@@ -143,6 +145,95 @@
       ],
       "newly_tracked_gpus": [],
       "has_verified_moves": true,
+      "editorial": {
+        "focus_slot": 3,
+        "focus_theme": "caching_long_context_kv",
+        "seo_title": "2026-W53 GPU Index: A100 $0.99/h & KV-Cache Math",
+        "seo_description": "2026-W53 cloud GPU ledger (2026-12-28): NVIDIA A100 80GB fell 5.8% to $0.991/hr. Prompt caching, 80GB-192GB KV pools & API shifts reshape vLLM break-even.",
+        "h1": "2026-W53 Long-Context FinOps Index: Prefix-Cache Economics & Pro-Tier API Crossover",
+        "subtitle": "Verified 2026-12-28 vs. 2026-12-21: how 80GB-192GB HBM floors and sharp Pro-vs-Flash API divergence reshape long-context RAG and coding-agent break-even thresholds.",
+        "key_verdict": "In 2026-W53 (2026-12-28), NVIDIA A100 80GB fell 5.8% to $0.991/hr. With A100 80GB at $0.991/hr ($736/mo) and MI300X 192GB at $2.39/hr ($1,758/mo), dedicated vLLM prefix-caching clusters break even against $1.98/1M Pro APIs at 29.2M tokens/day.",
+        "table_metric_header": "Usable HBM",
+        "sections": [
+          {
+            "id": "api-bifurcation-and-80gb-floor",
+            "heading": "80GB HBM Breaks Below $1/hr While API Tiers Bifurcate (2026-12-21 -> 2026-12-28)",
+            "paragraphs": [
+              "The 2026-12-28 ledger highlights a structural split in inference pricing: ultra-light Flash endpoints compressed to $0.0975/1M blended, whereas flagship Pro reasoning/chat tiers moved to $1.98/1M blended. Simultaneously, verified 80GB A100 floors reached $0.991/hr ($736/mo with NVMe storage) alongside H100 SXM at $2.69/hr and MI300X at $2.39/hr.",
+              "For uncached or moderate-cache workloads billed at $1.98/1M, a single MI300X FP8 pod ($1,758/mo) now reaches break-even at 29.2M tokens/day, while an INT4 70B pod on A100 80GB ($736/mo) crosses break-even at just 12.2M tokens/day."
+            ],
+            "bullets": [
+              "NVIDIA A100 80GB on Vast.ai declined 5.8% ($1.052 -> $0.991/hr, -$45/mo per 24/7 card).",
+              "NVIDIA RTX 5090 (32GB) on Vast.ai declined 2.0% ($0.492 -> $0.482/hr, -$7/mo per 24/7 card).",
+              "NVIDIA L40S (48GB) on RunPod climbed 3.7% ($0.762 -> $0.790/hr, +$20/mo per 24/7 card).",
+              "NVIDIA RTX 4090 (24GB) on RunPod climbed 11.8% ($0.304 -> $0.340/hr, +$26/mo per 24/7 card).",
+              "DeepSeek V4.1 Flash 3:1 blended API rate cut 60.2% ($0.2450 -> $0.0975 per 1M tokens).",
+              "DeepSeek V4 Pro 3:1 blended API rate raised 100.0% ($0.9900 -> $1.9800 per 1M tokens)."
+            ]
+          },
+          {
+            "id": "prefix-cache-vs-hbm-headroom",
+            "heading": "Prompt Caching vs. vLLM Automatic Prefix Caching: Sizing the KV Pool",
+            "paragraphs": [
+              "On 15:1 input-heavy coding agents and multi-turn RAG pipelines, 80%-85% API prompt-cache hit rates slash frontier input charges by up to 90%, pushing dedicated GPU break-even roughly 2.2x higher than naive uncached token math predicts. Self-hosted teams only win that duel when vLLM (--enable-prefix-caching) keeps hot repository and system prefixes resident in HBM without eviction.",
+              "On dense 70B FP8 (~69 GB weights, 160 KB/token FP8 KV-cache), an 80GB card has near-zero KV margin, whereas 141GB H200 ($3.59/hr) reserves ~46 GB for ~300k cached KV tokens and 192GB MI300X ($2.39/hr) reserves ~92 GB for ~600k cached KV tokens on a single die."
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "q": "How does DeepSeek V4 Pro at $1.98/1M shift GPU break-even in 2026-W53?",
+            "a": "At $1.98/1M (3:1 blended), daily volume needed to justify a dedicated 1x MI300X pod ($1,758/mo) drops to 29.2M tokens/day, down by half compared with a $0.99/1M baseline."
+          },
+          {
+            "q": "Can dedicated GPUs beat $0.0975/1M Flash API pricing on pure cost?",
+            "a": "Rarely at single-node scale: at $0.0975/1M, 100M tokens/day costs under $300/mo on API, so self-hosting against Flash tiers is driven by zero-data-retention VPC rules or custom fine-tunes."
+          },
+          {
+            "q": "How much KV-cache fits on $0.991/hr A100 80GB for 70B INT4?",
+            "a": "With ~38.1 GB INT4 AWQ weights and 72 GB usable memory (0.90 cap), roughly 26 GB remains after CUDA overhead\u2014holding ~85k tokens of FP16 GQA KV-cache across concurrent sessions."
+          },
+          {
+            "q": "Why do 85% prompt-cache hit rates require larger HBM cards when self-hosting?",
+            "a": "vLLM prefix caching stores shared prompt blocks directly in GPU HBM; if total active + cached prefixes exceed free VRAM, LRU eviction forces full prefill recomputation and spikes TTFT."
+          }
+        ],
+        "mid_callout": {
+          "eyebrow": "2026-W53 KV-Cache & Pro API Shift",
+          "headline": "Pro API repricing ($1.98/1M) pulls 1x MI300X break-even to 29.2M tok/day",
+          "metric": "A100 $0.991/hr",
+          "detail": "Toggle prompt-cache hit rates from 0% to 85% to verify whether API discounts or vLLM prefix pods win.",
+          "calc_label": "Test DeepSeek V4 Pro Math",
+          "calc_href": "/breakeven/deepseek-v4-pro",
+          "target_gpu": "mi300x"
+        },
+        "end_callout": {
+          "eyebrow": "Size 16k-128k Context Pools",
+          "headline": "Compute exact GQA & MLA KV-cache gigabytes before choosing 80GB vs. 192GB GPUs",
+          "metric": "H200 $3.59/hr",
+          "detail": "Avoid production OOM crashes under 24-user agentic concurrency with our transformer VRAM sizer.",
+          "calc_label": "Open VRAM & KV Calculator",
+          "calc_href": "/vram-calculator?model=llama-3-3-70b&quant=fp8&ctx=16384&conc=24",
+          "target_gpu": "a100-80gb"
+        },
+        "related_tools": [
+          {
+            "label": "DeepSeek V4 Pro Break-Even",
+            "href": "/breakeven/deepseek-v4-pro",
+            "meta": "$1.98/1M vs dedicated GPUs"
+          },
+          {
+            "label": "Coding Agents Prefix-Cache Math",
+            "href": "/breakeven/coding-agents-api-vs-gpu",
+            "meta": "100 devs \u00b7 85% cache preset"
+          },
+          {
+            "label": "128k Context VRAM Sizer",
+            "href": "/vram-calculator",
+            "meta": "Exact GQA/MLA KV-cache math"
+          }
+        ]
+      },
       "last_checked_utc": "2026-12-28T16:57:07Z"
     },
     {
@@ -154,6 +245,8 @@
       "gpu_offer_count": 48,
       "api_model_count": 30,
       "headline_stat": "NVIDIA RTX 4090 (24GB) fell 10.6% to $0.304/hr",
+      "focus_slot": 2,
+      "focus_theme": "workstation_quantized_tco",
       "key_floors": {
         "h100_sxm": 2.69,
         "h200_sxm": 3.59,
@@ -285,6 +378,95 @@
       ],
       "newly_tracked_gpus": [],
       "has_verified_moves": true,
+      "editorial": {
+        "focus_slot": 2,
+        "focus_theme": "workstation_quantized_tco",
+        "seo_title": "2026-W52 GPU Index: RTX 4090 $0.30/h & 32B INT4 TCO",
+        "seo_description": "2026-W52 cloud GPU ledger (2026-12-21): NVIDIA RTX 4090 (24GB) fell 10.6% to $0.304/hr. RTX 5090 ($0.492/hr) & L40S ($0.762/hr) 32B TCO vs open APIs.",
+        "h1": "2026-W52 Workstation & Ada GPU Report: GDDR7 Bandwidth Arbitrage Against Rising APIs",
+        "subtitle": "Audited 2026-12-21 against 2026-12-18: sub-$1/hr consumer GDDR6X/GDDR7 and datacenter L40S economics benchmarked against volatile open-weight API pricing.",
+        "key_verdict": "In 2026-W52 (2026-12-21), NVIDIA RTX 4090 (24GB) fell 10.6% to $0.304/hr. Sub-$1/hr floors reach $0.304/hr on RTX 4090, $0.492/hr on 32GB RTX 5090 ($0.27/TB-s-hr), and $0.762/hr on 48GB ECC L40S, shielding self-hosted 32B workloads against abrupt open-weight API upward repricing.",
+        "table_metric_header": "$/TB-s BW",
+        "sections": [
+          {
+            "id": "sub-dollar-gpu-vs-api-volatility",
+            "heading": "Sub-$1/hr GPU Deflation vs. Open-Weight API Repricing (2026-12-18 -> 2026-12-21)",
+            "paragraphs": [
+              "While pay-per-token aggregators periodically hike wholesale rates once promotional subsidies expire, decentralized and community GPU supply moved in the opposite direction during 2026-W52. RTX 4090 (24GB) settled at $0.304/hr ($222/mo), RTX 5090 (32GB GDDR7) hit $0.492/hr ($359/mo), and 48GB L40S cleared at $0.762/hr ($557/mo).",
+              "Measured per unit of decode memory bandwidth, RTX 5090's 1.792 TB/s bus delivers $0.27/TB-s-hr and RTX 4090 delivers $0.30/TB-s-hr, outperforming L40S ($0.88/TB-s-hr) on raw INT4 token velocity while L40S retains the enterprise lead for 48GB ECC single-card 32B FP8."
+            ],
+            "bullets": [
+              "NVIDIA RTX 4090 (24GB) on Vast.ai declined 10.6% ($0.340 -> $0.304/hr, -$26/mo per 24/7 card).",
+              "NVIDIA RTX 5090 (32GB) on Vast.ai declined 4.7% ($0.516 -> $0.492/hr, -$18/mo per 24/7 card).",
+              "NVIDIA L40S (48GB) on Vast.ai declined 3.5% ($0.790 -> $0.762/hr, -$20/mo per 24/7 card).",
+              "NVIDIA A100 80GB on Vast.ai climbed 0.9% ($1.043 -> $1.052/hr, +$7/mo per 24/7 card).",
+              "Qwen 3 235B-A22B (API) 3:1 blended API rate raised 48.8% ($0.2050 -> $0.3050 per 1M tokens).",
+              "DeepSeek V4.1 Flash 3:1 blended API rate raised 55.6% ($0.1575 -> $0.2450 per 1M tokens)."
+            ]
+          },
+          {
+            "id": "32b-quantized-breakeven-math",
+            "heading": "Exact 32B INT4/FP8 Crossover Against Budget and Frontier APIs",
+            "paragraphs": [
+              "A single 32GB RTX 5090 pod ($371/mo including $12 NVMe volume) holds Qwen 3 32B INT4 AWQ (~17.7 GB weights plus 11 GB KV-cache) without PCIe multi-GPU splitting. Even against low-cost APIs at $0.2450/1M blended, 1x RTX 5090 breaks even at 49.8M tokens/day\u2014and against Qwen 3 235B ($0.3050/1M), crossover drops near ~40M tokens/day.",
+              "For regulated B2B workloads requiring tier-3/4 datacenter SLAs and unquantized FP8 weights (~32 GB), 1x L40S 48GB ($569/mo) breaks even against $4.00/1M frontier APIs at just 4.7M tokens/day while keeping p99 latency under full VPC control."
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "q": "Which sub-$1/hr GPU delivers the best decode bandwidth per dollar in 2026-W52?",
+            "a": "RTX 5090 (32GB, 1.792 TB/s GDDR7 at $0.492/hr) leads at $0.27/TB-s-hr, followed by RTX 4090 (24GB, 1.008 TB/s at $0.304/hr, $0.30/TB-s-hr) and datacenter L40S ($0.762/hr, $0.88/TB-s-hr)."
+          },
+          {
+            "q": "At what daily token volume does 1x RTX 5090 beat $0.245/1M Flash APIs?",
+            "a": "Including $12/mo persistent storage ($371/mo total), 1x RTX 5090 serving Qwen 3 32B INT4 crosses below a $0.2450/1M API at roughly 49.8M tokens/day under steady queue utilization."
+          },
+          {
+            "q": "When should engineering teams choose L40S 48GB over RTX 5090 32GB?",
+            "a": "Choose L40S ($0.762/hr) when serving 32B models in native FP8 (~32 GB weights + KV-cache exceeds 32GB GDDR7) or when customer compliance mandates ECC memory and SOC-2 datacenter hosting."
+          },
+          {
+            "q": "Why cap consumer RTX 4090 and RTX 5090 clusters at 2x tensor parallelism?",
+            "a": "Without NVLink, 4x-8x PCIe all-reduce synchronization stalls token generation and degrades host reliability; step up to single-die MI300X or H200 once VRAM requirements pass 57 GB."
+          }
+        ],
+        "mid_callout": {
+          "eyebrow": "2026-W52 Sub-$1 Bandwidth Floor",
+          "headline": "RTX 5090 ($0.492/hr) & L40S ($0.762/hr) slash 32B self-hosting below $600/mo",
+          "metric": "5090 $0.492/hr",
+          "detail": "Run Qwen 3 32B INT4 at $371/mo or 32B FP8 on 48GB ECC L40S at $569/mo.",
+          "calc_label": "Run Qwen 3 32B Break-Even",
+          "calc_href": "/breakeven/qwen-3-32b",
+          "target_gpu": "l40s"
+        },
+        "end_callout": {
+          "eyebrow": "Workstation vs. Datacenter Ada",
+          "headline": "Compare RTX 5090 (1.79 TB/s) vs. L40S (48GB ECC) vs. RTX 4090 side by side",
+          "metric": "4090 $0.304/hr",
+          "detail": "Evaluate exact KV-cache concurrency limits and community vs. secure cloud SLA trade-offs.",
+          "calc_label": "Compare RTX 5090 vs L40S",
+          "calc_href": "/compare/rtx-5090-vs-l40s",
+          "target_gpu": "rtx-5090"
+        },
+        "related_tools": [
+          {
+            "label": "Qwen 3 32B Single-GPU Math",
+            "href": "/breakeven/qwen-3-32b",
+            "meta": "Breaks even at 4.7M/d vs frontier"
+          },
+          {
+            "label": "RTX 5090 vs. L40S Duel",
+            "href": "/compare/rtx-5090-vs-l40s",
+            "meta": "1.79 TB/s GDDR7 vs 48GB ECC"
+          },
+          {
+            "label": "RTX 5090 vs. RTX 4090 Duel",
+            "href": "/compare/rtx-5090-vs-rtx-4090",
+            "meta": "$0.492/hr vs $0.304/hr live"
+          }
+        ]
+      },
       "last_checked_utc": "2026-12-21T15:47:23Z"
     },
     {
@@ -296,6 +478,8 @@
       "gpu_offer_count": 48,
       "api_model_count": 30,
       "headline_stat": "NVIDIA A100 80GB fell 6.0% to $1.043/hr",
+      "focus_slot": 1,
+      "focus_theme": "moe_hbm_bandwidth",
       "key_floors": {
         "h100_sxm": 2.69,
         "h200_sxm": 3.59,
@@ -409,6 +593,94 @@
         "mi300x"
       ],
       "has_verified_moves": true,
+      "editorial": {
+        "focus_slot": 1,
+        "focus_theme": "moe_hbm_bandwidth",
+        "seo_title": "2026-W51 GPU Index: MI300X $2.39/h & MoE Bandwidth",
+        "seo_description": "2026-W51 cloud GPU ledger (2026-12-18): NVIDIA A100 80GB fell 6.0% to $1.043/hr. MI300X ($2.39/hr) vs B200 ($5.98/hr) 70B-671B MoE bandwidth TCO.",
+        "h1": "2026-W51 High-HBM Price Ledger: 70B-671B MoE Sizing Across MI300X, H200 & B200",
+        "subtitle": "Snapshot audited 2026-12-18 vs. 2026-12-13: HBM capacity-per-dollar and batched expert-union bandwidth across 48 verified GPU offers.",
+        "key_verdict": "In 2026-W51 (2026-12-18), NVIDIA A100 80GB fell 6.0% to $1.043/hr. High-HBM accelerators anchor at $2.39/hr for 192GB MI300X ($0.0124/GB-hr), $3.59/hr for 141GB H200, and $5.98/hr for 180GB B200, cutting single-die 70B-123B FP8 pod spend 56% below 2x H100 SXM.",
+        "table_metric_header": "$/GB-HBM",
+        "sections": [
+          {
+            "id": "moe-hbm-spread",
+            "heading": "High-HBM Capacity & Bandwidth Spread (2026-12-13 -> 2026-12-18)",
+            "paragraphs": [
+              "Large dense (70B-123B) and Mixture-of-Experts (235B-671B) deployments hit HBM walls long before saturating FP8 Tensor Cores. In the 2026-12-18 snapshot, 192GB AMD MI300X prices at $2.39/hr ($0.0124/GB-hr on RunPod), compared with 141GB H200 SXM at $3.59/hr ($0.0255/GB-hr) and 180GB NVIDIA B200 at $5.98/hr ($0.0332/GB-hr).",
+              "At 8-GPU single-node scale for 671B FP8 weights (~656 GB weights plus MLA KV-cache), 8x MI300X totals $13,967/mo (1,536 GB HBM3, 42.4 TB/s raw bandwidth), undercutting 8x H200 SXM ($20,980/mo) and 8x B200 ($34,947/mo) while reserving Blackwell for latency-critical p99 concurrency."
+            ],
+            "bullets": [
+              "NVIDIA A100 80GB on Vast.ai declined 6.0% ($1.110 -> $1.043/hr, -$49/mo per 24/7 card).",
+              "NVIDIA RTX 5090 (32GB) on Vast.ai declined 2.5% ($0.529 -> $0.516/hr, -$9/mo per 24/7 card).",
+              "DeepSeek V4.1 Flash 3:1 blended API rate cut 25.0% ($0.2100 -> $0.1575 per 1M tokens).",
+              "DeepSeek V4 Pro 3:1 blended API rate raised 8.5% ($0.9125 -> $0.9900 per 1M tokens).",
+              "Added verified coverage for AMD MI300X (192GB) starting at $2.39/hr ($1,746/mo continuous)."
+            ]
+          },
+          {
+            "id": "expert-union-roofline",
+            "heading": "Why 671B MoE Batching Scales With HBM TB/s Rather Than 37B Active FLOPS",
+            "paragraphs": [
+              "At batch size B=1, a top-8 of 256 routed MoE reads only ~37B parameters per generated token. Once continuous batching reaches 16 to 32 concurrent sequences, independent token routing touches 40% to 64% of all experts per decode step (277B to 425B effective bytes streamed from HBM).",
+              "Dividing hourly floor by raw memory bandwidth places MI300X (5.3 TB/s at $2.39/hr) and B200 (8.0 TB/s at $5.98/hr) at opposite ends of the price-throughput Pareto frontier: MI300X minimizes fixed monthly commitment below 350M tokens/day, whereas B200's 8.0 TB/s HBM3e delays second-replica scaling under heavy burst load."
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "q": "What is the lowest verified 8-GPU node cost for 671B FP8 MoE in 2026-W51?",
+            "a": "Based on 2026-12-18 floors, 8x AMD MI300X (1,536 GB HBM3) runs $13,967/mo before storage, compared with $20,980/mo on 8x H200 SXM (1,128 GB) and $34,947/mo on 8x B200 (1,440 GB)."
+          },
+          {
+            "q": "How does 2026-W51 A100 80GB pricing ($1.04/hr) compare for 70B models?",
+            "a": "At $1.04/hr ($762/mo), 1x A100 80GB serves 70B INT4 AWQ (~55 GB with KV-cache) cheaply, but lacks native FP8 Tensor Cores; lossless 70B FP8 requires 1x MI300X ($2.39/hr) or 1x H200 ($3.59/hr)."
+          },
+          {
+            "q": "When does paying a premium for Blackwell B200 beat MI300X or H200?",
+            "a": "B200 ($5.98/hr, 8.0 TB/s HBM3e + native NVFP4) wins when high concurrent batching would force two H200/MI300X replicas or when scale-to-zero serverless per-second billing trims idle hours."
+          },
+          {
+            "q": "Which API benchmarks moved alongside hardware floors in 2026-W51?",
+            "a": "Tracked 3:1 blended API shifts in 2026-W51 saw DeepSeek V4.1 Flash at $0.1575/1M and DeepSeek V4 Pro at $0.9900/1M across 30 audited API endpoints."
+          }
+        ],
+        "mid_callout": {
+          "eyebrow": "2026-W51 High-HBM Arbitrage",
+          "headline": "1x MI300X (192GB) saves 56% vs. 2x H100 SXM on 70B-123B FP8",
+          "metric": "MI300X $2.39/hr",
+          "detail": "Eliminate 2-GPU tensor-parallel overhead on 70B and 123B FP8 weights at $1,746/mo continuous compute.",
+          "calc_label": "Compare MI300X vs H200",
+          "calc_href": "/compare/mi300x-vs-h200",
+          "target_gpu": "mi300x"
+        },
+        "end_callout": {
+          "eyebrow": "671B MoE Cluster Sizer",
+          "headline": "Test 8x MI300X ($13,967/mo) vs. 8x H200 & B200 against DeepSeek APIs",
+          "metric": "B200 $5.98/hr",
+          "detail": "Model exact MLA KV-cache memory, chain-of-thought output ratios, and 8-GPU roofline throughput.",
+          "calc_label": "Open DeepSeek-R1 Break-Even",
+          "calc_href": "/breakeven/deepseek-r1",
+          "target_gpu": "h200-sxm"
+        },
+        "related_tools": [
+          {
+            "label": "MI300X vs. H200 SXM TCO",
+            "href": "/compare/mi300x-vs-h200",
+            "meta": "192GB $2.39/hr vs 141GB $3.59/hr"
+          },
+          {
+            "label": "NVIDIA B200 Blackwell Pricing",
+            "href": "/gpu/b200",
+            "meta": "$5.98/hr \u00b7 8.0 TB/s HBM3e"
+          },
+          {
+            "label": "DeepSeek-V3 671B Calculator",
+            "href": "/breakeven/deepseek-v3",
+            "meta": "Batched MoE expert-union math"
+          }
+        ]
+      },
       "last_checked_utc": "2026-12-18T12:01:25Z"
     }
   ]

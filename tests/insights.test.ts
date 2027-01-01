@@ -55,7 +55,9 @@ describe('Stripe Press SEO & GEO Pillar Insights Engine', () => {
         if (callout.partnerProvider && callout.partnerHref) {
           expect(callout.partnerHref.startsWith(`/go/${callout.partnerProvider}?`)).toBe(true);
           const active = isProviderAffiliateActive(callout.partnerProvider);
-          expect(callout.partnerRel).toBe(active ? 'sponsored noopener noreferrer' : 'noopener noreferrer');
+          expect(callout.partnerRel).toBe(
+            active ? 'nofollow sponsored noopener noreferrer' : 'nofollow noopener noreferrer'
+          );
         }
       }
     }

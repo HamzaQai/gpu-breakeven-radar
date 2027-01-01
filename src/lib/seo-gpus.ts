@@ -13,7 +13,7 @@ export interface GpuPageConfig {
 export const GPU_PAGES: GpuPageConfig[] = [
   {
     slug: 'b200',
-    seoTitle: 'NVIDIA B200 Blackwell Cloud Pricing & LLM Break-Even Calculator (2026)',
+    seoTitle: 'NVIDIA B200 (180GB) Cloud Pricing & LLM Break-Even',
     seoDescription:
       'Live NVIDIA Blackwell B200 (180GB/192GB) hourly cloud pricing on RunPod, Vast.ai, Lambda Labs, Vultr & Modal with live MoE break-even modeling.',
     h1: 'NVIDIA B200 Blackwell (180GB) Pricing & Break-Even',
@@ -48,9 +48,9 @@ export const GPU_PAGES: GpuPageConfig[] = [
   },
   {
     slug: 'mi300x',
-    seoTitle: 'AMD Instinct MI300X (192GB) Cloud Pricing & LLM Break-Even Calculator (2026)',
+    seoTitle: 'AMD MI300X (192GB) Cloud Pricing & LLM Break-Even',
     seoDescription:
-      'Live AMD MI300X 192GB HBM3 hourly cloud pricing on RunPod ($2.39/hr), DigitalOcean ($2.59/hr), and Vultr ($3.85/hr). Compare 192GB TCO against NVIDIA H200 & H100.',
+      'Live AMD MI300X 192GB HBM3 cloud pricing on RunPod ($2.39/hr), DigitalOcean ($2.59/hr) & Vultr ($3.85/hr). Compare 192GB TCO vs. NVIDIA H200 & H100.',
     h1: 'AMD Instinct MI300X (192GB HBM3) Cloud Pricing & Break-Even',
     lead: '192GB HBM3 and 5.3 TB/s bandwidth starting at $2.39/hr on RunPod Secure Cloud and $2.59/hr on DigitalOcean — letting a single card host 70B–123B FP8 models with massive KV-cache headroom.',
     defaultCalculator: {
@@ -82,7 +82,7 @@ export const GPU_PAGES: GpuPageConfig[] = [
   },
   {
     slug: 'h200-sxm',
-    seoTitle: 'NVIDIA H200 SXM (141GB) Cloud Pricing & Break-Even Calculator (2026)',
+    seoTitle: 'NVIDIA H200 SXM (141GB) Cloud Pricing & Break-Even',
     seoDescription:
       'Live H200 141GB HBM3e hourly rates across RunPod, Vast.ai, DigitalOcean & Modal. See when 1x H200 beats 2x H100 for 70B+ LLM inference.',
     h1: 'NVIDIA H200 SXM (141GB HBM3e) Pricing & Break-Even',
@@ -117,7 +117,7 @@ export const GPU_PAGES: GpuPageConfig[] = [
   },
   {
     slug: 'h100-sxm',
-    seoTitle: 'NVIDIA H100 SXM Cloud Pricing & LLM Break-Even Calculator (2026)',
+    seoTitle: 'NVIDIA H100 SXM (80GB) Cloud Pricing & Break-Even',
     seoDescription:
       'Live hourly H100 80GB SXM pricing across RunPod, Vast.ai, Lambda Labs, DigitalOcean, Vultr & Modal. Calculate exact daily token break-even vs. LLM APIs.',
     h1: 'NVIDIA H100 SXM (80GB) Cloud Pricing & Break-Even',
@@ -150,7 +150,7 @@ export const GPU_PAGES: GpuPageConfig[] = [
   },
   {
     slug: 'h100-pcie',
-    seoTitle: 'NVIDIA H100 PCIe Cloud Pricing & Break-Even Calculator (2026)',
+    seoTitle: 'NVIDIA H100 PCIe (80GB) Cloud Pricing & Break-Even',
     seoDescription:
       'Live H100 80GB PCIe hourly pricing on RunPod and Lambda Labs. Compare $/token economics against H100 SXM and LLM APIs.',
     h1: 'NVIDIA H100 PCIe (80GB) Cloud Pricing & Break-Even',
@@ -183,7 +183,7 @@ export const GPU_PAGES: GpuPageConfig[] = [
   },
   {
     slug: 'a100-80gb',
-    seoTitle: 'NVIDIA A100 80GB Cloud Pricing & LLM Break-Even Calculator (2026)',
+    seoTitle: 'NVIDIA A100 80GB Cloud Pricing & LLM Break-Even',
     seoDescription:
       'Live A100 80GB SXM4 & PCIe hourly prices across RunPod, Vast.ai, Lambda Labs, Vultr & Modal. Includes Ampere non-native FP8 caveat.',
     h1: 'NVIDIA A100 80GB Cloud Pricing & Break-Even',
@@ -216,7 +216,7 @@ export const GPU_PAGES: GpuPageConfig[] = [
   },
   {
     slug: 'l40s',
-    seoTitle: 'NVIDIA L40S (48GB) Cloud Pricing & LLM Break-Even Calculator (2026)',
+    seoTitle: 'NVIDIA L40S (48GB) Cloud Pricing & LLM Break-Even',
     seoDescription:
       'Live L40S 48GB cloud GPU prices across RunPod, Vast.ai, DigitalOcean, Vultr & Modal. Best datacenter GPU for 32B FP8 models.',
     h1: 'NVIDIA L40S (48GB) Cloud Pricing & Break-Even',
@@ -249,7 +249,7 @@ export const GPU_PAGES: GpuPageConfig[] = [
   },
   {
     slug: 'rtx-5090',
-    seoTitle: 'NVIDIA RTX 5090 (32GB) Cloud Pricing & LLM Break-Even Calculator (2026)',
+    seoTitle: 'NVIDIA RTX 5090 (32GB) Cloud Pricing & Break-Even',
     seoDescription:
       'Live RTX 5090 32GB GDDR7 cloud pricing on RunPod and Vast.ai. 1.79 TB/s bandwidth per dollar benchmarked against LLM APIs.',
     h1: 'NVIDIA RTX 5090 (32GB GDDR7) Pricing & Break-Even',
@@ -282,7 +282,7 @@ export const GPU_PAGES: GpuPageConfig[] = [
   },
   {
     slug: 'rtx-4090',
-    seoTitle: 'NVIDIA RTX 4090 (24GB) Cloud Pricing & LLM Break-Even Calculator (2026)',
+    seoTitle: 'NVIDIA RTX 4090 (24GB) Cloud Pricing & Break-Even',
     seoDescription:
       'Live RTX 4090 24GB cloud GPU rates on RunPod and Vast.ai. Compute exact token break-even for 8B–32B self-hosted inference.',
     h1: 'NVIDIA RTX 4090 (24GB) Cloud Pricing & Break-Even',

@@ -117,6 +117,10 @@ export function getProviderFactualNote(provider: ProviderId): ProviderFactualNot
   return PROVIDER_FACTUAL_NOTES[provider];
 }
 
+export function buildGoRedirectRel(isAffiliate: boolean): string {
+  return isAffiliate ? 'nofollow sponsored noopener noreferrer' : 'nofollow noopener noreferrer';
+}
+
 export function sanitizeSubId(raw: string): string {
   return raw
     .toLowerCase()

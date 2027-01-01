@@ -29,6 +29,7 @@ describe('Anti-Bot & QA Click Bypass + _routes.json guard (GPU Break-Even)', () 
     });
     await Promise.all(waitUntilPromises);
     expect(humanResp.status).toBe(302);
+    expect(humanResp.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
     expect(humanResp.headers.get('X-Click-Filtered')).toBeNull();
     expect(humanResp.headers.get('Location')).toContain('ref_id=917648');
     expect(kvPuts).toBe(1);
@@ -83,6 +84,7 @@ describe('Anti-Bot & QA Click Bypass + _routes.json guard (GPU Break-Even)', () 
         waitUntil,
       });
       expect(badResp.status, badSlug).toBe(404);
+      expect(badResp.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
     }
   });
 });

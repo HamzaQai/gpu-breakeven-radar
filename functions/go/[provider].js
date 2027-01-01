@@ -69,7 +69,10 @@ export async function onRequestGet(context) {
   if (!spec) {
     return new Response('Unknown provider', {
       status: 404,
-      headers: { 'Cache-Control': 'no-store' },
+      headers: {
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      },
     });
   }
 
