@@ -198,7 +198,24 @@ describe('Full-Corpus Built dist/ SEO & Content Integrity Regression Suite', () 
   let ogImageSize = 0;
 
   beforeAll(() => {
-    if (!fs.existsSync(path.join(DIST_DIR, 'sitemap.xml')) || !fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
+    const idxFile = path.join(DIST_DIR, 'index.html');
+    const smFile = path.join(DIST_DIR, 'sitemap.xml');
+    let needsBuild = !fs.existsSync(smFile) || !fs.existsSync(idxFile);
+    if (!needsBuild) {
+      const distMtime = fs.statSync(idxFile).mtimeMs;
+      const latestSrcMtime = (dir: string): number => {
+        let max = 0;
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          max = Math.max(max, entry.isDirectory() ? latestSrcMtime(full) : fs.statSync(full).mtimeMs);
+        }
+        return max;
+      };
+      if (Math.max(latestSrcMtime(path.join(ROOT_DIR, 'src')), latestSrcMtime(path.join(ROOT_DIR, 'data'))) > distMtime) {
+        needsBuild = true;
+      }
+    }
+    if (needsBuild) {
       execSync('npx astro build', { cwd: ROOT_DIR, stdio: 'pipe' });
     }
 
@@ -308,8 +325,8 @@ describe('Full-Corpus Built dist/ SEO & Content Integrity Regression Suite', () 
         }
       }
       if (typeVal === 'SoftwareApplication' || typeVal === 'WebApplication') {
-        if (typeof obj.image !== 'string' || !obj.image.startsWith('https://')) {
-          defects.push(`${route}: ${String(typeVal)} missing image`);
+        if (!obj.aggregateRating && !obj.review) {
+          defects.push(`${route}: bare ${String(typeVal)} triggers GSC Software App errors without aggregateRating/review`);
         }
       }
       if (typeVal === 'Dataset') {

@@ -31,10 +31,9 @@ const scenarios = [
 const jsonLd = [
   {
     '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
+    '@type': 'WebPage',
     name: page.h1,
-    applicationCategory: 'DeveloperApplication',
-    operatingSystem: 'Web',
+    url: `https://gpubreakeven.dev/breakeven/${page.slug}`,
     isAccessibleForFree: true,
     image: 'https://gpubreakeven.dev/og-image.png',
     description: page.seoDescription,
