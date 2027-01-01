@@ -65,10 +65,10 @@ Set-Location $root
 python scripts/check_launch_ready.py
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-npm test
+npm run build
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-npm run build
+npm test
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 if ($Push) {
