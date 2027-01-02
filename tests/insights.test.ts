@@ -195,8 +195,10 @@ describe('Stripe Press SEO & GEO Pillar Insights Engine', () => {
     expect(bulletins.length).toBeGreaterThanOrEqual(1);
     expect(bulletins.length).toBeLessThanOrEqual(12);
 
+    // The living bulletin must sit on the evergreen, indexable route (never a noindex *-wNN archive)
+    expect(bulletins[0].slug).toBe('cloud-gpu-weekly-price-tracker');
     for (const b of bulletins) {
-      expect(b.slug.startsWith('weekly-gpu-price-index-')).toBe(true);
+      expect(b.slug).toMatch(/^(cloud-gpu-weekly-price-tracker|weekly-gpu-price-index-\d{4}-w\d{2})$/);
       expect(b.seoTitle.length).toBeLessThanOrEqual(60);
       expect(b.seoDescription.length).toBeLessThanOrEqual(158);
       expect(b.primaryTable.rows.length).toBe(9);

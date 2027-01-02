@@ -486,6 +486,65 @@ def fetch_openrouter(now_iso: str) -> list[dict[str, Any]]:
     return api_models
 
 
+# Novita publishes its serverless catalog on an unauthenticated JSON endpoint. Only models that
+# endpoint actually lists may be shown: never hand-enter a Novita price in verified_static_rates.json.
+NOVITA_MODELS_URL = "https://api.novita.ai/v3/openai/models"
+NOVITA_TRACKED_MODELS: dict[str, dict[str, str]] = {
+    "deepseek/deepseek-v4.1-flash": {
+        "model_slug": "deepseek-v4-flash",
+        "display_name": "DeepSeek V4.1 Flash (Novita AI)",
+    },
+    "deepseek/deepseek-v4-pro-0813": {
+        "model_slug": "deepseek-v4-pro",
+        "display_name": "DeepSeek V4 Pro (Novita AI)",
+    },
+}
+
+
+def parse_novita_models(res: Any, now_iso: str) -> list[dict[str, Any]]:
+    by_id = {m.get("id"): m for m in (res or {}).get("data", []) if isinstance(m, dict)}
+    rows: list[dict[str, Any]] = []
+    for novita_id, meta in NOVITA_TRACKED_MODELS.items():
+        m = by_id.get(novita_id)
+        if not m:
+            continue
+        pricing = m.get("pricing") or {}
+        try:
+            pin = round(float(pricing["prompt"]["price_per_m_decimal"]), 4)
+            pout = round(float(pricing["completion"]["price_per_m_decimal"]), 4)
+            raw_cache = (pricing.get("input_cache_read") or {}).get("price_per_m_decimal")
+            pcache = round(float(raw_cache), 4) if raw_cache not in (None, "", "0") else None
+        except (KeyError, ValueError, TypeError):
+            continue
+        if pin <= 0 or pout <= 0:
+            continue
+        rows.append(
+            {
+                "id": f"novita-{meta['model_slug']}",
+                "novita_id": novita_id,
+                "model_slug": meta["model_slug"],
+                "provider": "Novita AI",
+                "display_name": meta["display_name"],
+                "category": "open_weight_api",
+                "input_per_1m": pin,
+                "output_per_1m": pout,
+                "cached_input_per_1m": pcache,
+                "context_length": int(m.get("context_size") or 128000),
+                "source_type": "live_api",
+                "source_url": "https://novita.ai/pricing",
+                "api_endpoint": NOVITA_MODELS_URL,
+                "last_verified_utc": now_iso,
+            }
+        )
+    if not rows:
+        raise RuntimeError("Novita API returned none of the tracked models")
+    return rows
+
+
+def fetch_novita(now_iso: str) -> list[dict[str, Any]]:
+    return parse_novita_models(http_json(NOVITA_MODELS_URL), now_iso)
+
+
 def load_previous_prices(path: Path) -> dict[str, Any] | None:
     if not path.exists():
         return None
@@ -552,6 +611,7 @@ def run_pipeline(
         "vastai": fetch_vastai,
         "vultr": fetch_vultr,
         "openrouter": fetch_openrouter,
+        "novita": fetch_novita,
     }
 
     source_status: dict[str, dict[str, Any]] = {}
@@ -593,39 +653,42 @@ def run_pipeline(
                     "error": f"{type(exc).__name__}: {exc}",
                 }
 
-    try:
-        rows = active_fetchers["openrouter"](now_iso)
-        for row in rows:
-            row["is_cached_fallback"] = False
-        live_api_models.extend(rows)
-        source_status["openrouter"] = {
-            "status": "ok",
-            "mode": "live_api",
-            "count": len(rows),
-            "last_success_utc": now_iso,
-        }
-    except Exception as exc:
-        fallback = [
-            {**x, "is_cached_fallback": True}
-            for x in (prev or {}).get("api_models", [])
-            if x.get("source_type") == "live_api"
-        ]
-        if fallback:
-            live_api_models.extend(fallback)
-            source_status["openrouter"] = {
-                "status": "fallback_cached",
+    for api_key in ("openrouter", "novita"):
+        if api_key not in active_fetchers:
+            continue
+        try:
+            rows = active_fetchers[api_key](now_iso)
+            for row in rows:
+                row["is_cached_fallback"] = False
+            live_api_models.extend(rows)
+            source_status[api_key] = {
+                "status": "ok",
                 "mode": "live_api",
-                "count": len(fallback),
-                "error": f"{type(exc).__name__}: {exc}",
-                "last_success_utc": fallback[0].get("last_verified_utc"),
+                "count": len(rows),
+                "last_success_utc": now_iso,
             }
-        else:
-            source_status["openrouter"] = {
-                "status": "failed",
-                "mode": "live_api",
-                "count": 0,
-                "error": f"{type(exc).__name__}: {exc}",
-            }
+        except Exception as exc:
+            fallback = [
+                {**x, "is_cached_fallback": True}
+                for x in (prev or {}).get("api_models", [])
+                if x.get("source_type") == "live_api" and str(x.get("id", "")).startswith(f"{api_key}-")
+            ]
+            if fallback:
+                live_api_models.extend(fallback)
+                source_status[api_key] = {
+                    "status": "fallback_cached",
+                    "mode": "live_api",
+                    "count": len(fallback),
+                    "error": f"{type(exc).__name__}: {exc}",
+                    "last_success_utc": fallback[0].get("last_verified_utc"),
+                }
+            else:
+                source_status[api_key] = {
+                    "status": "failed",
+                    "mode": "live_api",
+                    "count": 0,
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
 
     static_gpus = static_data.get("gpu_offers", [])
     static_apis = static_data.get("direct_api_benchmarks", [])

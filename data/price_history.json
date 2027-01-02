@@ -780,17 +780,17 @@
   },
   {
     "date_utc": "2027-01-02",
-    "generated_at_utc": "2027-01-02T06:29:09Z",
+    "generated_at_utc": "2027-01-02T13:55:11Z",
     "gpu_min_hourly": {
-      "a100-80gb": 1.046,
+      "a100-80gb": 1.098,
       "b200": 5.98,
       "h100-pcie": 1.99,
       "h100-sxm": 2.69,
       "h200-sxm": 3.59,
-      "l40s": 0.79,
+      "l40s": 0.769,
       "mi300x": 2.39,
-      "rtx-4090": 0.336,
-      "rtx-5090": 0.533
+      "rtx-4090": 0.34,
+      "rtx-5090": 0.483
     },
     "api_blended_3to1_per_1m": {
       "claude-haiku-5-5": 0.2,
@@ -798,7 +798,7 @@
       "claude-sonnet-5-5": 4.0,
       "deepseek-r1": 0.9125,
       "deepseek-v3": 0.425,
-      "deepseek-v4-flash": 0.245,
+      "deepseek-v4-flash": 0.0975,
       "deepseek-v4-pro": 1.98,
       "gemini-3-6-flash": 3.0,
       "gemini-4-carbon": 8.0,

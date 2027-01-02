@@ -386,7 +386,8 @@ describe('Full-Corpus Built dist/ SEO & Content Integrity Regression Suite', () 
     const pricesPage = pages.get('/prices');
     expect(pricesPage, 'Missing built /prices page').toBeDefined();
     const pricesRawHtml = fs.readFileSync(pricesPage!.filePath, 'utf-8');
-    expect(pricesRawHtml).toContain('Novita AI');
+    expect(pricesRawHtml).toContain('DeepSeek V4.1 Flash (Novita AI)');
+    expect(pricesRawHtml).not.toMatch(/(DeepSeek-V3|DeepSeek-R1|Llama 3\.3 70B)[^<]*\(Novita AI\)/);
     expect(pricesRawHtml).toContain('ref=zdawmdj');
 
     // Enforce 3-gram Jaccard < 0.18 for the 2 new pillar studies against ALL other built pages

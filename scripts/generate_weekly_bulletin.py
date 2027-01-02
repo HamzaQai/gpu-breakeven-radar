@@ -594,15 +594,15 @@ def build_editorial_focus(
         be_a100_vs_pro = _fmt_breakeven_m(a100_pod_mo_val, ds_pro)
 
         a100_tag = f"A100 ${a100:.2f}/h" if a100 else f"H100 {_fmt_hr(h100)}"
-        seo_title = f"Cloud GPU Price Drops: {a100_tag} & KV-Cache Math ({w_short})"[:60]
+        seo_title = f"Cloud GPU Price Tracker: {a100_tag} & KV-Cache Math ({w_short})"[:60]
         seo_desc = _fit_seo_desc(
-            f"Cloud GPU price drops ({snap_date}, {week_key}): {headline_stat}. "
+            f"Cloud GPU prices ({snap_date}, {week_key}): {headline_stat}. "
             f"Prompt caching, 80GB-192GB KV pools & API shifts reshape vLLM break-even.",
-            f"Verified cloud GPU price drops ({snap_date}, {week_key}): A100 {_fmt_hr(a100)} & MI300X {_fmt_hr(mi300x)} KV-cache pools vs Pro-tier API break-even.",
+            f"Verified cloud GPU prices ({snap_date}, {week_key}): A100 {_fmt_hr(a100)} & MI300X {_fmt_hr(mi300x)} KV-cache pools vs Pro-tier API break-even.",
         )
         h1_variants = [
             f"Cloud GPU KV-Cache & Prompt-Caching Pricing: Sub-$1 80GB HBM vs. Bifurcated APIs ({week_key})",
-            f"Cloud GPU Price Drops & Long-Context FinOps: Prefix-Cache Math vs. Pro APIs ({week_key})",
+            f"Cloud GPU Prices & Long-Context FinOps: Prefix-Cache Math vs. Pro APIs ({week_key})",
             f"vLLM Prefix Caching vs. 90% Cached Frontier APIs: Cloud GPU Floor Ledger ({week_key})",
         ]
         h1 = h1_variants[sub_variant]
@@ -797,6 +797,10 @@ def build_editorial_focus(
     }
 
 
+EVERGREEN_BULLETIN_SLUG = "cloud-gpu-weekly-price-tracker"
+ISO_WEEK_SLUG_RE = re.compile(r"-w\d{2}$", re.I)
+
+
 def build_bulletin_record(
     current: dict[str, Any],
     previous: dict[str, Any] | None,
@@ -804,7 +808,7 @@ def build_bulletin_record(
     modal_h100_rate: float | None = None,
 ) -> dict[str, Any]:
     week_key = str(current["week_key"])
-    slug = slug_override or "cloud-gpu-weekly-price-tracker"
+    slug = slug_override or EVERGREEN_BULLETIN_SLUG
     gpu_moves, api_moves, new_gpus = compute_movements(current, previous)
 
     h100_rate = current["gpu_floors"].get("h100-sxm", {}).get("price_per_hour")
@@ -986,13 +990,13 @@ def generate_weekly_artifacts(
         else _baseline_from_daily_history(daily_history, current_snap["snapshot_date_utc"])
     )
 
-    # Refresh the latest bulletin record in place (preserving existing slug) or initialize evergreen non-ISO-week slug.
-    # Never spawns new *-wNN archive routes on future weekly runs!
-    preserved_slug = (
-        str(existing_bulletins[0]["slug"])
-        if existing_bulletins and existing_bulletins[0].get("slug")
-        else "cloud-gpu-weekly-price-tracker"
-    )
+    # The living bulletin always sits on the evergreen, indexable route. A latest record still carrying a
+    # legacy *-wNN slug (built noindex) is promoted to it; older *-wNN records stay as frozen archives.
+    if existing_bulletins and (
+        not existing_bulletins[0].get("slug") or ISO_WEEK_SLUG_RE.search(str(existing_bulletins[0]["slug"]))
+    ):
+        existing_bulletins[0] = {**existing_bulletins[0], "slug": EVERGREEN_BULLETIN_SLUG}
+    preserved_slug = str(existing_bulletins[0]["slug"]) if existing_bulletins else EVERGREEN_BULLETIN_SLUG
     candidate_bulletin = build_bulletin_record(
         current_snap,
         baseline,

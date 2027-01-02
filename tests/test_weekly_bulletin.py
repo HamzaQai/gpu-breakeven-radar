@@ -90,6 +90,28 @@ class WeeklyBulletinAndIndexNowTests(unittest.TestCase):
             self.assertEqual(r4["latest_slug"], "cloud-gpu-weekly-price-tracker")
             self.assertFalse(any(re.search(r"-w\d{2}(/|$)", u, re.I) for u in r4["changed_urls"]))
 
+    def test_legacy_iso_week_slug_is_promoted_to_evergreen_route(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            prices_path, hist_path, out_dir = root / "prices.json", root / "price_history.json", root / "history"
+            hist_path.write_text("[]", encoding="utf-8")
+            prices_path.write_text(json.dumps(_make_prices("2026-12-28T09:00:00Z", 2.69, 0.50, 0.48)), encoding="utf-8")
+            gwb.generate_weekly_artifacts(prices_path, hist_path, out_dir)
+            bulletins_path = out_dir / "weekly_bulletins.json"
+            payload = json.loads(bulletins_path.read_text(encoding="utf-8"))
+            latest = payload["bulletins"][0]
+            payload["bulletins"] = [
+                {**latest, "slug": "weekly-gpu-price-index-2026-w53"},
+                {**latest, "slug": "weekly-gpu-price-index-2026-w52", "week_key": "2026-W52"},
+            ]
+            bulletins_path.write_text(json.dumps(payload), encoding="utf-8")
+
+            prices_path.write_text(json.dumps(_make_prices("2027-01-04T09:00:00Z", 2.49, 0.45, 0.40)), encoding="utf-8")
+            res = gwb.generate_weekly_artifacts(prices_path, hist_path, out_dir)
+            slugs = [b["slug"] for b in json.loads(bulletins_path.read_text(encoding="utf-8"))["bulletins"]]
+            self.assertEqual(slugs, ["cloud-gpu-weekly-price-tracker", "weekly-gpu-price-index-2026-w52"])
+            self.assertIn("/insights/cloud-gpu-weekly-price-tracker", res["changed_urls"])
+
     def test_indexnow_allowlist_and_normalization(self) -> None:
         urls = idxnow.validate_and_normalize_urls(
             [

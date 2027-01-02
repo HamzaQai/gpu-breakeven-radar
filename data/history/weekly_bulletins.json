@@ -5,13 +5,13 @@
   "bulletins": [
     {
       "week_key": "2026-W53",
-      "slug": "weekly-gpu-price-index-2026-w53",
-      "snapshot_date_utc": "2026-12-28",
-      "generated_at_utc": "2026-12-28T16:57:07Z",
+      "slug": "cloud-gpu-weekly-price-tracker",
+      "snapshot_date_utc": "2027-01-02",
+      "generated_at_utc": "2027-01-02T13:55:11Z",
       "compared_against_date_utc": "2026-12-21",
-      "gpu_offer_count": 48,
-      "api_model_count": 30,
-      "headline_stat": "NVIDIA A100 80GB fell 5.8% to $0.991/hr",
+      "gpu_offer_count": 47,
+      "api_model_count": 32,
+      "headline_stat": "NVIDIA RTX 5090 (32GB) fell 1.8% to $0.483/hr",
       "focus_slot": 3,
       "focus_theme": "caching_long_context_kv",
       "key_floors": {
@@ -22,10 +22,10 @@
       },
       "gpu_floors": {
         "a100-80gb": {
-          "price_per_hour": 0.991,
+          "price_per_hour": 1.098,
           "provider": "vastai",
           "provider_name": "Vast.ai",
-          "tier": "Verified Marketplace (Median of 1)",
+          "tier": "Verified Marketplace (Median of 2)",
           "billing_mode": "dedicated_hourly"
         },
         "b200": {
@@ -57,10 +57,10 @@
           "billing_mode": "dedicated_hourly"
         },
         "l40s": {
-          "price_per_hour": 0.79,
-          "provider": "runpod",
-          "provider_name": "RunPod",
-          "tier": "Community Cloud",
+          "price_per_hour": 0.769,
+          "provider": "vastai",
+          "provider_name": "Vast.ai",
+          "tier": "Verified Marketplace (Median of 2)",
           "billing_mode": "dedicated_hourly"
         },
         "mi300x": {
@@ -78,7 +78,7 @@
           "billing_mode": "dedicated_hourly"
         },
         "rtx-5090": {
-          "price_per_hour": 0.482,
+          "price_per_hour": 0.483,
           "provider": "vastai",
           "provider_name": "Vast.ai",
           "tier": "Verified Marketplace (Median of 2)",
@@ -87,22 +87,12 @@
       },
       "gpu_moves": [
         {
-          "gpu_slug": "a100-80gb",
-          "gpu_name": "NVIDIA A100 80GB",
-          "prev_hourly": 1.052,
-          "curr_hourly": 0.991,
-          "delta_usd_hr": -0.061,
-          "delta_pct": -5.8,
-          "provider": "vastai",
-          "provider_name": "Vast.ai"
-        },
-        {
           "gpu_slug": "rtx-5090",
           "gpu_name": "NVIDIA RTX 5090 (32GB)",
           "prev_hourly": 0.492,
-          "curr_hourly": 0.482,
-          "delta_usd_hr": -0.01,
-          "delta_pct": -2.03,
+          "curr_hourly": 0.483,
+          "delta_usd_hr": -0.009,
+          "delta_pct": -1.83,
           "provider": "vastai",
           "provider_name": "Vast.ai"
         },
@@ -110,11 +100,21 @@
           "gpu_slug": "l40s",
           "gpu_name": "NVIDIA L40S (48GB)",
           "prev_hourly": 0.762,
-          "curr_hourly": 0.79,
-          "delta_usd_hr": 0.028,
-          "delta_pct": 3.67,
-          "provider": "runpod",
-          "provider_name": "RunPod"
+          "curr_hourly": 0.769,
+          "delta_usd_hr": 0.007,
+          "delta_pct": 0.92,
+          "provider": "vastai",
+          "provider_name": "Vast.ai"
+        },
+        {
+          "gpu_slug": "a100-80gb",
+          "gpu_name": "NVIDIA A100 80GB",
+          "prev_hourly": 1.052,
+          "curr_hourly": 1.098,
+          "delta_usd_hr": 0.046,
+          "delta_pct": 4.37,
+          "provider": "vastai",
+          "provider_name": "Vast.ai"
         },
         {
           "gpu_slug": "rtx-4090",
@@ -136,10 +136,24 @@
           "delta_pct": -60.2
         },
         {
+          "model_slug": "qwen-3-235b",
+          "display_name": "Qwen 3 235B-A22B (API)",
+          "prev_blended_1m": 0.305,
+          "curr_blended_1m": 0.205,
+          "delta_pct": -32.79
+        },
+        {
           "model_slug": "deepseek-v4-pro",
           "display_name": "DeepSeek V4 Pro",
           "prev_blended_1m": 0.99,
           "curr_blended_1m": 1.98,
+          "delta_pct": 100.0
+        },
+        {
+          "model_slug": "gemini-3-6-flash",
+          "display_name": "Gemini 3.6 Flash",
+          "prev_blended_1m": 1.5,
+          "curr_blended_1m": 3.0,
           "delta_pct": 100.0
         }
       ],
@@ -148,27 +162,29 @@
       "editorial": {
         "focus_slot": 3,
         "focus_theme": "caching_long_context_kv",
-        "seo_title": "Cloud GPU Price Drops: A100 $0.99/h & KV-Cache Math (W53)",
-        "seo_description": "Verified cloud GPU price drops (2026-12-28, 2026-W53): A100 $0.991/hr & MI300X $2.39/hr KV-cache pools vs Pro-tier API break-even.",
-        "h1": "Cloud GPU Price Drops & Long-Context FinOps: Prefix-Cache Math vs. Pro APIs (2026-W53)",
-        "subtitle": "Verified 2026-12-28 vs. 2026-12-21: how 80GB-192GB HBM floors and sharp Pro-vs-Flash API divergence reshape long-context RAG and coding-agent break-even thresholds.",
-        "key_verdict": "In 2026-W53 (2026-12-28), NVIDIA A100 80GB fell 5.8% to $0.991/hr. With A100 80GB at $0.991/hr ($736/mo) and MI300X 192GB at $2.39/hr ($1,758/mo), dedicated vLLM prefix-caching clusters reach Pro API ($1.98/1M) break-even at 29.2M tokens/day.",
+        "seo_title": "Cloud GPU Price Tracker: A100 $1.10/h & KV-Cache Math (W53)",
+        "seo_description": "Verified cloud GPU prices (2027-01-02, 2026-W53): A100 $1.10/hr & MI300X $2.39/hr KV-cache pools vs Pro-tier API break-even.",
+        "h1": "Cloud GPU Prices & Long-Context FinOps: Prefix-Cache Math vs. Pro APIs (2026-W53)",
+        "subtitle": "Verified 2027-01-02 vs. 2026-12-21: how 80GB-192GB HBM floors and sharp Pro-vs-Flash API divergence reshape long-context RAG and coding-agent break-even thresholds.",
+        "key_verdict": "In 2026-W53 (2027-01-02), NVIDIA RTX 5090 (32GB) fell 1.8% to $0.483/hr. With A100 80GB at $1.10/hr ($814/mo) and MI300X 192GB at $2.39/hr ($1,758/mo), dedicated vLLM prefix-caching clusters reach Pro API ($1.98/1M) break-even at 29.2M tokens/day.",
         "table_metric_header": "Usable HBM",
         "sections": [
           {
             "id": "api-bifurcation-and-80gb-floor",
-            "heading": "80GB HBM & High-VRAM Floors vs. API Tier Bifurcation (2026-12-21 -> 2026-12-28)",
+            "heading": "80GB HBM & High-VRAM Floors vs. API Tier Bifurcation (2026-12-21 -> 2027-01-02)",
             "paragraphs": [
-              "The 2026-12-28 ledger tracks inference pricing across Flash endpoints ($0.0975/1M blended) and Pro reasoning/chat tiers ($1.98/1M blended). Simultaneously, verified 80GB A100 floors stand at $0.991/hr ($736/mo with NVMe storage) alongside H100 SXM at $2.69/hr and MI300X at $2.39/hr.",
-              "For workloads benchmarked against $1.98/1M Pro APIs, a single MI300X FP8 pod ($1,758/mo) reaches break-even at 29.2M tokens/day, while an INT4 70B pod on A100 80GB ($736/mo) crosses break-even at 12.2M tokens/day."
+              "The 2027-01-02 ledger tracks inference pricing across Flash endpoints ($0.0975/1M blended) and Pro reasoning/chat tiers ($1.98/1M blended). Simultaneously, verified 80GB A100 floors stand at $1.10/hr ($814/mo with NVMe storage) alongside H100 SXM at $2.69/hr and MI300X at $2.39/hr.",
+              "For workloads benchmarked against $1.98/1M Pro APIs, a single MI300X FP8 pod ($1,758/mo) reaches break-even at 29.2M tokens/day, while an INT4 70B pod on A100 80GB ($814/mo) crosses break-even at 13.5M tokens/day."
             ],
             "bullets": [
-              "NVIDIA A100 80GB on Vast.ai declined 5.8% ($1.052 -> $0.991/hr, -$45/mo per 24/7 card).",
-              "NVIDIA RTX 5090 (32GB) on Vast.ai declined 2.0% ($0.492 -> $0.482/hr, -$7/mo per 24/7 card).",
-              "NVIDIA L40S (48GB) on RunPod climbed 3.7% ($0.762 -> $0.790/hr, +$20/mo per 24/7 card).",
+              "NVIDIA RTX 5090 (32GB) on Vast.ai declined 1.8% ($0.492 -> $0.483/hr, -$7/mo per 24/7 card).",
+              "NVIDIA L40S (48GB) on Vast.ai climbed 0.9% ($0.762 -> $0.769/hr, +$5/mo per 24/7 card).",
+              "NVIDIA A100 80GB on Vast.ai climbed 4.4% ($1.052 -> $1.098/hr, +$34/mo per 24/7 card).",
               "NVIDIA RTX 4090 (24GB) on RunPod climbed 11.8% ($0.304 -> $0.340/hr, +$26/mo per 24/7 card).",
               "DeepSeek V4.1 Flash 3:1 blended API rate cut 60.2% ($0.2450 -> $0.0975 per 1M tokens).",
-              "DeepSeek V4 Pro 3:1 blended API rate raised 100.0% ($0.9900 -> $1.9800 per 1M tokens)."
+              "Qwen 3 235B-A22B (API) 3:1 blended API rate cut 32.8% ($0.3050 -> $0.2050 per 1M tokens).",
+              "DeepSeek V4 Pro 3:1 blended API rate raised 100.0% ($0.9900 -> $1.9800 per 1M tokens).",
+              "Gemini 3.6 Flash 3:1 blended API rate raised 100.0% ($1.5000 -> $3.0000 per 1M tokens)."
             ]
           },
           {
@@ -190,7 +206,7 @@
             "a": "Rarely at single-node scale against $0.0975/1M: low-volume Flash spend stays minimal on pay-per-token APIs, so self-hosting against Flash tiers is driven by zero-data-retention VPC rules or custom fine-tunes."
           },
           {
-            "q": "How much KV-cache fits on $0.991/hr A100 80GB for 70B INT4?",
+            "q": "How much KV-cache fits on $1.10/hr A100 80GB for 70B INT4?",
             "a": "With ~38.1 GB INT4 AWQ weights and 72 GB usable memory (0.90 cap), roughly 26 GB remains after CUDA overhead\u2014holding ~85k tokens of FP16 GQA KV-cache across concurrent sessions."
           },
           {
@@ -201,7 +217,7 @@
         "mid_callout": {
           "eyebrow": "2026-W53 KV-Cache & Pro API Shift",
           "headline": "Pro API ($1.98/1M) vs. 1x MI300X break-even: 29.2M tok/day",
-          "metric": "A100 $0.991/hr",
+          "metric": "A100 $1.10/hr",
           "detail": "Toggle prompt-cache hit rates from 0% to 85% to verify whether API discounts or vLLM prefix pods win.",
           "calc_label": "Test DeepSeek V4 Pro Math",
           "calc_href": "/breakeven/deepseek-v4-pro",
@@ -234,7 +250,7 @@
           }
         ]
       },
-      "last_checked_utc": "2026-12-28T16:57:07Z"
+      "last_checked_utc": "2027-01-02T13:55:11Z"
     },
     {
       "week_key": "2026-W52",

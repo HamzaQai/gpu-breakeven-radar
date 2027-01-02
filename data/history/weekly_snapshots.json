@@ -457,16 +457,17 @@
   },
   {
     "week_key": "2026-W53",
-    "snapshot_date_utc": "2026-12-28",
-    "generated_at_utc": "2026-12-28T16:57:07Z",
-    "gpu_offer_count": 48,
-    "api_model_count": 30,
+    "snapshot_date_utc": "2027-01-02",
+    "generated_at_utc": "2027-01-02T13:55:11Z",
+    "gpu_offer_count": 47,
+    "api_model_count": 32,
+    "modal_h100_hourly": 4.29,
     "gpu_floors": {
       "a100-80gb": {
-        "price_per_hour": 0.991,
+        "price_per_hour": 1.098,
         "provider": "vastai",
         "provider_name": "Vast.ai",
-        "tier": "Verified Marketplace (Median of 1)",
+        "tier": "Verified Marketplace (Median of 2)",
         "billing_mode": "dedicated_hourly"
       },
       "b200": {
@@ -498,10 +499,10 @@
         "billing_mode": "dedicated_hourly"
       },
       "l40s": {
-        "price_per_hour": 0.79,
-        "provider": "runpod",
-        "provider_name": "RunPod",
-        "tier": "Community Cloud",
+        "price_per_hour": 0.769,
+        "provider": "vastai",
+        "provider_name": "Vast.ai",
+        "tier": "Verified Marketplace (Median of 2)",
         "billing_mode": "dedicated_hourly"
       },
       "mi300x": {
@@ -519,7 +520,7 @@
         "billing_mode": "dedicated_hourly"
       },
       "rtx-5090": {
-        "price_per_hour": 0.482,
+        "price_per_hour": 0.483,
         "provider": "vastai",
         "provider_name": "Vast.ai",
         "tier": "Verified Marketplace (Median of 2)",
@@ -577,11 +578,11 @@
         "output_per_1m": 3.96
       },
       "gemini-3-6-flash": {
-        "blended_3to1_per_1m": 1.5,
+        "blended_3to1_per_1m": 3.0,
         "display_name": "Gemini 3.6 Flash",
         "provider_name": "Google",
-        "input_per_1m": 0.75,
-        "output_per_1m": 3.75
+        "input_per_1m": 1.5,
+        "output_per_1m": 7.5
       },
       "gemini-4-carbon": {
         "blended_3to1_per_1m": 8.0,
@@ -668,11 +669,11 @@
         "output_per_1m": 0.4
       },
       "qwen-3-235b": {
-        "blended_3to1_per_1m": 0.305,
+        "blended_3to1_per_1m": 0.205,
         "display_name": "Qwen 3 235B-A22B (API)",
         "provider_name": "OpenRouter / Qwen",
-        "input_per_1m": 0.14,
-        "output_per_1m": 0.8
+        "input_per_1m": 0.09,
+        "output_per_1m": 0.55
       },
       "qwen-3-32b": {
         "blended_3to1_per_1m": 0.13,

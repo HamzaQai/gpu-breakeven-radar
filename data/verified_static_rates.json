@@ -1,6 +1,6 @@
 {
   "_comment": "Official published pricing grids for providers without an unauthenticated public JSON pricing API. Every rate is verified against the official pricing page and timestamped.",
-  "last_verified_utc": "2027-01-02T00:00:00Z",
+  "last_verified_utc": "2026-12-13T21:45:00Z",
   "gpu_offers": [
     {
       "id": "modal-b200",
@@ -388,48 +388,6 @@
       "source_type": "verified_list",
       "source_url": "https://fireworks.ai/pricing",
       "last_verified_utc": "2026-12-13T21:45:00Z"
-    },
-    {
-      "id": "novita-deepseek-v3",
-      "model_slug": "deepseek-v3",
-      "provider": "Novita AI",
-      "display_name": "DeepSeek-V3 Serverless (Novita AI)",
-      "category": "open_weight_api",
-      "input_per_1m": 0.27,
-      "output_per_1m": 1.10,
-      "cached_input_per_1m": 0.135,
-      "context_length": 163840,
-      "source_type": "verified_list",
-      "source_url": "https://novita.ai/pricing",
-      "last_verified_utc": "2027-01-02T00:00:00Z"
-    },
-    {
-      "id": "novita-deepseek-r1",
-      "model_slug": "deepseek-r1",
-      "provider": "Novita AI",
-      "display_name": "DeepSeek-R1 Serverless (Novita AI)",
-      "category": "open_weight_api",
-      "input_per_1m": 0.70,
-      "output_per_1m": 2.50,
-      "cached_input_per_1m": null,
-      "context_length": 163840,
-      "source_type": "verified_list",
-      "source_url": "https://novita.ai/pricing",
-      "last_verified_utc": "2027-01-02T00:00:00Z"
-    },
-    {
-      "id": "novita-llama-3-3-70b",
-      "model_slug": "llama-3-3-70b",
-      "provider": "Novita AI",
-      "display_name": "Llama 3.3 70B Instruct (Novita AI)",
-      "category": "open_weight_api",
-      "input_per_1m": 0.135,
-      "output_per_1m": 0.40,
-      "cached_input_per_1m": null,
-      "context_length": 131072,
-      "source_type": "verified_list",
-      "source_url": "https://novita.ai/pricing",
-      "last_verified_utc": "2027-01-02T00:00:00Z"
     }
   ]
 }
