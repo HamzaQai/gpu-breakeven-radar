@@ -5,7 +5,7 @@ import { LIVE_PRICES, getLowestPriceByGpu } from '../lib/prices-data';
 
 export const GET: APIRoute = ({ site }) => {
   const origin = (site?.toString() ?? 'https://gpubreakeven.dev').replace(/\/$/, '');
-  const insights = getAllInsights();
+  const insights = getAllInsights().filter((a) => !/-w\d{2}$/i.test(a.slug));
 
   const lines: string[] = [
     '# GPU Break-Even Radar — Full Verified Data & Research Digest (llms-full.txt)',

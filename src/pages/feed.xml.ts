@@ -33,8 +33,8 @@ export const GET: APIRoute = ({ site }) => {
 
   const items: { title: string; link: string; guid: string; pubDate: string; sortTs: number; description: string }[] = [];
 
-  // 1. Living Data Weekly Bulletins
-  for (const bulletin of getAllWeeklyBulletinInsights()) {
+  // 1. Living Data Weekly Bulletins (evergreen routes only — exclude noindex -wXX archives)
+  for (const bulletin of getAllWeeklyBulletinInsights().filter((b) => !/-w\d{2}$/i.test(b.slug))) {
     const ts = Date.parse(`${bulletin.datePublished}T09:05:00Z`) || Date.parse(LIVE_PRICES.generated_at_utc) || 0;
     items.push({
       title: `${bulletin.h1} — ${bulletin.heroMetric}`,

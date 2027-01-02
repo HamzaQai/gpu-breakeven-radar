@@ -7,7 +7,7 @@ import { BREAKEVEN_PAGES, COMPARE_PAGES, GPU_PAGES } from '../lib/seo-pages';
 export const GET: APIRoute = ({ site }) => {
   const origin = (site?.toString() ?? 'https://gpubreakeven.dev').replace(/\/$/, '');
   const pillars = getAllPillarInsights();
-  const bulletins = getAllWeeklyBulletinInsights();
+  const bulletins = getAllWeeklyBulletinInsights().filter((b) => !/-w\d{2}$/i.test(b.slug));
 
   const lines: string[] = [
     '# GPU Break-Even Radar',

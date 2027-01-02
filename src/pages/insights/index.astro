@@ -4,8 +4,8 @@ import { getAllPillarInsights, getAllWeeklyBulletinInsights } from '../../lib/in
 import { LIVE_PRICES } from '../../lib/prices-data';
 
 const pillars = getAllPillarInsights();
-const bulletins = getAllWeeklyBulletinInsights();
-const latestBulletin = bulletins[0] ?? null;
+const bulletins = getAllWeeklyBulletinInsights().filter((b) => !/-w\d{2}$/i.test(b.slug));
+const latestBulletin = bulletins[0] ?? pillars.find((p) => p.slug === 'cheapest-cloud-gpu-prices-index') ?? null;
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') ?? 'https://gpubreakeven.dev';
 
 const seoTitle = 'AI Inference & Cloud GPU Research Hub (Live Data)';
