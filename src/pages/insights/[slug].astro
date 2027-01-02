@@ -20,6 +20,7 @@ const { article } = Astro.props;
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') ?? 'https://gpubreakeven.dev';
 const pageUrl = `${siteOrigin}/insights/${article.slug}`;
 const articleOgImage = `${siteOrigin}/og/articles/${article.slug}.png`;
+const isHistoricalIsoWeekSlug = /-w\d{2}$/i.test(article.slug);
 const disclosure = getDisclosureText();
 
 const fig1 = buildPrimaryBenchmarkFigure(article, siteOrigin);
@@ -88,6 +89,7 @@ const end = renderCallout(article.endCallout);
   canonicalPath={`/insights/${article.slug}`}
   jsonLd={jsonLd}
   generatedAtUtc={LIVE_PRICES.generated_at_utc}
+  noindex={isHistoricalIsoWeekSlug}
   ogType="article"
   ogImage={articleOgImage}
   ogImageAlt={article.h1}

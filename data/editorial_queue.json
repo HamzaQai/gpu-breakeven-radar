@@ -1,12 +1,15 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "max_unlock_per_week": 1,
   "anti_cannibalization": {
     "min_title_chars": 32,
     "max_title_chars": 64,
     "min_description_chars": 105,
     "max_description_chars": 158,
-    "max_jaccard_3gram": 0.18
+    "max_keyword_token_overlap": 0.6,
+    "max_competing_slug_keyword_overlap": 0.55,
+    "max_jaccard_3gram": 0.18,
+    "max_competing_slug_jaccard_3gram": 0.15
   },
   "queue": [
     {
@@ -14,12 +17,13 @@
       "priority": 1,
       "category": "Break-Even Math",
       "target_keywords": [
-        "batch ocr llm gpu vs api cost",
-        "document extraction vllm l40s rtx 5090 tco",
-        "pdf parsing llm inference cost per million pages"
+        "batch ocr document extraction vllm gpu cost",
+        "pdf parsing ocr queue llm inference tco",
+        "asynchronous document ai vllm worker break even"
       ],
       "cannibalization_blocked_slugs": [
-        "batch-ocr-document-ai-gpu-vs-api-cost"
+        "coding-agents-rag-finops-prompt-caching-breakeven",
+        "serverless-gpu-modal-vs-runpod-vs-dedicated-pods"
       ],
       "live_bindings": {
         "self_hosted_models": ["qwen-3-32b", "llama-3-3-70b"],
@@ -33,12 +37,13 @@
       "priority": 2,
       "category": "Hardware & VRAM",
       "target_keywords": [
-        "llama 4 maverick vram requirements self hosting cost",
-        "llama 4 scout single gpu h200 mi300x vllm",
-        "400b moe 109b moe cloud gpu monthly cost"
+        "llama 4 maverick 400b 128 experts vram cost",
+        "llama 4 scout 109b single gpu mi300x h200",
+        "top 1 expert routing llama 4 cloud tco"
       ],
       "cannibalization_blocked_slugs": [
-        "llama-4-maverick-scout-vram-self-hosting-cost"
+        "llm-vram-requirements-70b-123b-235b-kv-cache",
+        "self-hosting-deepseek-r1-v3-production-cost"
       ],
       "live_bindings": {
         "self_hosted_models": ["llama-4-maverick", "llama-4-scout"],
@@ -51,12 +56,13 @@
       "priority": 3,
       "category": "Break-Even Math",
       "target_keywords": [
-        "multi lora vllm serving cost vs fine tuned api",
-        "s-lora punica multi tenant gpu inference economics",
-        "self hosted lora adapters l40s h100 break even"
+        "multi tenant lora adapter vllm serving economics",
+        "punica slora shared gpu fine tuned api markup",
+        "multiplex customer lora adapters single l40s pod"
       ],
       "cannibalization_blocked_slugs": [
-        "multi-tenant-lora-vllm-gpu-economics"
+        "qwen-72b-32b-vllm-self-hosting-gpu-cost",
+        "openai-claude-api-vs-self-hosted-breakeven"
       ],
       "live_bindings": {
         "self_hosted_models": ["qwen-3-32b", "llama-3-3-70b"],

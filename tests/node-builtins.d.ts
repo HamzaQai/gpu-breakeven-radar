@@ -4,9 +4,14 @@ declare module 'node:fs' {
     isDirectory(): boolean;
     isFile(): boolean;
   }
+  export interface BinaryBuffer extends Uint8Array {
+    subarray(start?: number, end?: number): BinaryBuffer;
+    toString(encoding?: 'ascii' | 'utf-8' | 'hex'): string;
+    readUInt32BE(offset?: number): number;
+  }
   export function existsSync(p: string): boolean;
   export function readFileSync(p: string, enc: 'utf-8'): string;
-  export function readFileSync(p: string): Uint8Array;
+  export function readFileSync(p: string): BinaryBuffer;
   export function readdirSync(p: string, opts: { withFileTypes: true }): Dirent[];
   export function statSync(p: string): { size: number; mtimeMs: number };
   const fsDefault: {

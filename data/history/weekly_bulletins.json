@@ -152,15 +152,15 @@
         "seo_description": "Verified cloud GPU price drops (2026-12-28, 2026-W53): A100 $0.991/hr & MI300X $2.39/hr KV-cache pools vs Pro-tier API break-even.",
         "h1": "Cloud GPU Price Drops & Long-Context FinOps: Prefix-Cache Math vs. Pro APIs (2026-W53)",
         "subtitle": "Verified 2026-12-28 vs. 2026-12-21: how 80GB-192GB HBM floors and sharp Pro-vs-Flash API divergence reshape long-context RAG and coding-agent break-even thresholds.",
-        "key_verdict": "In 2026-W53 (2026-12-28), NVIDIA A100 80GB fell 5.8% to $0.991/hr. With A100 80GB at $0.991/hr ($736/mo) and MI300X 192GB at $2.39/hr ($1,758/mo), dedicated vLLM prefix-caching clusters break even against $1.98/1M Pro APIs at 29.2M tokens/day.",
+        "key_verdict": "In 2026-W53 (2026-12-28), NVIDIA A100 80GB fell 5.8% to $0.991/hr. With A100 80GB at $0.991/hr ($736/mo) and MI300X 192GB at $2.39/hr ($1,758/mo), dedicated vLLM prefix-caching clusters reach Pro API ($1.98/1M) break-even at 29.2M tokens/day.",
         "table_metric_header": "Usable HBM",
         "sections": [
           {
             "id": "api-bifurcation-and-80gb-floor",
-            "heading": "80GB HBM Breaks Below $1/hr While API Tiers Bifurcate (2026-12-21 -> 2026-12-28)",
+            "heading": "80GB HBM & High-VRAM Floors vs. API Tier Bifurcation (2026-12-21 -> 2026-12-28)",
             "paragraphs": [
-              "The 2026-12-28 ledger highlights a structural split in inference pricing: ultra-light Flash endpoints compressed to $0.0975/1M blended, whereas flagship Pro reasoning/chat tiers moved to $1.98/1M blended. Simultaneously, verified 80GB A100 floors reached $0.991/hr ($736/mo with NVMe storage) alongside H100 SXM at $2.69/hr and MI300X at $2.39/hr.",
-              "For uncached or moderate-cache workloads billed at $1.98/1M, a single MI300X FP8 pod ($1,758/mo) now reaches break-even at 29.2M tokens/day, while an INT4 70B pod on A100 80GB ($736/mo) crosses break-even at just 12.2M tokens/day."
+              "The 2026-12-28 ledger tracks inference pricing across Flash endpoints ($0.0975/1M blended) and Pro reasoning/chat tiers ($1.98/1M blended). Simultaneously, verified 80GB A100 floors stand at $0.991/hr ($736/mo with NVMe storage) alongside H100 SXM at $2.69/hr and MI300X at $2.39/hr.",
+              "For workloads benchmarked against $1.98/1M Pro APIs, a single MI300X FP8 pod ($1,758/mo) reaches break-even at 29.2M tokens/day, while an INT4 70B pod on A100 80GB ($736/mo) crosses break-even at 12.2M tokens/day."
             ],
             "bullets": [
               "NVIDIA A100 80GB on Vast.ai declined 5.8% ($1.052 -> $0.991/hr, -$45/mo per 24/7 card).",
@@ -182,12 +182,12 @@
         ],
         "faq": [
           {
-            "q": "How does DeepSeek V4 Pro at $1.98/1M shift GPU break-even in 2026-W53?",
-            "a": "At $1.98/1M (3:1 blended), daily volume needed to justify a dedicated 1x MI300X pod ($1,758/mo) drops to 29.2M tokens/day, down by half compared with a $0.99/1M baseline."
+            "q": "How does DeepSeek V4 Pro ($1.98/1M) shift GPU break-even in 2026-W53?",
+            "a": "Against $1.98/1M (3:1 blended), daily volume needed to justify a dedicated 1x MI300X pod ($1,758/mo) lands at 29.2M tokens/day."
           },
           {
             "q": "Can dedicated GPUs beat $0.0975/1M Flash API pricing on pure cost?",
-            "a": "Rarely at single-node scale: at $0.0975/1M, 100M tokens/day costs under $300/mo on API, so self-hosting against Flash tiers is driven by zero-data-retention VPC rules or custom fine-tunes."
+            "a": "Rarely at single-node scale against $0.0975/1M: low-volume Flash spend stays minimal on pay-per-token APIs, so self-hosting against Flash tiers is driven by zero-data-retention VPC rules or custom fine-tunes."
           },
           {
             "q": "How much KV-cache fits on $0.991/hr A100 80GB for 70B INT4?",
@@ -200,7 +200,7 @@
         ],
         "mid_callout": {
           "eyebrow": "2026-W53 KV-Cache & Pro API Shift",
-          "headline": "Pro API repricing ($1.98/1M) pulls 1x MI300X break-even to 29.2M tok/day",
+          "headline": "Pro API ($1.98/1M) vs. 1x MI300X break-even: 29.2M tok/day",
           "metric": "A100 $0.991/hr",
           "detail": "Toggle prompt-cache hit rates from 0% to 85% to verify whether API discounts or vLLM prefix pods win.",
           "calc_label": "Test DeepSeek V4 Pro Math",
@@ -408,8 +408,8 @@
             "id": "32b-quantized-breakeven-math",
             "heading": "Exact 32B INT4/FP8 Crossover Against Budget and Frontier APIs",
             "paragraphs": [
-              "A single 32GB RTX 5090 pod ($371/mo including $12 NVMe volume) holds Qwen 3 32B INT4 AWQ (~17.7 GB weights plus 11 GB KV-cache) without PCIe multi-GPU splitting. Even against low-cost APIs at $0.2450/1M blended, 1x RTX 5090 breaks even at 49.8M tokens/day\u2014and against Qwen 3 235B ($0.3050/1M), crossover drops near ~40M tokens/day.",
-              "For regulated B2B workloads requiring tier-3/4 datacenter SLAs and unquantized FP8 weights (~32 GB), 1x L40S 48GB ($569/mo) breaks even against $4.00/1M frontier APIs at just 4.7M tokens/day while keeping p99 latency under full VPC control."
+              "A single 32GB RTX 5090 pod ($371/mo including $12 NVMe volume) holds Qwen 3 32B INT4 AWQ (~17.7 GB weights plus 11 GB KV-cache) without PCIe multi-GPU splitting. Against Flash APIs ($0.2450/1M blended), 1x RTX 5090 crossover stands at 49.8M tokens/day\u2014and against Qwen 3 235B ($0.3050/1M), crossover lands at 40.0M tokens/day.",
+              "For regulated B2B workloads requiring tier-3/4 datacenter SLAs and unquantized FP8 weights (~32 GB), 1x L40S 48GB ($569/mo) breaks even against frontier APIs ($4.00/1M) at 4.7M tokens/day while keeping p99 latency under full VPC control."
             ]
           }
         ],
@@ -419,8 +419,8 @@
             "a": "RTX 5090 (32GB, 1.792 TB/s GDDR7 at $0.492/hr) leads at $0.27/TB-s-hr, followed by RTX 4090 (24GB, 1.008 TB/s at $0.304/hr, $0.30/TB-s-hr) and datacenter L40S ($0.762/hr, $0.88/TB-s-hr)."
           },
           {
-            "q": "At what daily token volume does 1x RTX 5090 beat $0.245/1M Flash APIs?",
-            "a": "Including $12/mo persistent storage ($371/mo total), 1x RTX 5090 serving Qwen 3 32B INT4 crosses below a $0.2450/1M API at roughly 49.8M tokens/day under steady queue utilization."
+            "q": "At what daily token volume does 1x RTX 5090 beat $0.2450/1M Flash APIs?",
+            "a": "Including $12/mo persistent storage ($371/mo total), 1x RTX 5090 serving Qwen 3 32B INT4 crosses below $0.2450/1M API pricing at 49.8M tokens/day under steady queue utilization."
           },
           {
             "q": "When should engineering teams choose L40S 48GB over RTX 5090 32GB?",
@@ -433,7 +433,7 @@
         ],
         "mid_callout": {
           "eyebrow": "2026-W52 Sub-$1 Bandwidth Floor",
-          "headline": "RTX 5090 ($0.492/hr) & L40S ($0.762/hr) slash 32B self-hosting below $600/mo",
+          "headline": "RTX 5090 ($0.492/hr) & L40S ($0.762/hr) compact 32B pod economics",
           "metric": "5090 $0.492/hr",
           "detail": "Run Qwen 3 32B INT4 at $371/mo or 32B FP8 on 48GB ECC L40S at $569/mo.",
           "calc_label": "Run Qwen 3 32B Break-Even",
@@ -453,7 +453,7 @@
           {
             "label": "Qwen 3 32B Single-GPU Math",
             "href": "/breakeven/qwen-3-32b",
-            "meta": "Breaks even at 4.7M/d vs frontier"
+            "meta": "Frontier crossover: 4.7M/d"
           },
           {
             "label": "RTX 5090 vs. L40S Duel",

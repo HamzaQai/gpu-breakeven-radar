@@ -26,7 +26,7 @@ const jsonLd = [
     },
     mainEntity: {
       '@type': 'ItemList',
-      itemListElement: [...bulletins.slice(0, 1), ...pillars].map((a, idx) => ({
+      itemListElement: pillars.map((a, idx) => ({
         '@type': 'ListItem',
         position: idx + 1,
         url: `${siteOrigin}/insights/${a.slug}`,

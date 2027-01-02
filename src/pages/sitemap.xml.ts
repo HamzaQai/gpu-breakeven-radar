@@ -53,9 +53,10 @@ export const GET: APIRoute = ({ site }) => {
   const liveDate = LIVE_PRICES.generated_at_utc.slice(0, 10);
 
   const allInsights = getAllInsights();
-  const insightByRoute = new Map(allInsights.map((a) => [`/insights/${a.slug}`, a]));
+  const indexableInsights = allInsights.filter((a) => !/-w\d{2}$/i.test(a.slug));
+  const insightByRoute = new Map(indexableInsights.map((a) => [`/insights/${a.slug}`, a]));
   const latestInsightDate = maxIsoDate(
-    ...allInsights.map((a) => (a.kind === 'weekly_bulletin' ? a.datePublished : a.dateModified))
+    ...indexableInsights.map((a) => (a.kind === 'weekly_bulletin' ? a.datePublished : a.dateModified))
   );
 
   const staticApiVerified = new Map<string, string>();
@@ -87,7 +88,9 @@ export const GET: APIRoute = ({ site }) => {
   const breakevenByRoute = new Map(BREAKEVEN_PAGES.map((p) => [`/breakeven/${p.slug}`, p]));
   const compareByRoute = new Map(COMPARE_PAGES.map((p) => [`/compare/${p.slug}`, p]));
 
-  const routes = getAllStaticRoutes().filter((route) => !NOINDEX_ROUTES.has(route));
+  const routes = getAllStaticRoutes().filter(
+    (route) => !NOINDEX_ROUTES.has(route) && !/-w\d{2}\/?$/i.test(route)
+  );
 
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -67,24 +68,27 @@ class WeeklyBulletinAndIndexNowTests(unittest.TestCase):
             r1 = gwb.generate_weekly_artifacts(prices_path, hist_path, out_dir)
             self.assertTrue(r1["wrote_files"])
             self.assertEqual(r1["bulletin_count"], 1)
+            self.assertEqual(r1["latest_slug"], "cloud-gpu-weekly-price-tracker")
+            self.assertFalse(any(re.search(r"-w\d{2}(/|$)", u, re.I) for u in r1["changed_urls"]))
 
             # Re-run identical week & prices -> strictly idempotent
             r2 = gwb.generate_weekly_artifacts(prices_path, hist_path, out_dir)
             self.assertFalse(r2["wrote_files"])
             self.assertEqual(r2["bulletin_count"], 1)
 
-            # New ISO week with ZERO price moves -> MUST NOT spawn hollow duplicate edition
+            # New ISO week with ZERO price moves -> refreshes timestamp without spawning new -wNN routes
             prices_path.write_text(json.dumps(_make_prices("2026-12-21T09:00:00Z", 2.69, 0.50, 0.48)), encoding="utf-8")
             r3 = gwb.generate_weekly_artifacts(prices_path, hist_path, out_dir)
             self.assertEqual(r3["bulletin_count"], 1)
-            self.assertEqual(r3["latest_slug"], "weekly-gpu-price-index-2026-w51")
+            self.assertEqual(r3["latest_slug"], "cloud-gpu-weekly-price-tracker")
 
-            # Next ISO week WITH verified price drop -> publishes new weekly edition cleanly
+            # Next ISO week WITH verified price drop -> refreshes latest snapshot in place without spawning -wNN routes
             prices_path.write_text(json.dumps(_make_prices("2026-12-28T09:00:00Z", 2.49, 0.45, 0.40)), encoding="utf-8")
             r4 = gwb.generate_weekly_artifacts(prices_path, hist_path, out_dir)
             self.assertTrue(r4["wrote_files"])
-            self.assertEqual(r4["bulletin_count"], 2)
-            self.assertEqual(r4["latest_slug"], "weekly-gpu-price-index-2026-w53")
+            self.assertEqual(r4["bulletin_count"], 1)
+            self.assertEqual(r4["latest_slug"], "cloud-gpu-weekly-price-tracker")
+            self.assertFalse(any(re.search(r"-w\d{2}(/|$)", u, re.I) for u in r4["changed_urls"]))
 
     def test_indexnow_allowlist_and_normalization(self) -> None:
         urls = idxnow.validate_and_normalize_urls(
@@ -169,16 +173,20 @@ class WeeklyBulletinAndIndexNowTests(unittest.TestCase):
                 "faq": [],
             }
         ]
-        # Rejects candidate whose 3-gram Jaccard >= 0.18 (near-duplicate copy)
-        clone_candidate = dict(existing[0], slug="clone-study", seoTitle="Clone Cloud GPU Study: H100 vs API Break-Even Math")
-        ok_clone, reason_clone = gwb.validate_candidate_editorial_topic(clone_candidate, existing)
+        # 1. Rejects candidate whose 3-gram Jaccard >= 0.18 (near-duplicate copy)
+        clone_candidate = dict(existing[0], slug="clone-study", seoTitle="Clone Hardware Economics: B200 Token Throughput")
+        ok_clone, reason_clone = gwb.validate_candidate_editorial_topic(
+            clone_candidate,
+            existing,
+            target_keywords=["unique keyword without title overlap"],
+        )
         self.assertFalse(ok_clone)
         self.assertIn("Jaccard", reason_clone)
 
-        # Accepts genuinely distinct topic within strict 32..64 title & 105..158 description bounds
+        # 2. Rejects colliding candidate whose target_keywords normalized token overlap is >= 0.60 with existing live seoTitle or h1
         distinct_candidate = {
             "slug": "distinct-lora-study",
-            "seoTitle": "Multi-Tenant LoRA Serving in vLLM: $589/mo vs APIs",
+            "seoTitle": "Multi-LoRA Serving in vLLM: $589/mo vs Fine-Tuned APIs",
             "seoDescription": "Multi-LoRA vLLM serving economics (2027-01-02): multiplex 32 customer adapters onto one shared L40S pod ($589/mo) with zero per-tenant GPU waste.",
             "h1": "Multi-Tenant LoRA Serving Economics in vLLM",
             "subtitle": "How Punica segmented gather-GEMM kernels serve dozens of fine-tunes concurrently.",
@@ -191,8 +199,57 @@ class WeeklyBulletinAndIndexNowTests(unittest.TestCase):
             ],
             "faq": [],
         }
-        ok_dist, reason_dist = gwb.validate_candidate_editorial_topic(distinct_candidate, existing)
+        ok_kw_collide, reason_kw_collide = gwb.validate_candidate_editorial_topic(
+            distinct_candidate,
+            existing,
+            target_keywords=["cloud gpu study hopper h100 clusters"],
+        )
+        self.assertFalse(ok_kw_collide)
+        self.assertIn("token overlap", reason_kw_collide)
+
+        # 3. Rejects if cannibalization_blocked_slugs contains the candidate's own slug (must list real competing live slugs!)
+        ok_self_block, reason_self_block = gwb.validate_candidate_editorial_topic(
+            distinct_candidate,
+            existing,
+            blocked_slugs=["distinct-lora-study"],
+            target_keywords=["multi tenant lora adapter vllm serving economics"],
+        )
+        self.assertFalse(ok_self_block)
+        self.assertIn("own slug", reason_self_block)
+
+        # 4. Accepts genuinely distinct topic within strict 32..64 title, 105..158 description, <0.60 keyword overlap & <0.18 Jaccard
+        ok_dist, reason_dist = gwb.validate_candidate_editorial_topic(
+            distinct_candidate,
+            existing,
+            blocked_slugs=["existing-study"],
+            target_keywords=["multi tenant lora adapter vllm serving economics"],
+        )
         self.assertTrue(ok_dist, reason_dist)
+
+        # 5. Audit real data/editorial_queue.json against live pillar insights
+        repo_root = Path(__file__).resolve().parent.parent
+        queue_data = json.loads((repo_root / "data" / "editorial_queue.json").read_text(encoding="utf-8"))
+        rules = queue_data.get("anti_cannibalization") or {}
+        for item in queue_data.get("queue", []):
+            q_slug = item["slug"]
+            blocked = list(item.get("cannibalization_blocked_slugs") or [])
+            t_kws = list(item.get("target_keywords") or [])
+            self.assertGreaterEqual(len(blocked), 1, q_slug)
+            self.assertNotIn(q_slug, blocked, f"{q_slug} must not list its own slug in cannibalization_blocked_slugs")
+            self.assertGreaterEqual(len(t_kws), 2, q_slug)
+            live_existing, cand = gwb._inspect_insights_via_esbuild(repo_root, q_slug)
+            self.assertIsNotNone(cand, q_slug)
+            live_slugs = {a["slug"] for a in live_existing}
+            for b in blocked:
+                self.assertIn(b, live_slugs, f"{q_slug} blocked slug {b!r} must be a real competing live slug")
+            ok_live, reason_live = gwb.validate_candidate_editorial_topic(
+                candidate=cand,
+                existing_articles=live_existing,
+                rules=rules,
+                blocked_slugs=blocked,
+                target_keywords=t_kws,
+            )
+            self.assertTrue(ok_live, f"{q_slug} failed live queue validation: {reason_live}")
 
 
 if __name__ == "__main__":

@@ -252,6 +252,11 @@ describe('Full-Corpus Built dist/ SEO & Content Integrity Regression Suite', () 
     const noindexPages = [...pages.values()].filter((p) => p.noindex);
     expect(noindexPages.map((p) => p.route)).toContain('/404');
 
+    // D-004 & D-008: 0 indexable pages may match ISO-week *-wNN routes (historical weeklies stay built with noindex, follow)
+    const indexableIsoWeekRoutes = indexablePages.filter((p) => /-w\d{2}\/?$/i.test(p.route));
+    expect(indexableIsoWeekRoutes.map((p) => p.route)).toEqual([]);
+    expect(noindexPages.some((p) => /-w\d{2}$/i.test(p.route))).toBe(true);
+
     const expectedLocs = new Set<string>();
     for (const p of indexablePages) {
       const expectedCanonical = p.route === '/' ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${p.route}`;
@@ -358,7 +363,7 @@ describe('Full-Corpus Built dist/ SEO & Content Integrity Regression Suite', () 
             : '';
         expect(ldImgUrl, `${p.route} TechArticle JSON-LD image mismatch`).toBe(expectedArticleOg);
 
-        // Verify physical dist/og/articles/<slug>.png exists, has PNG magic bytes (89 50 4E 47), and size > 5000 bytes
+        // Verify physical dist/og/articles/<slug>.png exists, has PNG magic bytes (89 50 4E 47), IHDR 1200x630, and size > 5000 bytes
         const pngDiskPath = path.join(DIST_DIR, 'og', 'articles', `${slug}.png`);
         expect(fs.existsSync(pngDiskPath), `Missing physical PNG: ${pngDiskPath}`).toBe(true);
         const pngBuf = fs.readFileSync(pngDiskPath);
@@ -367,12 +372,22 @@ describe('Full-Corpus Built dist/ SEO & Content Integrity Regression Suite', () 
         expect(pngBuf[1]).toBe(0x50);
         expect(pngBuf[2]).toBe(0x4e);
         expect(pngBuf[3]).toBe(0x47);
+        expect(pngBuf.subarray(12, 16).toString('ascii')).toBe('IHDR');
+        expect(pngBuf.readUInt32BE(16)).toBe(1200);
+        expect(pngBuf.readUInt32BE(20)).toBe(630);
       } else {
         expect(p.ogImage, `${p.route} missing default og:image`).toBe(`${SITE_ORIGIN}/og-image.png`);
       }
     }
 
     expect(articlePageCount).toBeGreaterThanOrEqual(13);
+
+    // D-006: Verify built /prices HTML renders real source-verified Novita AI rows and active ref=zdawmdj affiliate links
+    const pricesPage = pages.get('/prices');
+    expect(pricesPage, 'Missing built /prices page').toBeDefined();
+    const pricesRawHtml = fs.readFileSync(pricesPage!.filePath, 'utf-8');
+    expect(pricesRawHtml).toContain('Novita AI');
+    expect(pricesRawHtml).toContain('ref=zdawmdj');
 
     // Enforce 3-gram Jaccard < 0.18 for the 2 new pillar studies against ALL other built pages
     const newStudyRoutes = [
@@ -484,7 +499,7 @@ describe('Full-Corpus Built dist/ SEO & Content Integrity Regression Suite', () 
   });
 
   it('prevents uniform cron <lastmod> spam (<= 40% of sitemap shares liveDate or today)', () => {
-    expect(sitemapEntries.length).toBeGreaterThanOrEqual(75);
+    expect(sitemapEntries.length).toBeGreaterThanOrEqual(74);
     const liveDate = LIVE_PRICES.generated_at_utc.slice(0, 10);
     const todayUtc = new Date().toISOString().slice(0, 10);
 

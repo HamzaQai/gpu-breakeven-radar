@@ -163,12 +163,23 @@ def build_snapshot_from_prices(prices: dict[str, Any]) -> dict[str, Any]:
                 "output_per_1m": float(api["output_per_1m"]),
             }
 
+    modal_h100_candidates = [
+        float(o["price_per_hour"])
+        for o in prices.get("gpu_offers", [])
+        if o.get("provider") == "modal"
+        and o.get("gpu_slug") == "h100-sxm"
+        and isinstance(o.get("price_per_hour"), (int, float))
+        and float(o["price_per_hour"]) > 0
+    ]
+    modal_h100_hourly = round(min(modal_h100_candidates), 4) if modal_h100_candidates else None
+
     return {
         "week_key": iso_week_key(generated_at),
         "snapshot_date_utc": generated_at[:10],
         "generated_at_utc": generated_at,
         "gpu_offer_count": len(prices.get("gpu_offers", [])),
         "api_model_count": len(prices.get("api_models", [])),
+        "modal_h100_hourly": modal_h100_hourly,
         "gpu_floors": dict(sorted(gpu_floors.items())),
         "api_floors": dict(sorted(api_blended.items())),
     }
@@ -304,6 +315,25 @@ def _format_move_lines(
     return lines
 
 
+def _fmt_api_1m(rate: float | None, decimals: int = 4) -> str:
+    if not isinstance(rate, (int, float)) or rate <= 0:
+        return "No verified offer"
+    return f"${rate:.{decimals}f}/1M"
+
+
+def _fmt_pod_mo_with_nvme(rate: float | None, nvme_usd: int = 12) -> tuple[int | None, str]:
+    if not isinstance(rate, (int, float)) or rate <= 0:
+        return None, "No verified offer"
+    total = round(rate * HOURS_PER_MONTH + nvme_usd)
+    return total, f"${total:,}/mo"
+
+
+def _fmt_breakeven_m(pod_monthly: int | None, api_per_1m: float | None) -> str:
+    if not pod_monthly or not isinstance(api_per_1m, (int, float)) or api_per_1m <= 0:
+        return "No verified offer"
+    return f"{round((pod_monthly / api_per_1m) / 30.4375, 1)}M"
+
+
 def build_editorial_focus(
     current: dict[str, Any],
     previous: dict[str, Any] | None,
@@ -311,8 +341,9 @@ def build_editorial_focus(
     api_moves: list[dict[str, Any]],
     new_gpus: list[str],
     headline_stat: str,
+    modal_h100_rate: float | None = None,
 ) -> dict[str, Any]:
-    """Generate distinct weekly FinOps & hardware engineering analysis from real snapshot data."""
+    """Generate distinct weekly FinOps & hardware engineering analysis from real snapshot data (zero fake fallbacks)."""
     week_key = str(current["week_key"])
     snap_date = str(current["snapshot_date_utc"])
     prev_date = str(previous["snapshot_date_utc"]) if previous else "initial baseline"
@@ -337,10 +368,15 @@ def build_editorial_focus(
 
     ds_flash = _api_rate(af, "deepseek-v4-flash")
     ds_pro = _api_rate(af, "deepseek-v4-pro")
-    ds_r1 = _api_rate(af, "deepseek-r1")
     qwen235 = _api_rate(af, "qwen-3-235b")
-    qwen32 = _api_rate(af, "qwen-3-32b")
-    claude_s = _api_rate(af, "claude-sonnet-5-5") or 4.0
+    claude_s = _api_rate(af, "claude-sonnet-5-5")
+
+    raw_modal_h100 = current.get("modal_h100_hourly")
+    modal_h100 = (
+        float(raw_modal_h100)
+        if isinstance(raw_modal_h100, (int, float)) and raw_modal_h100 > 0
+        else modal_h100_rate
+    )
 
     move_lines = _format_move_lines(gpu_moves, api_moves, new_gpus, gf)
 
@@ -350,7 +386,12 @@ def build_editorial_focus(
         b200_per_gb = f"${b200 / 180:.4f}/GB-hr" if b200 else "No verified offer"
         h200_per_gb = f"${h200 / 141:.4f}/GB-hr" if h200 else "No verified offer"
         mi_vs_2h100_pct = (
-            round(((2 * h100 - mi300x) / (2 * h100)) * 100) if (mi300x and h100) else 55
+            round(((2 * h100 - mi300x) / (2 * h100)) * 100) if (mi300x and h100) else None
+        )
+        mi_savings_clause = (
+            f"cutting single-die 70B-123B FP8 pod spend {mi_vs_2h100_pct}% below 2x H100 SXM."
+            if mi_vs_2h100_pct is not None
+            else "eliminating 2-GPU tensor-parallel overhead on 70B-123B FP8 deployments."
         )
         node8_mi = _fmt_mo(mi300x, 8)
         node8_h200 = _fmt_mo(h200, 8)
@@ -376,7 +417,7 @@ def build_editorial_focus(
         key_verdict = (
             f"In {week_key} ({snap_date}), {headline_stat}. High-HBM accelerators anchor at {_fmt_hr(mi300x)} "
             f"for 192GB MI300X ({mi_per_gb}), {_fmt_hr(h200)} for 141GB H200, and {_fmt_hr(b200)} for 180GB B200, "
-            f"cutting single-die 70B-123B FP8 pod spend {mi_vs_2h100_pct}% below 2x H100 SXM."
+            f"{mi_savings_clause}"
         )
         sections = [
             {
@@ -412,13 +453,18 @@ def build_editorial_focus(
             },
             {
                 "q": f"Which API benchmarks moved alongside hardware floors in {week_key}?",
-                "a": f"Tracked 3:1 blended API shifts in {week_key} saw DeepSeek V4.1 Flash at ${ds_flash or 0.1575:.4f}/1M and DeepSeek V4 Pro at ${ds_pro or 0.99:.4f}/1M across {current['api_model_count']} audited API endpoints.",
+                "a": f"Tracked 3:1 blended API shifts in {week_key} saw DeepSeek V4.1 Flash at {_fmt_api_1m(ds_flash)} and DeepSeek V4 Pro at {_fmt_api_1m(ds_pro)} across {current['api_model_count']} audited API endpoints.",
             },
         ]
         table_col_header = "$/GB-HBM"
+        mid_headline = (
+            f"1x MI300X (192GB) saves {mi_vs_2h100_pct}% vs. 2x H100 SXM on 70B-123B FP8"
+            if mi_vs_2h100_pct is not None
+            else "Compare 1x MI300X (192GB) vs. 2x H100 SXM on 70B-123B FP8"
+        )
         mid_meta = {
             "eyebrow": f"{week_key} High-HBM Arbitrage",
-            "headline": f"1x MI300X (192GB) saves {mi_vs_2h100_pct}% vs. 2x H100 SXM on 70B-123B FP8",
+            "headline": mid_headline,
             "metric": f"MI300X {_fmt_hr(mi300x)}",
             "detail": f"Eliminate 2-GPU tensor-parallel overhead on 70B and 123B FP8 weights at {_fmt_mo(mi300x)} continuous compute.",
             "calc_label": "Compare MI300X vs H200",
@@ -442,15 +488,17 @@ def build_editorial_focus(
 
     elif slot_idx == 2:
         # Focus 2: Consumer/Workstation RTX 4090/5090 & L40S quantized FP8/AWQ fleet TCO vs open-weight APIs
-        r5090_bw_cost = f"${r5090 / 1.792:.2f}/TB-s-hr" if r5090 else "N/A"
-        r4090_bw_cost = f"${r4090 / 1.008:.2f}/TB-s-hr" if r4090 else "N/A"
-        l40s_bw_cost = f"${l40s / 0.864:.2f}/TB-s-hr" if l40s else "N/A"
-        r5090_pod_mo = round(r5090 * HOURS_PER_MONTH + 12) if r5090 else 371
-        l40s_pod_mo = round(l40s * HOURS_PER_MONTH + 12) if l40s else 569
-        flash_rate = ds_flash or 0.245
-        q235_rate = qwen235 or 0.305
-        be_5090_vs_flash = round((r5090_pod_mo / flash_rate) / 30.4375, 1) if flash_rate > 0 else 49.8
-        be_l40s_vs_frontier = round((l40s_pod_mo / claude_s) / 30.4375, 1)
+        r5090_bw_cost = f"${r5090 / 1.792:.2f}/TB-s-hr" if r5090 else "No verified offer"
+        r4090_bw_cost = f"${r4090 / 1.008:.2f}/TB-s-hr" if r4090 else "No verified offer"
+        l40s_bw_cost = f"${l40s / 0.864:.2f}/TB-s-hr" if l40s else "No verified offer"
+        r5090_pod_mo_val, r5090_pod_mo_str = _fmt_pod_mo_with_nvme(r5090)
+        l40s_pod_mo_val, l40s_pod_mo_str = _fmt_pod_mo_with_nvme(l40s)
+        flash_str = _fmt_api_1m(ds_flash)
+        q235_str = _fmt_api_1m(qwen235)
+        claude_str = _fmt_api_1m(claude_s, 2)
+        be_5090_vs_flash = _fmt_breakeven_m(r5090_pod_mo_val, ds_flash)
+        be_5090_vs_q235 = _fmt_breakeven_m(r5090_pod_mo_val, qwen235)
+        be_l40s_vs_frontier = _fmt_breakeven_m(l40s_pod_mo_val, claude_s)
 
         r4090_tag = f"RTX 4090 ${r4090:.2f}/h" if r4090 else f"RTX 5090 {_fmt_hr(r5090)}"
         seo_title = f"Sub-$1 Cloud GPUs: {r4090_tag} & 32B INT4 TCO ({w_short})"[:60]
@@ -488,8 +536,8 @@ def build_editorial_focus(
                 "id": "32b-quantized-breakeven-math",
                 "heading": "Exact 32B INT4/FP8 Crossover Against Budget and Frontier APIs",
                 "paragraphs": [
-                    f"A single 32GB RTX 5090 pod (${r5090_pod_mo}/mo including $12 NVMe volume) holds Qwen 3 32B INT4 AWQ (~17.7 GB weights plus 11 GB KV-cache) without PCIe multi-GPU splitting. Even against low-cost APIs at ${flash_rate:.4f}/1M blended, 1x RTX 5090 breaks even at {be_5090_vs_flash}M tokens/day—and against Qwen 3 235B (${q235_rate:.4f}/1M), crossover drops near ~40M tokens/day.",
-                    f"For regulated B2B workloads requiring tier-3/4 datacenter SLAs and unquantized FP8 weights (~32 GB), 1x L40S 48GB (${l40s_pod_mo}/mo) breaks even against ${claude_s:.2f}/1M frontier APIs at just {be_l40s_vs_frontier}M tokens/day while keeping p99 latency under full VPC control.",
+                    f"A single 32GB RTX 5090 pod ({r5090_pod_mo_str} including $12 NVMe volume) holds Qwen 3 32B INT4 AWQ (~17.7 GB weights plus 11 GB KV-cache) without PCIe multi-GPU splitting. Against Flash APIs ({flash_str} blended), 1x RTX 5090 crossover stands at {be_5090_vs_flash} tokens/day—and against Qwen 3 235B ({q235_str}), crossover lands at {be_5090_vs_q235} tokens/day.",
+                    f"For regulated B2B workloads requiring tier-3/4 datacenter SLAs and unquantized FP8 weights (~32 GB), 1x L40S 48GB ({l40s_pod_mo_str}) breaks even against frontier APIs ({claude_str}) at {be_l40s_vs_frontier} tokens/day while keeping p99 latency under full VPC control.",
                 ],
             },
         ]
@@ -499,8 +547,8 @@ def build_editorial_focus(
                 "a": f"RTX 5090 (32GB, 1.792 TB/s GDDR7 at {_fmt_hr(r5090)}) leads at {r5090_bw_cost}, followed by RTX 4090 (24GB, 1.008 TB/s at {_fmt_hr(r4090)}, {r4090_bw_cost}) and datacenter L40S ({_fmt_hr(l40s)}, {l40s_bw_cost}).",
             },
             {
-                "q": f"At what daily token volume does 1x RTX 5090 beat ${flash_rate:.3f}/1M Flash APIs?",
-                "a": f"Including $12/mo persistent storage (${r5090_pod_mo}/mo total), 1x RTX 5090 serving Qwen 3 32B INT4 crosses below a ${flash_rate:.4f}/1M API at roughly {be_5090_vs_flash}M tokens/day under steady queue utilization.",
+                "q": f"At what daily token volume does 1x RTX 5090 beat {flash_str} Flash APIs?",
+                "a": f"Including $12/mo persistent storage ({r5090_pod_mo_str} total), 1x RTX 5090 serving Qwen 3 32B INT4 crosses below {flash_str} API pricing at {be_5090_vs_flash} tokens/day under steady queue utilization.",
             },
             {
                 "q": "When should engineering teams choose L40S 48GB over RTX 5090 32GB?",
@@ -514,9 +562,9 @@ def build_editorial_focus(
         table_col_header = "$/TB-s BW"
         mid_meta = {
             "eyebrow": f"{week_key} Sub-$1 Bandwidth Floor",
-            "headline": f"RTX 5090 ({_fmt_hr(r5090)}) & L40S ({_fmt_hr(l40s)}) slash 32B self-hosting below $600/mo",
+            "headline": f"RTX 5090 ({_fmt_hr(r5090)}) & L40S ({_fmt_hr(l40s)}) compact 32B pod economics",
             "metric": f"5090 {_fmt_hr(r5090)}",
-            "detail": f"Run Qwen 3 32B INT4 at ${r5090_pod_mo}/mo or 32B FP8 on 48GB ECC L40S at ${l40s_pod_mo}/mo.",
+            "detail": f"Run Qwen 3 32B INT4 at {r5090_pod_mo_str} or 32B FP8 on 48GB ECC L40S at {l40s_pod_mo_str}.",
             "calc_label": "Run Qwen 3 32B Break-Even",
             "calc_href": "/breakeven/qwen-3-32b",
             "target_gpu": "l40s",
@@ -531,19 +579,19 @@ def build_editorial_focus(
             "target_gpu": "rtx-5090",
         }
         related_tools = [
-            {"label": "Qwen 3 32B Single-GPU Math", "href": "/breakeven/qwen-3-32b", "meta": f"Breaks even at {be_l40s_vs_frontier}M/d vs frontier"},
+            {"label": "Qwen 3 32B Single-GPU Math", "href": "/breakeven/qwen-3-32b", "meta": f"Frontier crossover: {be_l40s_vs_frontier}/d"},
             {"label": "RTX 5090 vs. L40S Duel", "href": "/compare/rtx-5090-vs-l40s", "meta": "1.79 TB/s GDDR7 vs 48GB ECC"},
             {"label": "RTX 5090 vs. RTX 4090 Duel", "href": "/compare/rtx-5090-vs-rtx-4090", "meta": f"{_fmt_hr(r5090)} vs {_fmt_hr(r4090)} live"},
         ]
 
     elif slot_idx == 3:
         # Focus 3: Prompt-caching & long-context KV-cache break-even shifts across frontier/Pro APIs vs vLLM pods
-        a100_pod_mo = round(a100 * HOURS_PER_MONTH + 12) if a100 else 736
-        mi_pod_mo = round(mi300x * HOURS_PER_MONTH + 12) if mi300x else 1758
-        pro_rate = ds_pro or 1.98
-        flash_rate = ds_flash or 0.0975
-        be_mi_vs_pro = round((mi_pod_mo / pro_rate) / 30.4375, 1) if pro_rate > 0 else 29.2
-        be_a100_vs_pro = round((a100_pod_mo / pro_rate) / 30.4375, 1) if pro_rate > 0 else 12.2
+        a100_pod_mo_val, a100_pod_mo_str = _fmt_pod_mo_with_nvme(a100)
+        mi_pod_mo_val, mi_pod_mo_str = _fmt_pod_mo_with_nvme(mi300x)
+        pro_str = _fmt_api_1m(ds_pro, 2)
+        flash_str = _fmt_api_1m(ds_flash, 4)
+        be_mi_vs_pro = _fmt_breakeven_m(mi_pod_mo_val, ds_pro)
+        be_a100_vs_pro = _fmt_breakeven_m(a100_pod_mo_val, ds_pro)
 
         a100_tag = f"A100 ${a100:.2f}/h" if a100 else f"H100 {_fmt_hr(h100)}"
         seo_title = f"Cloud GPU Price Drops: {a100_tag} & KV-Cache Math ({w_short})"[:60]
@@ -563,17 +611,17 @@ def build_editorial_focus(
             f"divergence reshape long-context RAG and coding-agent break-even thresholds."
         )
         key_verdict = (
-            f"In {week_key} ({snap_date}), {headline_stat}. With A100 80GB at {_fmt_hr(a100)} (${a100_pod_mo:,}/mo) "
-            f"and MI300X 192GB at {_fmt_hr(mi300x)} (${mi_pod_mo:,}/mo), dedicated vLLM prefix-caching clusters "
-            f"break even against ${pro_rate:.2f}/1M Pro APIs at {be_mi_vs_pro}M tokens/day."
+            f"In {week_key} ({snap_date}), {headline_stat}. With A100 80GB at {_fmt_hr(a100)} ({a100_pod_mo_str}) "
+            f"and MI300X 192GB at {_fmt_hr(mi300x)} ({mi_pod_mo_str}), dedicated vLLM prefix-caching clusters "
+            f"reach Pro API ({pro_str}) break-even at {be_mi_vs_pro} tokens/day."
         )
         sections = [
             {
                 "id": "api-bifurcation-and-80gb-floor",
-                "heading": f"80GB HBM Breaks Below $1/hr While API Tiers Bifurcate ({prev_date} -> {snap_date})",
+                "heading": f"80GB HBM & High-VRAM Floors vs. API Tier Bifurcation ({prev_date} -> {snap_date})",
                 "paragraphs": [
-                    f"The {snap_date} ledger highlights a structural split in inference pricing: ultra-light Flash endpoints compressed to ${flash_rate:.4f}/1M blended, whereas flagship Pro reasoning/chat tiers moved to ${pro_rate:.2f}/1M blended. Simultaneously, verified 80GB A100 floors reached {_fmt_hr(a100)} (${a100_pod_mo:,}/mo with NVMe storage) alongside H100 SXM at {_fmt_hr(h100)} and MI300X at {_fmt_hr(mi300x)}.",
-                    f"For uncached or moderate-cache workloads billed at ${pro_rate:.2f}/1M, a single MI300X FP8 pod (${mi_pod_mo:,}/mo) now reaches break-even at {be_mi_vs_pro}M tokens/day, while an INT4 70B pod on A100 80GB (${a100_pod_mo:,}/mo) crosses break-even at just {be_a100_vs_pro}M tokens/day.",
+                    f"The {snap_date} ledger tracks inference pricing across Flash endpoints ({flash_str} blended) and Pro reasoning/chat tiers ({pro_str} blended). Simultaneously, verified 80GB A100 floors stand at {_fmt_hr(a100)} ({a100_pod_mo_str} with NVMe storage) alongside H100 SXM at {_fmt_hr(h100)} and MI300X at {_fmt_hr(mi300x)}.",
+                    f"For workloads benchmarked against {pro_str} Pro APIs, a single MI300X FP8 pod ({mi_pod_mo_str}) reaches break-even at {be_mi_vs_pro} tokens/day, while an INT4 70B pod on A100 80GB ({a100_pod_mo_str}) crosses break-even at {be_a100_vs_pro} tokens/day.",
                 ],
                 "bullets": move_lines,
             },
@@ -588,12 +636,12 @@ def build_editorial_focus(
         ]
         faq = [
             {
-                "q": f"How does DeepSeek V4 Pro at ${pro_rate:.2f}/1M shift GPU break-even in {week_key}?",
-                "a": f"At ${pro_rate:.2f}/1M (3:1 blended), daily volume needed to justify a dedicated 1x MI300X pod (${mi_pod_mo:,}/mo) drops to {be_mi_vs_pro}M tokens/day, down by half compared with a $0.99/1M baseline.",
+                "q": f"How does DeepSeek V4 Pro ({pro_str}) shift GPU break-even in {week_key}?",
+                "a": f"Against {pro_str} (3:1 blended), daily volume needed to justify a dedicated 1x MI300X pod ({mi_pod_mo_str}) lands at {be_mi_vs_pro} tokens/day.",
             },
             {
-                "q": f"Can dedicated GPUs beat ${flash_rate:.4f}/1M Flash API pricing on pure cost?",
-                "a": f"Rarely at single-node scale: at ${flash_rate:.4f}/1M, 100M tokens/day costs under $300/mo on API, so self-hosting against Flash tiers is driven by zero-data-retention VPC rules or custom fine-tunes.",
+                "q": f"Can dedicated GPUs beat {flash_str} Flash API pricing on pure cost?",
+                "a": f"Rarely at single-node scale against {flash_str}: low-volume Flash spend stays minimal on pay-per-token APIs, so self-hosting against Flash tiers is driven by zero-data-retention VPC rules or custom fine-tunes.",
             },
             {
                 "q": f"How much KV-cache fits on {_fmt_hr(a100)} A100 80GB for 70B INT4?",
@@ -607,7 +655,7 @@ def build_editorial_focus(
         table_col_header = "Usable HBM"
         mid_meta = {
             "eyebrow": f"{week_key} KV-Cache & Pro API Shift",
-            "headline": f"Pro API repricing (${pro_rate:.2f}/1M) pulls 1x MI300X break-even to {be_mi_vs_pro}M tok/day",
+            "headline": f"Pro API ({pro_str}) vs. 1x MI300X break-even: {be_mi_vs_pro} tok/day",
             "metric": f"A100 {_fmt_hr(a100)}",
             "detail": "Toggle prompt-cache hit rates from 0% to 85% to verify whether API discounts or vLLM prefix pods win.",
             "calc_label": "Test DeepSeek V4 Pro Math",
@@ -624,7 +672,7 @@ def build_editorial_focus(
             "target_gpu": "a100-80gb",
         }
         related_tools = [
-            {"label": "DeepSeek V4 Pro Break-Even", "href": "/breakeven/deepseek-v4-pro", "meta": f"${pro_rate:.2f}/1M vs dedicated GPUs"},
+            {"label": "DeepSeek V4 Pro Break-Even", "href": "/breakeven/deepseek-v4-pro", "meta": f"{pro_str} vs dedicated GPUs"},
             {"label": "Coding Agents Prefix-Cache Math", "href": "/breakeven/coding-agents-api-vs-gpu", "meta": "100 devs · 85% cache preset"},
             {"label": "128k Context VRAM Sizer", "href": "/vram-calculator", "meta": "Exact GQA/MLA KV-cache math"},
         ]
@@ -632,12 +680,21 @@ def build_editorial_focus(
     else:
         # Focus 0: Hopper H100/H200 spot vs serverless inflection & batch concurrency
         sxm_vs_pcie_pct = (
-            round(((h100 - h100p) / h100) * 100) if (h100 and h100p) else 26
+            round(((h100 - h100p) / h100) * 100) if (h100 and h100p) else None
         )
-        modal_h100 = 4.29
-        raw_duty_pct = round((h100 / modal_h100) * 100) if h100 else 63
-        warm_duty_low = max(25, round(raw_duty_pct * 0.65))
-        warm_duty_high = min(75, round(raw_duty_pct * 0.82))
+        sxm_discount_str = (
+            f"a {sxm_vs_pcie_pct}% hourly discount" if sxm_vs_pcie_pct is not None else "an hourly discount"
+        )
+        modal_h100_str = f"${modal_h100:.2f}/active-hr" if modal_h100 else "No verified offer"
+        raw_duty_pct = round((h100 / modal_h100) * 100) if (h100 and modal_h100) else None
+        if raw_duty_pct is not None:
+            warm_duty_low = max(25, round(raw_duty_pct * 0.65))
+            warm_duty_high = min(75, round(raw_duty_pct * 0.82))
+            duty_band_str = f"{warm_duty_low}%-{warm_duty_high}%"
+            raw_duty_str = f"{raw_duty_pct}%"
+        else:
+            duty_band_str = "No verified offer"
+            raw_duty_str = "No verified offer"
 
         h100_tag = f"H100 ${h100:.2f}/h" if h100 else "Hopper Floors"
         seo_title = f"Hopper Cloud GPU Pricing: {h100_tag} & Serverless ({w_short})"[:60]
@@ -658,50 +715,50 @@ def build_editorial_focus(
         )
         key_verdict = (
             f"In {week_key} ({snap_date}), {headline_stat}. Hopper floors sit at {_fmt_hr(h100p)} for H100 PCIe, "
-            f"{_fmt_hr(h100)} for H100 SXM, and {_fmt_hr(h200)} for H200 SXM (with MI300X at {_fmt_hr(mi300x)}), "
-            f"placing the warm-tail serverless-to-dedicated crossover at {warm_duty_low}%-{warm_duty_high}% duty."
+            f"{_fmt_hr(h100)} for H100 SXM, and {_fmt_hr(h200)} for H200 SXM (Modal Serverless H100: {modal_h100_str}), "
+            f"placing warm-tail serverless-to-dedicated crossover at {duty_band_str} duty."
         )
         sections = [
             {
                 "id": "hopper-sxm-pcie-h200-spread",
                 "heading": f"Hopper SXM, PCIe & H200 Floor Spreads ({prev_date} -> {snap_date})",
                 "paragraphs": [
-                    f"Across the {snap_date} verification sweep, H100 PCIe ({_fmt_hr(h100p)}, {_fmt_mo(h100p)}) trades at a {sxm_vs_pcie_pct}% hourly discount to H100 SXM ({_fmt_hr(h100)}, {_fmt_mo(h100)}), while 141GB H200 SXM clears at {_fmt_hr(h200)} ({_fmt_mo(h200)}). That three-tier Hopper ladder maps cleanly onto concurrency regimes.",
-                    "Single-stream and moderate-batch 32B FP8 services rarely saturate H100 PCIe's 2.0 TB/s HBM2e bus, pocketing ~$511/mo in fixed savings over SXM. Once continuous batching climbs past 20 concurrent users—or tensor parallelism spans 2+ GPUs—H100 SXM's 3.35 TB/s HBM3 and 900 GB/s NVLink 4 cut cost per million tokens decisively.",
+                    f"Across the {snap_date} verification sweep, H100 PCIe ({_fmt_hr(h100p)}, {_fmt_mo(h100p)}) trades at {sxm_discount_str} to H100 SXM ({_fmt_hr(h100)}, {_fmt_mo(h100)}), while 141GB H200 SXM clears at {_fmt_hr(h200)} ({_fmt_mo(h200)}). That three-tier Hopper ladder maps cleanly onto concurrency regimes.",
+                    "Single-stream and moderate-batch 32B FP8 services rarely saturate H100 PCIe's 2.0 TB/s HBM2e bus. Once continuous batching climbs past 20 concurrent users—or tensor parallelism spans 2+ GPUs—H100 SXM's 3.35 TB/s HBM3 and 900 GB/s NVLink 4 cut cost per million tokens decisively.",
                 ],
                 "bullets": move_lines,
             },
             {
                 "id": "serverless-warm-tail-inflection",
-                "heading": f"Dedicated Pods vs. Scale-to-Zero Serverless: The {warm_duty_low}%-{warm_duty_high}% Duty Inflection",
+                "heading": f"Dedicated Pods vs. Scale-to-Zero Serverless ({duty_band_str} Duty Inflection)",
                 "paragraphs": [
-                    f"Dividing dedicated H100 SXM ({_fmt_hr(h100)}) by per-second serverless H100 ($4.29/hr active) suggests a naive {raw_duty_pct}% utilization cutoff. Production LLM endpoints cross over much earlier—between {warm_duty_low}% and {warm_duty_high}% traffic duty cycle—because 60s-300s keep-warm windows continue billing GPU seconds after each burst of user prompts.",
-                    "Teams running business-hours SaaS traffic below 30% duty minimize spend on scale-to-zero Modal or RunPod Serverless Flex workers; sustained queues and multi-region production APIs above 50% duty recover 30%-55% margin by locking in per-second dedicated pods.",
+                    f"Comparing dedicated H100 SXM ({_fmt_hr(h100)}) against per-second Modal Serverless H100 ({modal_h100_str}) yields a raw compute ratio of {raw_duty_str} and a warm-tail production crossover band of {duty_band_str} traffic duty cycle once 60s-300s keep-warm windows are billed.",
+                    "Teams running business-hours SaaS traffic below 30% duty minimize spend on scale-to-zero Modal or RunPod Serverless Flex workers; sustained queues and multi-region production APIs above 50% duty recover margin by locking in per-second dedicated pods.",
                 ],
             },
         ]
         faq = [
             {
                 "q": f"At what utilization do dedicated H100 pods beat serverless GPUs in {week_key}?",
-                "a": f"With dedicated H100 SXM at {_fmt_hr(h100)} vs. $4.29/hr active serverless billing, warm-tail container idling pulls real crossover down to {warm_duty_low}%-{warm_duty_high}% sustained duty cycle.",
+                "a": f"With dedicated H100 SXM at {_fmt_hr(h100)} vs. Modal Serverless H100 ({modal_h100_str}), warm-tail container idling places crossover at {duty_band_str} sustained duty cycle.",
             },
             {
                 "q": f"Is H100 PCIe ({_fmt_hr(h100p)}) or H100 SXM ({_fmt_hr(h100)}) better for 1-GPU FP8?",
-                "a": f"H100 PCIe saves {sxm_vs_pcie_pct}% per month on 1-GPU 32B FP8 endpoints below saturation, whereas H100 SXM delivers +67% decode bandwidth (3.35 vs 2.0 TB/s) and mandatory NVLink for 2x+ GPU splits.",
+                "a": "H100 PCIe lowers fixed monthly spend on 1-GPU 32B FP8 endpoints below bandwidth saturation, whereas H100 SXM delivers +67% decode bandwidth (3.35 vs 2.0 TB/s) and mandatory NVLink for 2x+ GPU splits.",
             },
             {
                 "q": f"When does 1x H200 SXM ({_fmt_hr(h200)}) undercut 2x H100 SXM?",
-                "a": f"On 70B FP8 (~90 GB with KV-cache), 1x H200 SXM ({_fmt_mo(h200)}) replaces 2x H100 SXM ({_fmt_mo(h100, 2)}), saving over $1,300/mo whenever a single H200 replica meets peak tok/s demand.",
+                "a": f"On 70B FP8 (~90 GB with KV-cache), 1x H200 SXM ({_fmt_mo(h200)}) replaces 2x H100 SXM ({_fmt_mo(h100, 2)}) whenever a single H200 replica meets peak tok/s demand.",
             },
             {
-                "q": "How does the weekly pipeline prevent hollow archive pages when floors stay flat?",
-                "a": "A new edition is minted strictly when verified GPU floors move by >=0.5% or LLM API schedules shift by >=1.0% week over week; flat weeks refresh the live verification timestamp only.",
+                "q": "How does the weekly pipeline avoid spawning thin ISO-week archive pages?",
+                "a": "Weekly runs refresh verified snapshot telemetry in place without spawning new indexable ISO-week URLs; new indexable articles unlock strictly from keyword-vetted evergreen studies.",
             },
         ]
         table_col_header = "Pod vs Srv"
         mid_meta = {
             "eyebrow": f"{week_key} Duty-Cycle Cutoff",
-            "headline": f"Dedicated Hopper pods beat serverless above {warm_duty_low}%-{warm_duty_high}% active duty",
+            "headline": f"Dedicated Hopper pods vs. serverless ({modal_h100_str}) crossover: {duty_band_str}",
             "metric": f"H100 {_fmt_hr(h100)}",
             "detail": "Simulate warm-tail idling and workday burst peaks across Modal, RunPod Flex, and 24/7 pods.",
             "calc_label": "Simulate My Duty Cycle",
@@ -718,7 +775,7 @@ def build_editorial_focus(
             "target_gpu": "h200-sxm",
         }
         related_tools = [
-            {"label": "Serverless vs. Dedicated GPU", "href": "/compare/serverless-vs-dedicated-gpu", "meta": f"{warm_duty_low}%-{warm_duty_high}% duty crossover"},
+            {"label": "Serverless vs. Dedicated GPU", "href": "/compare/serverless-vs-dedicated-gpu", "meta": f"Duty crossover: {duty_band_str}"},
             {"label": "H100 SXM vs. H200 SXM Duel", "href": "/compare/h100-vs-h200", "meta": f"{_fmt_hr(h100)} vs {_fmt_hr(h200)} TCO"},
             {"label": "H100 SXM vs. H100 PCIe Duel", "href": "/compare/h100-sxm-vs-h100-pcie", "meta": "NVLink HBM3 vs PCIe HBM2e"},
         ]
@@ -743,9 +800,11 @@ def build_editorial_focus(
 def build_bulletin_record(
     current: dict[str, Any],
     previous: dict[str, Any] | None,
+    slug_override: str | None = None,
+    modal_h100_rate: float | None = None,
 ) -> dict[str, Any]:
     week_key = str(current["week_key"])
-    slug = f"weekly-gpu-price-index-{week_key.lower()}"
+    slug = slug_override or "cloud-gpu-weekly-price-tracker"
     gpu_moves, api_moves, new_gpus = compute_movements(current, previous)
 
     h100_rate = current["gpu_floors"].get("h100-sxm", {}).get("price_per_hour")
@@ -775,7 +834,15 @@ def build_bulletin_record(
             floor_parts.append(f"H200 ${h200_rate:.2f}/hr")
         headline_stat = " · ".join(floor_parts) if floor_parts else "Verified weekly GPU floor snapshot"
 
-    editorial = build_editorial_focus(current, previous, gpu_moves, api_moves, new_gpus, headline_stat)
+    editorial = build_editorial_focus(
+        current,
+        previous,
+        gpu_moves,
+        api_moves,
+        new_gpus,
+        headline_stat,
+        modal_h100_rate=modal_h100_rate,
+    )
 
     return {
         "week_key": week_key,
@@ -803,12 +870,30 @@ def build_bulletin_record(
     }
 
 
+def _extract_modal_h100_from_prices_file(prices_path: Path) -> float | None:
+    if not prices_path.exists():
+        return None
+    try:
+        prices = json.loads(prices_path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    matches = [
+        float(o["price_per_hour"])
+        for o in prices.get("gpu_offers", [])
+        if o.get("provider") == "modal"
+        and o.get("gpu_slug") == "h100-sxm"
+        and isinstance(o.get("price_per_hour"), (int, float))
+        and float(o["price_per_hour"]) > 0
+    ]
+    return round(min(matches), 4) if matches else None
+
+
 def rebuild_bulletins_from_snapshots(
     snapshots_path: Path,
     price_history_path: Path,
     bulletins_path: Path,
 ) -> int:
-    """ deterministically rebuilds all archived bulletins from weekly_snapshots.json + daily baseline."""
+    """Deterministically rebuilds archived bulletins while preserving legacy slugs (no new -wNN routes)."""
     snapshots: list[dict[str, Any]] = json.loads(snapshots_path.read_text(encoding="utf-8"))
     daily_history: list[dict[str, Any]] = (
         json.loads(price_history_path.read_text(encoding="utf-8"))
@@ -825,6 +910,12 @@ def rebuild_bulletins_from_snapshots(
         for b in existing_payload.get("bulletins", [])
         if b.get("week_key")
     }
+    slug_by_week = {
+        str(b.get("week_key")): str(b.get("slug"))
+        for b in existing_payload.get("bulletins", [])
+        if b.get("week_key") and b.get("slug")
+    }
+    live_modal_h100 = _extract_modal_h100_from_prices_file(price_history_path.parent / "prices.json")
 
     snapshots.sort(key=lambda s: str(s.get("week_key", "")))
     rebuilt: list[dict[str, Any]] = []
@@ -834,7 +925,13 @@ def rebuild_bulletins_from_snapshots(
             if idx > 0
             else _baseline_from_daily_history(daily_history, str(snap["snapshot_date_utc"]))
         )
-        rec = build_bulletin_record(snap, baseline)
+        wk = str(snap.get("week_key", ""))
+        rec = build_bulletin_record(
+            snap,
+            baseline,
+            slug_override=slug_by_week.get(wk),
+            modal_h100_rate=live_modal_h100,
+        )
         rec["last_checked_utc"] = last_checked_by_week.get(rec["week_key"]) or snap["generated_at_utc"]
         rebuilt.append(rec)
 
@@ -889,37 +986,55 @@ def generate_weekly_artifacts(
         else _baseline_from_daily_history(daily_history, current_snap["snapshot_date_utc"])
     )
 
-    candidate_bulletin = build_bulletin_record(current_snap, baseline)
+    # Refresh the latest bulletin record in place (preserving existing slug) or initialize evergreen non-ISO-week slug.
+    # Never spawns new *-wNN archive routes on future weekly runs!
+    preserved_slug = (
+        str(existing_bulletins[0]["slug"])
+        if existing_bulletins and existing_bulletins[0].get("slug")
+        else "cloud-gpu-weekly-price-tracker"
+    )
+    candidate_bulletin = build_bulletin_record(
+        current_snap,
+        baseline,
+        slug_override=preserved_slug,
+        modal_h100_rate=current_snap.get("modal_h100_hourly"),
+    )
 
-    same_week_existing = next((b for b in existing_bulletins if b.get("week_key") == week_key), None)
     changed_urls: list[str] = []
+    evergreen_ping_urls = ["/insights", "/insights/cheapest-cloud-gpu-prices-index", "/prices", "/"]
+    if not re.search(r"-w\d{2}$", preserved_slug, re.I):
+        evergreen_ping_urls.append(f"/insights/{preserved_slug}")
 
-    if same_week_existing is not None:
-        comparable_old = {k: v for k, v in same_week_existing.items() if k != "last_checked_utc"}
-        comparable_new = {k: v for k, v in candidate_bulletin.items() if k != "last_checked_utc"}
-        if comparable_old != comparable_new:
+    if existing_bulletins:
+        latest_existing = existing_bulletins[0]
+        same_week = latest_existing.get("week_key") == week_key
+        if same_week:
+            comparable_old = {k: v for k, v in latest_existing.items() if k != "last_checked_utc"}
+            comparable_new = {k: v for k, v in candidate_bulletin.items() if k != "last_checked_utc"}
+            if comparable_old != comparable_new:
+                candidate_bulletin["last_checked_utc"] = current_snap["generated_at_utc"]
+                existing_bulletins[0] = candidate_bulletin
+                changed_urls.extend(evergreen_ping_urls)
+        elif not candidate_bulletin["has_verified_moves"]:
+            latest_copy = dict(latest_existing)
+            if latest_copy.get("last_checked_utc") != current_snap["generated_at_utc"]:
+                latest_copy["last_checked_utc"] = current_snap["generated_at_utc"]
+                existing_bulletins[0] = latest_copy
+                changed_urls.extend(["/insights", "/insights/cheapest-cloud-gpu-prices-index"])
+        else:
             candidate_bulletin["last_checked_utc"] = current_snap["generated_at_utc"]
-            existing_bulletins = [
-                candidate_bulletin if b.get("week_key") == week_key else b for b in existing_bulletins
-            ]
-            changed_urls.extend(["/insights", f"/insights/{candidate_bulletin['slug']}", "/prices", "/"])
-    elif not candidate_bulletin["has_verified_moves"] and existing_bulletins:
-        latest = dict(existing_bulletins[0])
-        if latest.get("last_checked_utc") != current_snap["generated_at_utc"]:
-            latest["last_checked_utc"] = current_snap["generated_at_utc"]
-            existing_bulletins[0] = latest
-            changed_urls.extend(["/insights", f"/insights/{latest['slug']}"])
+            existing_bulletins[0] = candidate_bulletin
+            changed_urls.extend(evergreen_ping_urls)
     else:
         candidate_bulletin["last_checked_utc"] = current_snap["generated_at_utc"]
-        existing_bulletins.append(candidate_bulletin)
-        changed_urls.extend(["/insights", f"/insights/{candidate_bulletin['slug']}", "/prices", "/"])
+        existing_bulletins = [candidate_bulletin]
+        changed_urls.extend(evergreen_ping_urls)
 
     updated_snapshots = [s for s in existing_snapshots if s.get("week_key") != week_key]
     updated_snapshots.append(current_snap)
     updated_snapshots.sort(key=lambda s: str(s.get("week_key", "")))
     updated_snapshots = updated_snapshots[-MAX_SNAPSHOTS:]
 
-    existing_bulletins.sort(key=lambda b: str(b.get("week_key", "")), reverse=True)
     existing_bulletins = existing_bulletins[:MAX_ARCHIVED_BULLETINS]
 
     new_bulletins_payload = {
@@ -988,47 +1103,116 @@ def article_dict_to_corpus_text(article: dict[str, Any]) -> str:
     return " ".join(parts)
 
 
+KEYWORD_STOPWORDS = {
+    "a",
+    "an",
+    "and",
+    "at",
+    "by",
+    "for",
+    "from",
+    "how",
+    "in",
+    "is",
+    "of",
+    "on",
+    "or",
+    "the",
+    "to",
+    "vs",
+    "with",
+}
+
+
+def _normalize_keyword_tokens(text: str) -> set[str]:
+    tokens = re.findall(r"[a-z0-9]+", text.lower())
+    filtered = {t for t in tokens if t not in KEYWORD_STOPWORDS and (len(t) > 1 or t.isdigit())}
+    return filtered if filtered else set(tokens)
+
+
+def keyword_token_overlap(keyword_phrase: str, live_heading: str) -> float:
+    kw_tokens = _normalize_keyword_tokens(keyword_phrase)
+    doc_tokens = _normalize_keyword_tokens(live_heading)
+    if not kw_tokens or not doc_tokens:
+        return 0.0
+    return len(kw_tokens & doc_tokens) / float(len(kw_tokens))
+
+
 def validate_candidate_editorial_topic(
     candidate: dict[str, Any],
     existing_articles: list[dict[str, Any]],
     rules: dict[str, Any] | None = None,
     blocked_slugs: list[str] | None = None,
+    target_keywords: list[str] | None = None,
 ) -> tuple[bool, str]:
     cfg = rules or {}
     min_t = int(cfg.get("min_title_chars", 32))
     max_t = int(cfg.get("max_title_chars", 64))
     min_d = int(cfg.get("min_description_chars", 105))
     max_d = int(cfg.get("max_description_chars", 158))
+    max_kw_overlap = float(cfg.get("max_keyword_token_overlap", 0.60))
+    max_competing_kw_overlap = float(cfg.get("max_competing_slug_keyword_overlap", 0.55))
     max_jac = float(cfg.get("max_jaccard_3gram", 0.18))
+    max_competing_jac = float(cfg.get("max_competing_slug_jaccard_3gram", 0.15))
 
     slug = str(candidate.get("slug", "")).strip()
     title = str(candidate.get("seoTitle", "")).strip()
     desc = str(candidate.get("seoDescription", "")).strip()
 
-    if not slug:
-        return False, "missing candidate slug"
+    if not slug or re.search(r"-w\d{2}$", slug, re.I):
+        return False, f"invalid or ISO-week slug {slug!r}"
     if not (min_t <= len(title) <= max_t):
         return False, f"seoTitle length {len(title)} outside {min_t}..{max_t}: {title!r}"
     if not (min_d <= len(desc) <= max_d):
         return False, f"seoDescription length {len(desc)} outside {min_d}..{max_d}: {desc!r}"
 
+    competing_set = {s.strip() for s in (blocked_slugs or []) if isinstance(s, str) and s.strip()}
+    if slug in competing_set:
+        return False, f"cannibalization_blocked_slugs must list competing live slugs, not candidate's own slug {slug!r}"
+
     existing_slugs = {str(a.get("slug", "")) for a in existing_articles}
     if slug in existing_slugs:
         return False, f"slug {slug!r} already exists in corpus"
-    for b_slug in blocked_slugs or []:
-        if b_slug != slug and b_slug in existing_slugs:
-            return False, f"blocked by cannibalization rule against live slug {b_slug!r}"
 
     existing_titles = {str(a.get("seoTitle", "")).strip().lower() for a in existing_articles}
     if title.lower() in existing_titles:
         return False, f"duplicate seoTitle {title!r}"
 
+    effective_keywords = [
+        kw.strip()
+        for kw in (target_keywords if target_keywords is not None else [title, str(candidate.get("h1", ""))])
+        if isinstance(kw, str) and kw.strip()
+    ]
+    if not effective_keywords:
+        return False, "missing target_keywords for anti-cannibalization check"
+
+    for art in existing_articles:
+        other_slug = str(art.get("slug", ""))
+        if re.search(r"-w\d{2}$", other_slug, re.I):
+            continue
+        is_competing = other_slug in competing_set
+        kw_cap = max_competing_kw_overlap if is_competing else max_kw_overlap
+        for kw in effective_keywords:
+            for field_name in ("seoTitle", "h1"):
+                live_heading = str(art.get(field_name, "")).strip()
+                if not live_heading:
+                    continue
+                ov = keyword_token_overlap(kw, live_heading)
+                if ov >= kw_cap:
+                    return (
+                        False,
+                        f"target_keyword {kw!r} token overlap {ov:.2f} >= {kw_cap:.2f} with {other_slug!r} {field_name} ({live_heading!r})",
+                    )
+
     cand_text = article_dict_to_corpus_text(candidate)
     for art in existing_articles:
         other_slug = str(art.get("slug", ""))
+        if re.search(r"-w\d{2}$", other_slug, re.I):
+            continue
+        jac_cap = max_competing_jac if other_slug in competing_set else max_jac
         sim = jaccard_3gram_similarity(cand_text, article_dict_to_corpus_text(art))
-        if sim >= max_jac:
-            return False, f"3-gram Jaccard {sim:.3f} >= {max_jac:.3f} vs {other_slug!r}"
+        if sim >= jac_cap:
+            return False, f"3-gram Jaccard {sim:.3f} >= {jac_cap:.3f} vs {other_slug!r}"
 
     return True, "ok"
 
@@ -1037,8 +1221,8 @@ def _inspect_insights_via_esbuild(repo_root: Path, candidate_slug: str) -> tuple
     js = f"""
 import('esbuild').then(async esb => {{
   const code = `
-    import {{ getAllInsights, buildQueuedInsightBySlug }} from './src/lib/insights.ts';
-    const existing = getAllInsights();
+    import {{ getAllPillarInsights, buildQueuedInsightBySlug }} from './src/lib/insights.ts';
+    const existing = getAllPillarInsights();
     const candidate = buildQueuedInsightBySlug({json.dumps(candidate_slug)});
     process.stdout.write(JSON.stringify({{ existing, candidate }}));
   `;
@@ -1064,7 +1248,7 @@ def unlock_next_editorial_topic(
     week_key: str,
     timestamp_utc: str,
 ) -> dict[str, Any]:
-    """Unlocks at most 1 queued evergreen topic per weekly run if all SEO & Jaccard gates pass."""
+    """Unlocks at most 1 queued evergreen topic per weekly run if all SEO, keyword-overlap & Jaccard gates pass."""
     if not queue_path.exists():
         return {"unlocked_slug": None, "reason": "no_queue_file"}
 
@@ -1099,6 +1283,7 @@ def unlock_next_editorial_topic(
             existing_articles=existing_articles,
             rules=rules,
             blocked_slugs=list(item.get("cannibalization_blocked_slugs") or []),
+            target_keywords=list(item.get("target_keywords") or []),
         )
         if ok:
             unlocked_list.append(
