@@ -936,6 +936,19 @@ h1 {
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
+.segmented-ops {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.seg-btn-ops {
+  font-size: 0.67rem;
+  line-height: 1.22;
+  padding: 6px 4px;
+  text-align: center;
+  white-space: normal;
+  min-height: 40px;
+}
+
 .two-col-controls {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -4073,5 +4086,222 @@ input:focus-visible {
   }
   .sponsor-note {
     text-align: left;
+  }
+}
+
+/* Illustrated Research Cards, Products Strip & Bespoke Article SVG Figures */
+.home-studies-section {
+  padding-top: 6px;
+  padding-bottom: 18px;
+}
+
+.home-studies-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.press-card-illustrated {
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+}
+
+.press-card-thumb-link {
+  display: block;
+  border-bottom: 1px solid var(--border);
+  background: #0a0d0e;
+  overflow: hidden;
+}
+
+.press-card-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+  transition: transform 180ms var(--ease);
+}
+
+.press-card-illustrated:hover .press-card-thumb {
+  transform: scale(1.015);
+}
+
+.press-card-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 18px;
+  flex: 1;
+}
+
+.press-card-title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.products-strip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.product-asset-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 20px;
+}
+
+.product-asset-sponsor {
+  border-color: var(--win-border);
+  background: linear-gradient(180deg, var(--win-bg) 0%, var(--surface) 55%);
+}
+
+.product-asset-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.product-asset-title {
+  margin: 0 0 6px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.product-asset-desc {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.54;
+  color: var(--text-secondary);
+}
+
+.product-asset-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.product-asset-note {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+/* Bespoke Inline Article SVG Figures + 1-Click Embed Backlink Drawer */
+.press-figure {
+  margin: 0;
+  padding: 16px 18px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+
+.press-figure-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+}
+
+.press-figure-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--win-text);
+}
+
+.press-figure-title {
+  margin: 2px 0 0;
+  font-size: 0.94rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.press-figure-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.press-figure-svg-wrap svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+
+.press-figcaption {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.press-figcaption a {
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.press-embed-drawer {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.press-embed-drawer summary {
+  cursor: pointer;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.press-embed-drawer summary:hover {
+  color: var(--text);
+}
+
+.press-embed-box {
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+}
+
+.press-embed-textarea {
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+@media (max-width: 980px) {
+  .home-studies-grid,
+  .products-strip-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

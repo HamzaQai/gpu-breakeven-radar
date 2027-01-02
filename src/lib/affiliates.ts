@@ -1,7 +1,7 @@
 import affiliatesJson from '../../config/affiliates.json';
 import type { ApiModelPrice, BillingMode, GpuSlug, ProviderId } from './types';
 
-export type ApiProviderId = 'together' | 'openrouter' | 'fireworks' | 'groq';
+export type ApiProviderId = 'together' | 'openrouter' | 'fireworks' | 'groq' | 'novita';
 
 export interface PartnerAffiliateBase {
   name: string;
@@ -189,9 +189,24 @@ export function buildProviderOutboundLink(
   };
 }
 
-export function resolveApiProviderId(apiModel: Pick<ApiModelPrice, 'provider' | 'source_url'>): ApiProviderId | null {
+export function resolveApiProviderId(
+  apiModel: Pick<ApiModelPrice, 'provider' | 'source_url'> &
+    Partial<Pick<ApiModelPrice, 'id' | 'model_slug' | 'display_name'>>
+): ApiProviderId | null {
   const p = (apiModel.provider ?? '').toLowerCase();
   const s = (apiModel.source_url ?? '').toLowerCase();
+  const id = (apiModel.id ?? '').toLowerCase();
+  const slug = (apiModel.model_slug ?? '').toLowerCase();
+  const dn = (apiModel.display_name ?? '').toLowerCase();
+  if (
+    p.includes('novita') ||
+    s.includes('novita.ai') ||
+    id.includes('novita') ||
+    slug.includes('novita') ||
+    dn.includes('novita')
+  ) {
+    return 'novita';
+  }
   if (p.includes('together') || s.includes('together.ai')) return 'together';
   if (p.includes('fireworks') || s.includes('fireworks.ai')) return 'fireworks';
   if (p.includes('groq') || s.includes('groq.com')) return 'groq';
@@ -200,7 +215,8 @@ export function resolveApiProviderId(apiModel: Pick<ApiModelPrice, 'provider' | 
 }
 
 export function buildApiOutboundLink(
-  apiModel: Pick<ApiModelPrice, 'id' | 'provider' | 'source_url' | 'model_slug'>,
+  apiModel: Pick<ApiModelPrice, 'id' | 'provider' | 'source_url' | 'model_slug'> &
+    Partial<Pick<ApiModelPrice, 'display_name'>>,
   campaign: string,
   overrideInfo?: ApiProviderAffiliateInfo
 ): OutboundLinkSpec {
@@ -215,16 +231,16 @@ export function buildApiOutboundLink(
   let appliedSubId: string | null = null;
 
   if (configured && info && info.affiliate_param && info.affiliate_id) {
+    url.searchParams.set('utm_source', config.site_utm_source);
+    url.searchParams.set('utm_medium', config.site_utm_medium);
+    url.searchParams.set('utm_campaign', campaign);
+    url.searchParams.set('utm_content', apiModel.model_slug || apiModel.id);
     url.searchParams.set(info.affiliate_param.trim(), info.affiliate_id.trim());
     const subParam = (info.subid_param ?? '').trim();
     if (subParam.length > 0 && subIdVal.length > 0) {
       url.searchParams.set(subParam, subIdVal);
       appliedSubId = subIdVal;
     }
-    url.searchParams.set('utm_source', config.site_utm_source);
-    url.searchParams.set('utm_medium', config.site_utm_medium);
-    url.searchParams.set('utm_campaign', campaign);
-    url.searchParams.set('utm_content', apiModel.model_slug || apiModel.id);
   }
 
   const providerName = info?.name ?? apiModel.provider;

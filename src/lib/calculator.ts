@@ -59,6 +59,7 @@ export const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   avgContextTokens: 4096,
   peakConcurrency: 16,
   autoStopOffHours: false,
+  opsOverheadMonthlyUsd: 0,
   preferredGpuSlug: 'all',
 };
 
@@ -86,6 +87,7 @@ export function sanitizeInput(raw: Partial<CalculatorInput>): CalculatorInput {
     avgContextTokens: clamp(Math.round(Number(merged.avgContextTokens)), 512, 262_144),
     peakConcurrency: clamp(Math.round(Number(merged.peakConcurrency)), 1, 512),
     autoStopOffHours: Boolean(merged.autoStopOffHours),
+    opsOverheadMonthlyUsd: clamp(Math.round(Number(merged.opsOverheadMonthlyUsd ?? 0)), 0, 50_000),
     preferredGpuSlug: merged.preferredGpuSlug ?? 'all',
   };
 }
@@ -360,12 +362,14 @@ function computeOfferCostAtVolume(
   offer: GpuOffer,
   tpSize: number,
   replicaOutputTokSec: number,
-  replicaPrefillTokSec: number
+  replicaPrefillTokSec: number,
+  opsOverheadMonthlyUsd = 0
 ): { replicas: number; totalGpus: number; billedHoursPerMonth: number; monthlyCost: number } {
   const safeDailyM = Math.max(0, dailyTokensM);
   const dailyInputTok = safeDailyM * 1_000_000 * inputRatio;
   const dailyOutputTok = safeDailyM * 1_000_000 * (1 - inputRatio);
   const utilFrac = clamp(utilizationPct / 100, 0.05, 1.0);
+  const safeOps = Math.max(0, opsOverheadMonthlyUsd);
 
   if (offer.billing_mode === 'serverless_per_sec') {
     if (safeDailyM === 0) {
@@ -387,7 +391,7 @@ function computeOfferCostAtVolume(
       Math.max(pureComputeHoursPerMonth, aggregateWarmTailHours)
     );
     const billedGpuHours = billedReplicaHours * tpSize;
-    const monthlyCost = billedGpuHours * offer.price_per_hour;
+    const monthlyCost = billedGpuHours * offer.price_per_hour + safeOps;
 
     return {
       replicas: peakReplicas,
@@ -414,7 +418,7 @@ function computeOfferCostAtVolume(
     replicas,
     totalGpus,
     billedHoursPerMonth: Number(billedHoursPerMonth.toFixed(1)),
-    monthlyCost: computeCost + storageCost,
+    monthlyCost: computeCost + storageCost + safeOps,
   };
 }
 
@@ -445,7 +449,8 @@ export function solveBreakEvenDailyTokensM(
   offer: GpuOffer,
   tpSize: number,
   replicaOutputTokSec: number,
-  replicaPrefillTokSec: number
+  replicaPrefillTokSec: number,
+  opsOverheadMonthlyUsd = 0
 ): number | null {
   if (apiBlendedPer1M <= 0) return null;
 
@@ -458,25 +463,31 @@ export function solveBreakEvenDailyTokensM(
   const billedHours = autoStopOffHours
     ? Math.min(HOURS_PER_MONTH, HOURS_PER_MONTH * Math.min(1, utilFrac * 1.1))
     : HOURS_PER_MONTH;
-  const fixedMonthlyOneReplica =
+  const perReplicaMonthly =
     tpSize * offer.price_per_hour * billedHours + STORAGE_OVERHEAD_PER_REPLICA_MONTHLY;
+  const safeOps = Math.max(0, opsOverheadMonthlyUsd);
 
   const monthlyApiPerDailyM = apiBlendedPer1M * DAYS_PER_MONTH;
   if (monthlyApiPerDailyM <= 0) return null;
 
-  const breakEvenM = fixedMonthlyOneReplica / monthlyApiPerDailyM;
   const maxDailyM = computeMaxDailyVolumePerReplica(
     inputRatio,
     utilizationPct,
     replicaOutputTokSec,
     replicaPrefillTokSec
   );
+  if (maxDailyM <= 0) return null;
 
-  if (breakEvenM > maxDailyM) {
-    return null;
+  for (let replicas = 1; replicas <= 16; replicas++) {
+    const monthlyCostAtReplicas = replicas * perReplicaMonthly + safeOps;
+    const breakEvenM = monthlyCostAtReplicas / monthlyApiPerDailyM;
+    if (breakEvenM <= replicas * maxDailyM) {
+      return Number(breakEvenM.toFixed(2));
+    }
+    if (safeOps === 0) break;
   }
 
-  return Number(breakEvenM.toFixed(2));
+  return null;
 }
 
 function buildVllmVerifyCommand(
@@ -579,6 +590,8 @@ export function calculateBreakEven(
       kvPrecision
     );
 
+    const opsOverhead = input.opsOverheadMonthlyUsd ?? 0;
+
     const costEval = computeOfferCostAtVolume(
       input.dailyTokensM,
       input.inputRatio,
@@ -588,7 +601,8 @@ export function calculateBreakEven(
       offer,
       tpSize,
       tpPerf.outputTokSec,
-      tpPerf.prefillTokSec
+      tpPerf.prefillTokSec,
+      opsOverhead
     );
 
     const maxDailyM = computeMaxDailyVolumePerReplica(
@@ -606,7 +620,8 @@ export function calculateBreakEven(
       offer,
       tpSize,
       tpPerf.outputTokSec,
-      tpPerf.prefillTokSec
+      tpPerf.prefillTokSec,
+      opsOverhead
     );
 
     const monthlyTokensM = input.dailyTokensM * DAYS_PER_MONTH;
@@ -774,6 +789,7 @@ export function calculateBreakEven(
   );
 
   const chartSteps = 40;
+  const chartOps = input.opsOverheadMonthlyUsd ?? 0;
   const chartPoints: ChartPoint[] = [];
   for (let i = 0; i <= chartSteps; i++) {
     const vol = Number(((chartMaxDailyM * i) / chartSteps).toFixed(2));
@@ -788,7 +804,8 @@ export function calculateBreakEven(
           bestDedicated.offer,
           bestDedicated.tpSize,
           bestDedicated.replicaOutputTokSec,
-          bestDedicated.replicaPrefillTokSec
+          bestDedicated.replicaPrefillTokSec,
+          chartOps
         ).monthlyCost
       : null;
     const srvAtVol = bestServerless
@@ -801,7 +818,8 @@ export function calculateBreakEven(
           bestServerless.offer,
           bestServerless.tpSize,
           bestServerless.replicaOutputTokSec,
-          bestServerless.replicaPrefillTokSec
+          bestServerless.replicaPrefillTokSec,
+          chartOps
         ).monthlyCost
       : null;
 
@@ -861,6 +879,9 @@ export function encodeStateToQuery(input: CalculatorInput): string {
   params.set('ctx', String(input.avgContextTokens));
   params.set('conc', String(input.peakConcurrency));
   if (input.autoStopOffHours) params.set('autostop', '1');
+  if (input.opsOverheadMonthlyUsd && input.opsOverheadMonthlyUsd > 0) {
+    params.set('ops', String(Math.round(input.opsOverheadMonthlyUsd)));
+  }
   if (input.preferredGpuSlug && input.preferredGpuSlug !== 'all') {
     params.set('gpu', input.preferredGpuSlug);
   }
@@ -910,6 +931,9 @@ export function decodeStateFromQuery(
 
   const autostop = params.get('autostop');
   if (autostop !== null) parsed.autoStopOffHours = autostop === '1' || autostop === 'true';
+
+  const ops = params.get('ops');
+  if (ops !== null && ops !== '') parsed.opsOverheadMonthlyUsd = Number(ops);
 
   const gpu = params.get('gpu');
   if (gpu && (gpu === 'all' || gpu in GPU_SPECS)) {

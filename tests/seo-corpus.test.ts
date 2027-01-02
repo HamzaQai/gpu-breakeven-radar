@@ -16,7 +16,9 @@ interface BuiltPageAudit {
   description: string;
   canonical: string;
   ogImage: string;
+  robotsMeta: string;
   noindex: boolean;
+  figureCount: number;
   jsonLdBlocks: unknown[];
   goLinks: { href: string; rel: string }[];
   internalHrefs: string[];
@@ -120,6 +122,7 @@ function parseBuiltPage(filePath: string): BuiltPageAudit {
   const title = titleMatch ? decodeHtmlEntities(titleMatch[1]).trim() : '';
 
   let description = '';
+  let robotsMeta = '';
   let noindex = false;
   let ogImage = '';
   for (const metaTag of raw.match(/<meta\b[^>]*>/gi) ?? []) {
@@ -127,9 +130,14 @@ function parseBuiltPage(filePath: string): BuiltPageAudit {
     const prop = extractAttr(metaTag, 'property').toLowerCase();
     const content = extractAttr(metaTag, 'content');
     if (name === 'description') description = content.trim();
-    if (name === 'robots' && content.toLowerCase().includes('noindex')) noindex = true;
+    if (name === 'robots') {
+      robotsMeta = content.trim();
+      if (content.toLowerCase().includes('noindex')) noindex = true;
+    }
     if (prop === 'og:image') ogImage = content.trim();
   }
+
+  const figureCount = (raw.match(/<figure\b/gi) ?? []).length;
 
   let canonical = '';
   for (const linkTag of raw.match(/<link\b[^>]*>/gi) ?? []) {
@@ -180,7 +188,9 @@ function parseBuiltPage(filePath: string): BuiltPageAudit {
     description,
     canonical,
     ogImage,
+    robotsMeta,
     noindex,
+    figureCount,
     jsonLdBlocks,
     goLinks,
     internalHrefs,
@@ -297,12 +307,89 @@ describe('Full-Corpus Built dist/ SEO & Content Integrity Regression Suite', () 
     }
   });
 
-  it('verifies 100% of built pages declare og:image and dist/og-image.png exists', () => {
+  it('verifies 100% of built pages declare og:image, article pages have bespoke 1200x630 PNGs + >=2 <figure> charts, and max-image-preview:large + .well-known/llms.txt exist', () => {
     expect(ogImageExists).toBe(true);
     expect(ogImageSize).toBeGreaterThan(5_000);
 
+    // Verify dist/.well-known/llms.txt and dist/robots.txt (ChatGPT-User)
+    const wellKnownLlmsPath = path.join(DIST_DIR, '.well-known', 'llms.txt');
+    expect(fs.existsSync(wellKnownLlmsPath), 'dist/.well-known/llms.txt missing').toBe(true);
+    expect(fs.statSync(wellKnownLlmsPath).size).toBeGreaterThan(1_000);
+    const wellKnownLlms = fs.readFileSync(wellKnownLlmsPath, 'utf-8');
+    const rootLlms = fs.readFileSync(path.join(DIST_DIR, 'llms.txt'), 'utf-8');
+    expect(wellKnownLlms).toBe(rootLlms);
+
+    const robotsTxt = fs.readFileSync(path.join(DIST_DIR, 'robots.txt'), 'utf-8');
+    expect(robotsTxt).toContain('User-agent: ChatGPT-User');
+
+    const seenArticleOgImages = new Set<string>();
+    let articlePageCount = 0;
+
     for (const p of pages.values()) {
-      expect(p.ogImage, `${p.route} missing og:image`).toBe(`${SITE_ORIGIN}/og-image.png`);
+      if (p.noindex) {
+        expect(p.robotsMeta.toLowerCase()).toContain('noindex');
+      } else {
+        expect(
+          p.robotsMeta,
+          `${p.route} missing max-image-preview:large in <meta name="robots">`
+        ).toContain('max-image-preview:large');
+      }
+
+      if (p.route.startsWith('/insights/')) {
+        articlePageCount++;
+        const slug = p.route.slice('/insights/'.length);
+        const expectedArticleOg = `${SITE_ORIGIN}/og/articles/${slug}.png`;
+
+        expect(p.figureCount, `${p.route} must render >= 2 <figure> charts`).toBeGreaterThanOrEqual(2);
+        expect(p.ogImage, `${p.route} must have unique per-article og:image`).toBe(expectedArticleOg);
+        expect(seenArticleOgImages.has(p.ogImage), `Duplicate article og:image ${p.ogImage}`).toBe(false);
+        seenArticleOgImages.add(p.ogImage);
+
+        // Verify TechArticle JSON-LD image matches unique per-article OG PNG
+        const flatLd = p.jsonLdBlocks.flatMap((b) => (Array.isArray(b) ? b : [b])) as Record<string, unknown>[];
+        const techArticle = flatLd.find((node) => node && node['@type'] === 'TechArticle');
+        expect(techArticle, `${p.route} missing TechArticle JSON-LD`).toBeDefined();
+        const ldImg = techArticle?.image;
+        const ldImgUrl =
+          typeof ldImg === 'string'
+            ? ldImg
+            : ldImg && typeof ldImg === 'object'
+            ? String((ldImg as Record<string, unknown>).url ?? '')
+            : '';
+        expect(ldImgUrl, `${p.route} TechArticle JSON-LD image mismatch`).toBe(expectedArticleOg);
+
+        // Verify physical dist/og/articles/<slug>.png exists, has PNG magic bytes (89 50 4E 47), and size > 5000 bytes
+        const pngDiskPath = path.join(DIST_DIR, 'og', 'articles', `${slug}.png`);
+        expect(fs.existsSync(pngDiskPath), `Missing physical PNG: ${pngDiskPath}`).toBe(true);
+        const pngBuf = fs.readFileSync(pngDiskPath);
+        expect(pngBuf.length, `${pngDiskPath} size <= 5000 bytes`).toBeGreaterThan(5_000);
+        expect(pngBuf[0]).toBe(0x89);
+        expect(pngBuf[1]).toBe(0x50);
+        expect(pngBuf[2]).toBe(0x4e);
+        expect(pngBuf[3]).toBe(0x47);
+      } else {
+        expect(p.ogImage, `${p.route} missing default og:image`).toBe(`${SITE_ORIGIN}/og-image.png`);
+      }
+    }
+
+    expect(articlePageCount).toBeGreaterThanOrEqual(13);
+
+    // Enforce 3-gram Jaccard < 0.18 for the 2 new pillar studies against ALL other built pages
+    const newStudyRoutes = [
+      '/insights/qwen-72b-32b-vllm-self-hosting-gpu-cost',
+      '/insights/rtx-5090-vs-rtx-4090-vs-l40s-llm-inference-tco',
+    ];
+    for (const targetRoute of newStudyRoutes) {
+      const targetPage = pages.get(targetRoute);
+      expect(targetPage, `Missing new pillar study ${targetRoute}`).toBeDefined();
+      for (const other of pages.values()) {
+        if (other.route === targetRoute) continue;
+        const sim = jaccardSimilarity(targetPage!.shingles3, other.shingles3);
+        expect(
+          sim,
+          `${targetRoute} vs ${other.route} 3-gram Jaccard ${sim.toFixed(3)} >= 0.18`
+        ).toBeLessThan(0.18);
+      }
     }
   });
 

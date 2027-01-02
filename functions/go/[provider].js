@@ -39,6 +39,12 @@ const ALLOWLIST = {
     id: null,
     subidParam: null,
   },
+  novita: {
+    base: 'https://novita.ai/pricing',
+    param: 'ref',
+    id: 'zdawmdj',
+    subidParam: 'utm_campaign',
+  },
 };
 
 const BOT_UA_RE = /bot|crawl|spider|slurp|bingpreview|headlesschrome|playwright|puppeteer|lighthouse|curl|wget|python-requests|httpx|aiohttp|go-http-client|facebookexternalhit|twitterbot|linkedinbot|slackbot|discordbot|whatsapp|telegrambot|uptimerobot|ahrefs|semrush|mj12|bytespider/i;
@@ -83,16 +89,16 @@ export async function onRequestGet(context) {
   const gpu = cleanToken(reqUrl.searchParams.get('gpu'), 24);
 
   const target = new URL(mode === 'serverless' && spec.serverless ? spec.serverless : spec.base);
+  target.searchParams.set('utm_source', 'gpubreakeven');
+  target.searchParams.set('utm_medium', 'calculator');
+  target.searchParams.set('utm_campaign', placement);
+  if (gpu) target.searchParams.set('utm_content', gpu);
   if (!botOrQa && spec.param && spec.id) {
     target.searchParams.set(spec.param, spec.id);
     if (spec.subidParam) {
       target.searchParams.set(spec.subidParam, cleanToken(gpu ? `${placement}_${gpu}` : placement, 64));
     }
   }
-  target.searchParams.set('utm_source', 'gpubreakeven');
-  target.searchParams.set('utm_medium', 'calculator');
-  target.searchParams.set('utm_campaign', placement);
-  if (gpu) target.searchParams.set('utm_content', gpu);
 
   const day = new Date().toISOString().slice(0, 10);
   if (botOrQa) {

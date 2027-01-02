@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.0",
+  "max_unlock_per_week": 1,
+  "anti_cannibalization": {
+    "min_title_chars": 32,
+    "max_title_chars": 64,
+    "min_description_chars": 105,
+    "max_description_chars": 158,
+    "max_jaccard_3gram": 0.18
+  },
+  "queue": [
+    {
+      "slug": "batch-ocr-document-ai-gpu-vs-api-cost",
+      "priority": 1,
+      "category": "Break-Even Math",
+      "target_keywords": [
+        "batch ocr llm gpu vs api cost",
+        "document extraction vllm l40s rtx 5090 tco",
+        "pdf parsing llm inference cost per million pages"
+      ],
+      "cannibalization_blocked_slugs": [
+        "batch-ocr-document-ai-gpu-vs-api-cost"
+      ],
+      "live_bindings": {
+        "self_hosted_models": ["qwen-3-32b", "llama-3-3-70b"],
+        "api_benchmarks": ["openrouter-gpt-4o", "openrouter-gemini-3-6-flash"],
+        "gpus": ["rtx-5090", "l40s", "a100-80gb", "h100-pcie"],
+        "preset_id": "batch-extraction-ocr"
+      }
+    },
+    {
+      "slug": "llama-4-maverick-scout-vram-self-hosting-cost",
+      "priority": 2,
+      "category": "Hardware & VRAM",
+      "target_keywords": [
+        "llama 4 maverick vram requirements self hosting cost",
+        "llama 4 scout single gpu h200 mi300x vllm",
+        "400b moe 109b moe cloud gpu monthly cost"
+      ],
+      "cannibalization_blocked_slugs": [
+        "llama-4-maverick-scout-vram-self-hosting-cost"
+      ],
+      "live_bindings": {
+        "self_hosted_models": ["llama-4-maverick", "llama-4-scout"],
+        "api_benchmarks": ["openrouter-llama-4-maverick", "openrouter-llama-4-scout", "openrouter-claude-sonnet-5-5"],
+        "gpus": ["mi300x", "h200-sxm", "b200", "h100-sxm"]
+      }
+    },
+    {
+      "slug": "multi-tenant-lora-vllm-gpu-economics",
+      "priority": 3,
+      "category": "Break-Even Math",
+      "target_keywords": [
+        "multi lora vllm serving cost vs fine tuned api",
+        "s-lora punica multi tenant gpu inference economics",
+        "self hosted lora adapters l40s h100 break even"
+      ],
+      "cannibalization_blocked_slugs": [
+        "multi-tenant-lora-vllm-gpu-economics"
+      ],
+      "live_bindings": {
+        "self_hosted_models": ["qwen-3-32b", "llama-3-3-70b"],
+        "api_benchmarks": ["together-llama-3-3-70b", "openrouter-gpt-4o"],
+        "gpus": ["l40s", "a100-80gb", "h100-sxm", "mi300x"]
+      }
+    }
+  ]
+}

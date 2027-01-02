@@ -1,9 +1,6 @@
 name: Weekly SEO & GEO GPU Price Bulletin
 
 on:
-  schedule:
-    # Runs once per week (Monday 06:25 UTC, ~4 builds/month) to stay safely within Cloudflare Pages 500 builds/mo budget
-    - cron: '25 6 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -37,7 +34,9 @@ jobs:
 
       - name: Install dependencies & run full test + static build gate
         run: |
+          python -m pip install pillow
           npm ci
+          python scripts/generate_article_visuals.py
           npm run typecheck
           npm run build
           npm test

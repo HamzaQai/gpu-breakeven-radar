@@ -9,7 +9,7 @@ const latestBulletin = bulletins[0] ?? null;
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') ?? 'https://gpubreakeven.dev';
 
 const seoTitle = 'AI Inference & Cloud GPU Research Hub (Live Data)';
-const seoDescription = `Source-verified Cloud GPU price studies, DeepSeek/Llama VRAM benchmarks, and weekly $/hr price bulletins computed live from ${LIVE_PRICES.gpu_offers.length} GPU offers and ${LIVE_PRICES.api_models.length} APIs.`;
+const seoDescription = `Source-verified Cloud GPU price studies, DeepSeek/Llama/Qwen VRAM benchmarks, and weekly $/hr price bulletins computed live from ${LIVE_PRICES.gpu_offers.length} GPU offers and ${LIVE_PRICES.api_models.length} APIs.`;
 
 const jsonLd = [
   {
@@ -59,13 +59,15 @@ const jsonLd = [
       </div>
       <h1>Cloud GPU &amp; LLM FinOps Research</h1>
       <p class="press-lead">
-        Data-verified engineering studies computed live from {LIVE_PRICES.gpu_offers.length} cloud GPU offers and{' '}
-        {LIVE_PRICES.api_models.length} LLM API models. Zero synthetic benchmarks—every number updates automatically with our price feed.
+        Illustrated engineering studies and living price bulletins computed directly from {LIVE_PRICES.gpu_offers.length} cloud GPU offers and{' '}
+        {LIVE_PRICES.api_models.length} LLM API models. Every table and chart updates automatically with our 4-hourly telemetry feed.
       </p>
       <div class="press-meta-bar mono">
         <span>Updated {LIVE_PRICES.generated_at_utc.slice(0, 10)} UTC</span>
         <span>&middot;</span>
-        <span>{pillars.length} Pillar Studies</span>
+        <span>{pillars.length} Illustrated Pillar Studies</span>
+        <span>&middot;</span>
+        <a href="/insights/cheapest-cloud-gpu-prices-index">Canonical Living GPU Index</a>
         <span>&middot;</span>
         <a href="/feed.xml">RSS Feed</a>
         <span>&middot;</span>
@@ -82,7 +84,7 @@ const jsonLd = [
           <div class="press-bulletin-top">
             <div>
               <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px;">
-                <span class="badge badge-win">Weekly Living Bulletin</span>
+                <span class="badge badge-win">Weekly Price-Drop Ledger</span>
                 <span class="mono" style="font-size: 0.75rem; color: var(--text-muted);">
                   Verified {latestBulletin.datePublished}
                 </span>
@@ -93,6 +95,17 @@ const jsonLd = [
               <p class="press-bulletin-summary">{latestBulletin.keyVerdict}</p>
             </div>
             <div class="press-bulletin-cta">
+              <a href={`/insights/${latestBulletin.slug}`} style="display: block; width: 260px; max-width: 100%; border-radius: 8px; overflow: hidden; border: 1px solid var(--border);">
+                <img
+                  src={`/og/articles/${latestBulletin.slug}.png`}
+                  width="1200"
+                  height="630"
+                  loading="lazy"
+                  decoding="async"
+                  alt={latestBulletin.h1}
+                  style="display: block; width: 100%; height: auto;"
+                />
+              </a>
               <div class="press-bulletin-stat mono">{latestBulletin.heroMetric}</div>
               <a href={`/insights/${latestBulletin.slug}`} class="btn btn-primary">
                 Read Bulletin &rarr;
@@ -101,35 +114,50 @@ const jsonLd = [
           </div>
           {bulletins.length > 1 && (
             <div class="press-bulletin-archive mono">
-              <span>Previous editions:</span>
+              <span>Previous weekly ledgers:</span>
               {bulletins.slice(1).map((b) => (
-                <a href={`/insights/${b.slug}`}>{b.datePublished}</a>
+                <a href={`/insights/${b.slug}`}>{b.h1.split(':')[0]} ({b.datePublished})</a>
               ))}
             </div>
           )}
         </article>
       )}
 
-      {/* 8 Pillar Studies Grid (Stripe Press Editorial Cards) */}
+      {/* Pillar Studies Grid (Illustrated Koyfin × Stripe Press Editorial Cards) */}
       <div>
         <div class="related-insights-head" style="margin-bottom: 14px;">
-          <h2 class="section-title">Pillar Engineering Studies ({pillars.length})</h2>
+          <h2 class="section-title">Illustrated Pillar Engineering Studies ({pillars.length})</h2>
           <a href="/" class="mono related-all-link">Launch Interactive Calculator &rarr;</a>
         </div>
         <div class="press-card-grid">
           {pillars.map((article) => (
-            <a href={`/insights/${article.slug}`} class="panel press-card">
-              <div class="press-card-meta mono">
-                <span class="badge badge-neutral">{article.category}</span>
-                <span>{article.readingMinutes} min read</span>
+            <article class="panel press-card press-card-illustrated">
+              <a href={`/insights/${article.slug}`} class="press-card-thumb-link" tabindex="-1" aria-hidden="true">
+                <img
+                  src={`/og/articles/${article.slug}.png`}
+                  width="1200"
+                  height="630"
+                  loading="lazy"
+                  decoding="async"
+                  alt={article.h1}
+                  class="press-card-thumb"
+                />
+              </a>
+              <div class="press-card-body">
+                <div class="press-card-meta mono">
+                  <span class="badge badge-neutral">{article.category}</span>
+                  <span>{article.readingMinutes} min read</span>
+                </div>
+                <h3 class="press-card-title">
+                  <a href={`/insights/${article.slug}`}>{article.h1}</a>
+                </h3>
+                <p class="press-card-desc">{article.subtitle}</p>
+                <div class="press-card-foot mono">
+                  <span class="press-card-metric">{article.heroMetric}</span>
+                  <a href={`/insights/${article.slug}`} class="press-card-arrow">Read study &rarr;</a>
+                </div>
               </div>
-              <h3 class="press-card-title">{article.h1}</h3>
-              <p class="press-card-desc">{article.subtitle}</p>
-              <div class="press-card-foot mono">
-                <span class="press-card-metric">{article.heroMetric}</span>
-                <span class="press-card-arrow">Read study &rarr;</span>
-              </div>
-            </a>
+            </article>
           ))}
         </div>
       </div>

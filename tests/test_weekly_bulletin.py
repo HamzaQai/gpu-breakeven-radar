@@ -143,11 +143,56 @@ class WeeklyBulletinAndIndexNowTests(unittest.TestCase):
 
         for r in records:
             ed = r["editorial"]
+            self.assertFalse(ed["seo_title"].startswith(r["week_key"]))
+            self.assertFalse(ed["h1"].startswith(r["week_key"]))
             self.assertGreaterEqual(len(ed["seo_title"]), 32)
             self.assertLessEqual(len(ed["seo_title"]), 60)
             self.assertGreaterEqual(len(ed["seo_description"]), 105)
             self.assertLessEqual(len(ed["seo_description"]), 158)
             self.assertGreaterEqual(len(ed["faq"]), 4)
+
+    def test_editorial_queue_anti_cannibalization_gate(self) -> None:
+        existing = [
+            {
+                "slug": "existing-study",
+                "seoTitle": "Existing Cloud GPU Study: H100 vs API Break-Even",
+                "seoDescription": "A" * 150,
+                "h1": "Existing Cloud GPU Study on Hopper H100 Clusters",
+                "subtitle": "Detailed analysis of Hopper clusters and token APIs.",
+                "keyVerdict": "Hopper clusters break even above twenty million daily tokens in production.",
+                "sections": [
+                    {
+                        "heading": "Hopper Architecture",
+                        "paragraphs": ["Hopper Tensor Cores accelerate FP8 matrix multiplications across NVLink domains."],
+                    }
+                ],
+                "faq": [],
+            }
+        ]
+        # Rejects candidate whose 3-gram Jaccard >= 0.18 (near-duplicate copy)
+        clone_candidate = dict(existing[0], slug="clone-study", seoTitle="Clone Cloud GPU Study: H100 vs API Break-Even Math")
+        ok_clone, reason_clone = gwb.validate_candidate_editorial_topic(clone_candidate, existing)
+        self.assertFalse(ok_clone)
+        self.assertIn("Jaccard", reason_clone)
+
+        # Accepts genuinely distinct topic within strict 32..64 title & 105..158 description bounds
+        distinct_candidate = {
+            "slug": "distinct-lora-study",
+            "seoTitle": "Multi-Tenant LoRA Serving in vLLM: $589/mo vs APIs",
+            "seoDescription": "Multi-LoRA vLLM serving economics (2027-01-02): multiplex 32 customer adapters onto one shared L40S pod ($589/mo) with zero per-tenant GPU waste.",
+            "h1": "Multi-Tenant LoRA Serving Economics in vLLM",
+            "subtitle": "How Punica segmented gather-GEMM kernels serve dozens of fine-tunes concurrently.",
+            "keyVerdict": "Shared Punica multi-LoRA workers eliminate isolated low-utilization per-customer pods.",
+            "sections": [
+                {
+                    "heading": "Adapter Memory Budgeting",
+                    "paragraphs": ["Rank-16 adapters occupy 160 megabytes each inside GPU high-bandwidth memory."],
+                }
+            ],
+            "faq": [],
+        }
+        ok_dist, reason_dist = gwb.validate_candidate_editorial_topic(distinct_candidate, existing)
+        self.assertTrue(ok_dist, reason_dist)
 
 
 if __name__ == "__main__":

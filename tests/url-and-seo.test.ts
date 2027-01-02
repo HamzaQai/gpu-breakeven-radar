@@ -6,8 +6,15 @@ import {
   getProviderFactualNote,
   isPartnerIdConfigured,
   isProviderAffiliateActive,
+  resolveApiProviderId,
 } from '../src/lib/affiliates';
-import { decodeStateFromQuery, encodeStateToQuery, sanitizeInput } from '../src/lib/calculator';
+import {
+  DAYS_PER_MONTH,
+  calculateBreakEven,
+  decodeStateFromQuery,
+  encodeStateToQuery,
+  sanitizeInput,
+} from '../src/lib/calculator';
 import { BREAKEVEN_PAGES, COMPARE_PAGES, GPU_PAGES, getAllStaticRoutes } from '../src/lib/seo-pages';
 import { SELF_HOSTED_MODELS } from '../src/lib/catalog';
 import { LIVE_PRICES } from '../src/lib/prices-data';
@@ -30,8 +37,24 @@ describe('Shareable URL State Round-Trip', () => {
     });
 
     const query = encodeStateToQuery(original);
+    expect(query).not.toContain('ops=');
     const decoded = decodeStateFromQuery(`?${query}`);
     expect(decoded).toEqual(original);
+
+    const withOps = sanitizeInput({ ...original, opsOverheadMonthlyUsd: 2000 });
+    const opsQuery = encodeStateToQuery(withOps);
+    expect(opsQuery).toContain('ops=2000');
+    expect(decodeStateFromQuery(`?${opsQuery}`)).toEqual(withOps);
+
+    // Verify DevOps/SRE overhead honestly shifts dedicated monthlyCost and 1-replica breakEvenDailyTokensM
+    const baseCalc = calculateBreakEven({ dailyTokensM: 40, opsOverheadMonthlyUsd: 0 }, LIVE_PRICES);
+    const sreCalc = calculateBreakEven({ dailyTokensM: 40, opsOverheadMonthlyUsd: 500 }, LIVE_PRICES);
+    expect(sreCalc.bestDedicated!.replicas).toBe(1);
+    expect(sreCalc.bestDedicated!.monthlyCost).toBeCloseTo(baseCalc.bestDedicated!.monthlyCost + 500, 2);
+    expect(sreCalc.bestDedicated!.breakEvenDailyTokensM!).toBeCloseTo(
+      sreCalc.bestDedicated!.monthlyCost / (sreCalc.apiBlendedCostPer1M * DAYS_PER_MONTH),
+      2
+    );
   });
 
   it('clamps malicious or out-of-range query parameters safely', () => {
@@ -162,5 +185,20 @@ describe('Programmatic SEO & Super Board Affiliate Honesty Guard', () => {
     expect(activeApi.href).toContain('ref=tg_live_99');
     expect(activeApi.href).toContain('subid=home_tri_api_llama-3-3-70b');
     expect(activeApi.href).toContain('utm_source=gpubreakeven');
+
+    // Configured Novita AI affiliate maps novita models cleanly with ref=zdawmdj & utm_campaign SubID
+    const novitaSample = {
+      id: 'novita-deepseek-v3',
+      provider: 'Novita AI',
+      model_slug: 'deepseek-v3',
+      source_url: 'https://novita.ai/pricing',
+    };
+    expect(resolveApiProviderId(novitaSample)).toBe('novita');
+    const novitaLink = buildApiOutboundLink(novitaSample, 'home_tri_api');
+    expect(novitaLink.isAffiliate).toBe(true);
+    expect(novitaLink.rel).toBe('sponsored noopener noreferrer');
+    expect(novitaLink.href).toContain('ref=zdawmdj');
+    expect(novitaLink.href).toContain('utm_campaign=home_tri_api_deepseek-v3');
+    expect(novitaLink.href).toContain('utm_source=gpubreakeven');
   });
 });

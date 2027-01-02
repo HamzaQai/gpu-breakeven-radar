@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { isProviderAffiliateActive } from '../src/lib/affiliates';
 import {
+  buildPrimaryBenchmarkFigure,
+  buildSecondaryAnalysisFigure,
+} from '../src/lib/insight-charts';
+import {
   buildPillarInsightsFromPrices,
+  buildQueuedInsightBySlug,
   buildWeeklyBulletinArticle,
   computeServerlessDutyBracket,
   getAllInsights,
@@ -17,12 +22,14 @@ function countWords(text: string): number {
 }
 
 describe('Stripe Press SEO & GEO Pillar Insights Engine', () => {
-  it('generates all 8 pillar studies with strict SERP CTR title (<=60), meta description (145-158), Position-0 verdict (40-55w), and live tables', () => {
+  it('generates all 10 pillar studies with strict SERP CTR title (<=60), meta description (145-158), Position-0 verdict (40-55w), and live tables', () => {
     const pillars = getAllPillarInsights();
-    expect(pillars.length).toBe(8);
+    expect(pillars.length).toBe(10);
 
     const slugs = new Set(pillars.map((p) => p.slug));
-    expect(slugs.size).toBe(8);
+    expect(slugs.size).toBe(10);
+    expect(slugs.has('qwen-72b-32b-vllm-self-hosting-gpu-cost')).toBe(true);
+    expect(slugs.has('rtx-5090-vs-rtx-4090-vs-l40s-llm-inference-tco')).toBe(true);
 
     for (const p of pillars) {
       expect(p.seoTitle.length, `${p.slug} seoTitle (${p.seoTitle.length})="${p.seoTitle}"`).toBeLessThanOrEqual(60);
@@ -205,6 +212,33 @@ describe('Stripe Press SEO & GEO Pillar Insights Engine', () => {
       const rel = getRelatedInsightsForTag(tag, 3);
       expect(rel.length).toBe(3);
       expect(new Set(rel.map((r) => r.slug)).size).toBe(3);
+    }
+  });
+
+  it('builds 2 bespoke SVG figures + backlink embed snippet per article and validates queued evergreen topics', () => {
+    for (const article of getAllInsights()) {
+      const fig1 = buildPrimaryBenchmarkFigure(article, 'https://gpubreakeven.dev');
+      const fig2 = buildSecondaryAnalysisFigure(article, LIVE_PRICES);
+      expect(fig1.svgHtml).toContain('<svg ');
+      expect(fig1.embedHtml).toContain(`https://gpubreakeven.dev/insights/${article.slug}`);
+      expect(fig1.embedHtml).toContain('Source: GPU Break-Even Radar');
+      expect(fig2.svgHtml).toContain('<svg ');
+    }
+
+    for (const queuedSlug of [
+      'batch-ocr-document-ai-gpu-vs-api-cost',
+      'llama-4-maverick-scout-vram-self-hosting-cost',
+      'multi-tenant-lora-vllm-gpu-economics',
+    ]) {
+      const q = buildQueuedInsightBySlug(queuedSlug, LIVE_PRICES);
+      expect(q, queuedSlug).not.toBeNull();
+      expect(q!.seoTitle.length).toBeGreaterThanOrEqual(35);
+      expect(q!.seoTitle.length).toBeLessThanOrEqual(60);
+      expect(q!.seoDescription.length).toBeGreaterThanOrEqual(145);
+      expect(q!.seoDescription.length).toBeLessThanOrEqual(158);
+      const w = countWords(q!.keyVerdict);
+      expect(w).toBeGreaterThanOrEqual(40);
+      expect(w).toBeLessThanOrEqual(55);
     }
   });
 });

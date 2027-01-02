@@ -6,8 +6,9 @@ declare module 'node:fs' {
   }
   export function existsSync(p: string): boolean;
   export function readFileSync(p: string, enc: 'utf-8'): string;
+  export function readFileSync(p: string): Uint8Array;
   export function readdirSync(p: string, opts: { withFileTypes: true }): Dirent[];
-  export function statSync(p: string): { size: number };
+  export function statSync(p: string): { size: number; mtimeMs: number };
   const fsDefault: {
     existsSync: typeof existsSync;
     readFileSync: typeof readFileSync;

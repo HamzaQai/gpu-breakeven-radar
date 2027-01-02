@@ -21,6 +21,8 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -315,6 +317,7 @@ def build_editorial_focus(
     snap_date = str(current["snapshot_date_utc"])
     prev_date = str(previous["snapshot_date_utc"]) if previous else "initial baseline"
     ordinal = week_ordinal(week_key)
+    w_short = week_key.split("-")[-1]
     slot_idx = (ordinal + 3) % 4
     sub_variant = ((ordinal + 3) // 4) % 3
     focus_theme = FOCUS_SLOTS[slot_idx]
@@ -354,16 +357,16 @@ def build_editorial_focus(
         node8_b200 = _fmt_mo(b200, 8)
 
         mi_tag = f"MI300X ${mi300x:.2f}/h" if mi300x else f"H100 {_fmt_hr(h100)}"
-        seo_title = f"{week_key} GPU Index: {mi_tag} & MoE Bandwidth"[:60]
+        seo_title = f"High-VRAM Cloud GPUs: {mi_tag} & MoE Bandwidth ({w_short})"[:60]
         seo_desc = _fit_seo_desc(
-            f"{week_key} cloud GPU ledger ({snap_date}): {headline_stat}. "
+            f"Verified cloud GPU ledger ({snap_date}, {week_key}): {headline_stat}. "
             f"MI300X ({_fmt_hr(mi300x)}) vs B200 ({_fmt_hr(b200)}) 70B-671B MoE bandwidth TCO.",
-            f"Verified {week_key} cloud GPU ledger ({snap_date}): MI300X {_fmt_hr(mi300x)}, H200 {_fmt_hr(h200)} & B200 {_fmt_hr(b200)} 70B-671B MoE bandwidth economics.",
+            f"Verified cloud GPU ledger ({snap_date}, {week_key}): MI300X {_fmt_hr(mi300x)}, H200 {_fmt_hr(h200)} & B200 {_fmt_hr(b200)} 70B-671B MoE bandwidth economics.",
         )
         h1_variants = [
-            f"{week_key} Cloud GPU Index: MI300X 192GB & Blackwell B200 MoE Bandwidth Economics",
-            f"{week_key} High-HBM Price Ledger: 70B-671B MoE Sizing Across MI300X, H200 & B200",
-            f"{week_key} Memory-Bandwidth FinOps Report: Single-Die 192GB vs. 8-GPU NVLink Nodes",
+            f"MI300X 192GB & Blackwell B200 Cloud GPU Pricing: 671B MoE Bandwidth TCO ({week_key})",
+            f"High-HBM Cloud GPU Price Ledger: 70B-671B MoE Sizing Across MI300X, H200 & B200 ({week_key})",
+            f"Single-Die 192GB vs. 8-GPU NVLink Cloud Pricing: MoE Memory-Bandwidth Report ({week_key})",
         ]
         h1 = h1_variants[sub_variant]
         subtitle = (
@@ -450,16 +453,16 @@ def build_editorial_focus(
         be_l40s_vs_frontier = round((l40s_pod_mo / claude_s) / 30.4375, 1)
 
         r4090_tag = f"RTX 4090 ${r4090:.2f}/h" if r4090 else f"RTX 5090 {_fmt_hr(r5090)}"
-        seo_title = f"{week_key} GPU Index: {r4090_tag} & 32B INT4 TCO"[:60]
+        seo_title = f"Sub-$1 Cloud GPUs: {r4090_tag} & 32B INT4 TCO ({w_short})"[:60]
         seo_desc = _fit_seo_desc(
-            f"{week_key} cloud GPU ledger ({snap_date}): {headline_stat}. "
+            f"Sub-$1 cloud GPU ledger ({snap_date}, {week_key}): {headline_stat}. "
             f"RTX 5090 ({_fmt_hr(r5090)}) & L40S ({_fmt_hr(l40s)}) 32B TCO vs open APIs.",
-            f"Verified {week_key} cloud GPU ledger ({snap_date}): RTX 4090 {_fmt_hr(r4090)}, RTX 5090 {_fmt_hr(r5090)} & L40S {_fmt_hr(l40s)} quantized 32B fleet TCO.",
+            f"Verified sub-$1 cloud GPU ledger ({snap_date}, {week_key}): RTX 4090 {_fmt_hr(r4090)}, RTX 5090 {_fmt_hr(r5090)} & L40S {_fmt_hr(l40s)} quantized 32B fleet TCO.",
         )
         h1_variants = [
-            f"{week_key} Sub-$1 GPU Ledger: RTX 4090, RTX 5090 & L40S Quantized 32B TCO vs. Open APIs",
-            f"{week_key} Workstation & Ada GPU Report: GDDR7 Bandwidth Arbitrage Against Rising APIs",
-            f"{week_key} Compact Fleet FinOps Bulletin: When Sub-$0.80/hr GPUs Beat Wholesale Token APIs",
+            f"Sub-$1 Cloud GPU Pricing: RTX 4090, RTX 5090 & L40S Quantized 32B TCO vs. APIs ({week_key})",
+            f"Workstation & Ada Cloud GPU Report: GDDR7 Bandwidth Arbitrage Against Rising APIs ({week_key})",
+            f"Compact Cloud GPU Fleet TCO: When Sub-$0.80/hr GPUs Beat Wholesale Token APIs ({week_key})",
         ]
         h1 = h1_variants[sub_variant]
         subtitle = (
@@ -543,16 +546,16 @@ def build_editorial_focus(
         be_a100_vs_pro = round((a100_pod_mo / pro_rate) / 30.4375, 1) if pro_rate > 0 else 12.2
 
         a100_tag = f"A100 ${a100:.2f}/h" if a100 else f"H100 {_fmt_hr(h100)}"
-        seo_title = f"{week_key} GPU Index: {a100_tag} & KV-Cache Math"[:60]
+        seo_title = f"Cloud GPU Price Drops: {a100_tag} & KV-Cache Math ({w_short})"[:60]
         seo_desc = _fit_seo_desc(
-            f"{week_key} cloud GPU ledger ({snap_date}): {headline_stat}. "
+            f"Cloud GPU price drops ({snap_date}, {week_key}): {headline_stat}. "
             f"Prompt caching, 80GB-192GB KV pools & API shifts reshape vLLM break-even.",
-            f"Verified {week_key} cloud GPU ledger ({snap_date}): A100 {_fmt_hr(a100)} & MI300X {_fmt_hr(mi300x)} KV-cache pools vs Pro-tier API break-even.",
+            f"Verified cloud GPU price drops ({snap_date}, {week_key}): A100 {_fmt_hr(a100)} & MI300X {_fmt_hr(mi300x)} KV-cache pools vs Pro-tier API break-even.",
         )
         h1_variants = [
-            f"{week_key} KV-Cache & Prompt-Caching Bulletin: Sub-$1 80GB HBM vs. Bifurcated API Pricing",
-            f"{week_key} Long-Context FinOps Index: Prefix-Cache Economics & Pro-Tier API Crossover",
-            f"{week_key} Cloud GPU & Token Ledger: vLLM Prefix Caching vs. 90% Cached Frontier Reads",
+            f"Cloud GPU KV-Cache & Prompt-Caching Pricing: Sub-$1 80GB HBM vs. Bifurcated APIs ({week_key})",
+            f"Cloud GPU Price Drops & Long-Context FinOps: Prefix-Cache Math vs. Pro APIs ({week_key})",
+            f"vLLM Prefix Caching vs. 90% Cached Frontier APIs: Cloud GPU Floor Ledger ({week_key})",
         ]
         h1 = h1_variants[sub_variant]
         subtitle = (
@@ -637,16 +640,16 @@ def build_editorial_focus(
         warm_duty_high = min(75, round(raw_duty_pct * 0.82))
 
         h100_tag = f"H100 ${h100:.2f}/h" if h100 else "Hopper Floors"
-        seo_title = f"{week_key} GPU Index: {h100_tag} & Serverless Cutoff"[:60]
+        seo_title = f"Hopper Cloud GPU Pricing: {h100_tag} & Serverless ({w_short})"[:60]
         seo_desc = _fit_seo_desc(
-            f"{week_key} cloud GPU ledger ({snap_date}): {headline_stat}. "
-            f"Hopper H100 ({_fmt_hr(h100)}) & H200 ({_fmt_hr(h200)}) pod vs serverless duty math.",
-            f"Verified {week_key} cloud GPU ledger ({snap_date}): Hopper H100 {_fmt_hr(h100)} & H200 {_fmt_hr(h200)} dedicated pod vs scale-to-zero duty-cycle math.",
+            f"Hopper cloud GPU pricing ({snap_date}, {week_key}): {headline_stat}. "
+            f"H100 ({_fmt_hr(h100)}) & H200 ({_fmt_hr(h200)}) pod vs serverless duty math.",
+            f"Verified Hopper cloud GPU pricing ({snap_date}, {week_key}): H100 {_fmt_hr(h100)} & H200 {_fmt_hr(h200)} dedicated pod vs scale-to-zero duty-cycle math.",
         )
         h1_variants = [
-            f"{week_key} Hopper & Serverless Index: H100/H200 Duty-Cycle Inflection & Batch Concurrency",
-            f"{week_key} Cloud GPU Price Bulletin: Dedicated Hopper Pods vs. Scale-to-Zero Warm Tails",
-            f"{week_key} Inference Capacity Ledger: H100 SXM vs. PCIe & H200 Concurrency Scaling",
+            f"Hopper H100 & H200 Cloud GPU Pricing: Serverless Duty-Cycle Cutoff & Concurrency ({week_key})",
+            f"Dedicated Hopper Pods vs. Scale-to-Zero Serverless GPUs: Warm-Tail Price Bulletin ({week_key})",
+            f"H100 SXM vs. PCIe & H200 Cloud GPU Capacity Ledger: Concurrency Scaling ({week_key})",
         ]
         h1 = h1_variants[sub_variant]
         subtitle = (
@@ -946,6 +949,176 @@ def generate_weekly_artifacts(
     }
 
 
+def _tokenize_3grams(text: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    if len(words) < 3:
+        return {" ".join(words)} if words else set()
+    return {f"{words[i]} {words[i + 1]} {words[i + 2]}" for i in range(len(words) - 2)}
+
+
+def jaccard_3gram_similarity(text_a: str, text_b: str) -> float:
+    sa = _tokenize_3grams(text_a)
+    sb = _tokenize_3grams(text_b)
+    if not sa and not sb:
+        return 1.0
+    if not sa or not sb:
+        return 0.0
+    inter = len(sa & sb)
+    return inter / float(len(sa) + len(sb) - inter)
+
+
+def article_dict_to_corpus_text(article: dict[str, Any]) -> str:
+    parts: list[str] = [
+        str(article.get("h1", "")),
+        str(article.get("subtitle", "")),
+        str(article.get("keyVerdict", "")),
+    ]
+    pt = article.get("primaryTable") or {}
+    parts.append(str(pt.get("caption", "")))
+    for row in pt.get("rows") or []:
+        if isinstance(row, list):
+            parts.extend(str(c) for c in row)
+    for sec in article.get("sections") or []:
+        parts.append(str(sec.get("heading", "")))
+        parts.extend(str(p) for p in (sec.get("paragraphs") or []))
+        parts.extend(str(b) for b in (sec.get("bullets") or []))
+    for f in article.get("faq") or []:
+        parts.append(str(f.get("q", "")))
+        parts.append(str(f.get("a", "")))
+    return " ".join(parts)
+
+
+def validate_candidate_editorial_topic(
+    candidate: dict[str, Any],
+    existing_articles: list[dict[str, Any]],
+    rules: dict[str, Any] | None = None,
+    blocked_slugs: list[str] | None = None,
+) -> tuple[bool, str]:
+    cfg = rules or {}
+    min_t = int(cfg.get("min_title_chars", 32))
+    max_t = int(cfg.get("max_title_chars", 64))
+    min_d = int(cfg.get("min_description_chars", 105))
+    max_d = int(cfg.get("max_description_chars", 158))
+    max_jac = float(cfg.get("max_jaccard_3gram", 0.18))
+
+    slug = str(candidate.get("slug", "")).strip()
+    title = str(candidate.get("seoTitle", "")).strip()
+    desc = str(candidate.get("seoDescription", "")).strip()
+
+    if not slug:
+        return False, "missing candidate slug"
+    if not (min_t <= len(title) <= max_t):
+        return False, f"seoTitle length {len(title)} outside {min_t}..{max_t}: {title!r}"
+    if not (min_d <= len(desc) <= max_d):
+        return False, f"seoDescription length {len(desc)} outside {min_d}..{max_d}: {desc!r}"
+
+    existing_slugs = {str(a.get("slug", "")) for a in existing_articles}
+    if slug in existing_slugs:
+        return False, f"slug {slug!r} already exists in corpus"
+    for b_slug in blocked_slugs or []:
+        if b_slug != slug and b_slug in existing_slugs:
+            return False, f"blocked by cannibalization rule against live slug {b_slug!r}"
+
+    existing_titles = {str(a.get("seoTitle", "")).strip().lower() for a in existing_articles}
+    if title.lower() in existing_titles:
+        return False, f"duplicate seoTitle {title!r}"
+
+    cand_text = article_dict_to_corpus_text(candidate)
+    for art in existing_articles:
+        other_slug = str(art.get("slug", ""))
+        sim = jaccard_3gram_similarity(cand_text, article_dict_to_corpus_text(art))
+        if sim >= max_jac:
+            return False, f"3-gram Jaccard {sim:.3f} >= {max_jac:.3f} vs {other_slug!r}"
+
+    return True, "ok"
+
+
+def _inspect_insights_via_esbuild(repo_root: Path, candidate_slug: str) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    js = f"""
+import('esbuild').then(async esb => {{
+  const code = `
+    import {{ getAllInsights, buildQueuedInsightBySlug }} from './src/lib/insights.ts';
+    const existing = getAllInsights();
+    const candidate = buildQueuedInsightBySlug({json.dumps(candidate_slug)});
+    process.stdout.write(JSON.stringify({{ existing, candidate }}));
+  `;
+  const r = await esb.build({{
+    stdin: {{ contents: code, resolveDir: process.cwd(), loader: 'ts' }},
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    write: false,
+  }});
+  new Function('require', 'module', 'exports', r.outputFiles[0].text)(null, {{}}, {{}});
+}});
+"""
+    raw = subprocess.check_output(["node", "-e", js], cwd=str(repo_root), text=True, encoding="utf-8")
+    parsed = json.loads(raw)
+    return list(parsed.get("existing") or []), parsed.get("candidate")
+
+
+def unlock_next_editorial_topic(
+    repo_root: Path,
+    queue_path: Path,
+    unlocked_path: Path,
+    week_key: str,
+    timestamp_utc: str,
+) -> dict[str, Any]:
+    """Unlocks at most 1 queued evergreen topic per weekly run if all SEO & Jaccard gates pass."""
+    if not queue_path.exists():
+        return {"unlocked_slug": None, "reason": "no_queue_file"}
+
+    queue_payload = json.loads(queue_path.read_text(encoding="utf-8"))
+    rules = queue_payload.get("anti_cannibalization") or {}
+    queue_items = sorted(
+        list(queue_payload.get("queue") or []),
+        key=lambda item: int(item.get("priority", 999)),
+    )
+
+    unlocked_payload = (
+        json.loads(unlocked_path.read_text(encoding="utf-8"))
+        if unlocked_path.exists()
+        else {"schema_version": "1.0", "unlocked": []}
+    )
+    unlocked_list: list[dict[str, Any]] = list(unlocked_payload.get("unlocked") or [])
+
+    # Enforce max 1 unlock per ISO week (idempotent across retries within the same week)
+    if any(str(u.get("week_key")) == week_key for u in unlocked_list):
+        return {"unlocked_slug": None, "reason": f"already_unlocked_in_{week_key}"}
+
+    unlocked_slugs = {str(u.get("slug", "")).strip() for u in unlocked_list}
+    for item in queue_items:
+        slug = str(item.get("slug", "")).strip()
+        if not slug or slug in unlocked_slugs:
+            continue
+        existing_articles, candidate = _inspect_insights_via_esbuild(repo_root, slug)
+        if not candidate:
+            continue
+        ok, reason = validate_candidate_editorial_topic(
+            candidate=candidate,
+            existing_articles=existing_articles,
+            rules=rules,
+            blocked_slugs=list(item.get("cannibalization_blocked_slugs") or []),
+        )
+        if ok:
+            unlocked_list.append(
+                {
+                    "slug": slug,
+                    "week_key": week_key,
+                    "unlocked_at_utc": timestamp_utc,
+                    "seo_title": candidate.get("seoTitle", ""),
+                }
+            )
+            new_payload = {
+                "schema_version": str(unlocked_payload.get("schema_version", "1.0")),
+                "unlocked": unlocked_list,
+            }
+            unlocked_path.write_text(json.dumps(new_payload, indent=2) + "\n", encoding="utf-8")
+            return {"unlocked_slug": slug, "reason": "unlocked"}
+
+    return {"unlocked_slug": None, "reason": "no_eligible_queued_topic"}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Generate deterministic weekly GPU & LLM price bulletins.")
     parser.add_argument("--changed-urls-out", type=Path, help="Optional file to write changed URLs for IndexNow.")
@@ -953,6 +1126,16 @@ def main(argv: list[str] | None = None) -> int:
         "--rebuild-from-snapshots",
         action="store_true",
         help="Rebuild archived weekly_bulletins.json deterministically from weekly_snapshots.json.",
+    )
+    parser.add_argument(
+        "--unlock-queued",
+        action="store_true",
+        help="Unlock at most 1 queued evergreen insight from data/editorial_queue.json if SEO & Jaccard checks pass.",
+    )
+    parser.add_argument(
+        "--render-visuals",
+        action="store_true",
+        help="Re-generate public/og/articles/<slug>.png cards via scripts/generate_article_visuals.py.",
     )
     args = parser.parse_args(argv)
 
@@ -975,6 +1158,29 @@ def main(argv: list[str] | None = None) -> int:
         history_dir=history_dir,
     )
 
+    unlocked_slug = None
+    if args.unlock_queued:
+        prices = json.loads((repo_root / "data" / "prices.json").read_text(encoding="utf-8"))
+        unlock_res = unlock_next_editorial_topic(
+            repo_root=repo_root,
+            queue_path=repo_root / "data" / "editorial_queue.json",
+            unlocked_path=repo_root / "data" / "unlocked_insights.json",
+            week_key=result["week_key"],
+            timestamp_utc=str(prices.get("generated_at_utc", "")),
+        )
+        unlocked_slug = unlock_res.get("unlocked_slug")
+        if unlocked_slug:
+            result["wrote_files"] = True
+            result["changed_urls"] = sorted(
+                set(result["changed_urls"]) | {"/insights", f"/insights/{unlocked_slug}", "/"}
+            )
+            print(f"Unlocked queued evergreen study: {unlocked_slug}")
+
+    if args.render_visuals:
+        visuals_script = repo_root / "scripts" / "generate_article_visuals.py"
+        if visuals_script.exists():
+            subprocess.check_call(["python", str(visuals_script)], cwd=str(repo_root))
+
     if args.changed_urls_out:
         args.changed_urls_out.write_text(
             "\n".join(result["changed_urls"]) + ("\n" if result["changed_urls"] else ""),
@@ -984,7 +1190,7 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"Weekly Bulletin Generator: week={result['week_key']} "
         f"latest={result['latest_slug']} archived={result['bulletin_count']} "
-        f"wrote={result['wrote_files']}"
+        f"unlocked={unlocked_slug or 'none'} wrote={result['wrote_files']}"
     )
     return 0
 

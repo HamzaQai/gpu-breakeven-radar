@@ -146,6 +146,8 @@ export interface CalculatorInput {
   peakConcurrency: number;
   /** Whether dedicated GPU instances are auto-stopped during off-hours (only realistic for scheduled batch/internal tools, NOT 24/7 customer APIs). */
   autoStopOffHours: boolean;
+  /** Optional monthly DevOps / SRE engineering overhead in USD added to dedicated/self-hosted GPU monthly cost (default 0). */
+  opsOverheadMonthlyUsd?: number;
   /** Optional filter to highlight a specific GPU slug */
   preferredGpuSlug?: GpuSlug | 'all';
 }

@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getDisclosureText } from '../../lib/affiliates';
+import { buildPrimaryBenchmarkFigure, buildSecondaryAnalysisFigure } from '../../lib/insight-charts';
 import { getAllInsights, type InsightArticle, type InsightCallout } from '../../lib/insights';
 import { LIVE_PRICES } from '../../lib/prices-data';
 
@@ -18,7 +19,11 @@ interface Props {
 const { article } = Astro.props;
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') ?? 'https://gpubreakeven.dev';
 const pageUrl = `${siteOrigin}/insights/${article.slug}`;
+const articleOgImage = `${siteOrigin}/og/articles/${article.slug}.png`;
 const disclosure = getDisclosureText();
+
+const fig1 = buildPrimaryBenchmarkFigure(article, siteOrigin);
+const fig2 = buildSecondaryAnalysisFigure(article, LIVE_PRICES);
 
 const jsonLd = [
   {
@@ -44,7 +49,12 @@ const jsonLd = [
         url: `${siteOrigin}/og-image.png`,
       },
     },
-    image: `${siteOrigin}/og-image.png`,
+    image: {
+      '@type': 'ImageObject',
+      url: articleOgImage,
+      width: 1200,
+      height: 630,
+    },
     inLanguage: 'en',
   },
   {
@@ -79,6 +89,8 @@ const end = renderCallout(article.endCallout);
   jsonLd={jsonLd}
   generatedAtUtc={LIVE_PRICES.generated_at_utc}
   ogType="article"
+  ogImage={articleOgImage}
+  ogImageAlt={article.h1}
 >
   <article class="press-article-page">
     <header class="press-article-header">
@@ -110,6 +122,15 @@ const end = renderCallout(article.endCallout);
           <div class="press-verdict-label mono">Key Verdict &middot; Verified {article.dateModified}</div>
           <p class="press-verdict-text">{article.keyVerdict}</p>
         </section>
+
+        {article.kind === 'weekly_bulletin' && (
+          <div class="mono" style="font-size: 0.75rem; color: var(--text-secondary);">
+            Looking for the live 4-hourly canonical floor table? See the{' '}
+            <a href="/insights/cheapest-cloud-gpu-prices-index" style="color: var(--win-text); text-decoration: underline;">
+              Evergreen Living Cloud GPU Price Index &rarr;
+            </a>
+          </div>
+        )}
 
         {/* First-Screen Live Comparative Data Table (Featured Snippet + AI Citation Magnet) */}
         <section class="panel press-table-panel" id="live-data-table" aria-label={article.primaryTable.caption}>
@@ -149,6 +170,34 @@ const end = renderCallout(article.endCallout);
           )}
         </section>
 
+        {/* Figure 1: Verified Cost / Performance Horizontal Bar Benchmark SVG + 1-Click Embed Drawer */}
+        <figure class="press-figure" id={fig1.id}>
+          <div class="press-figure-head">
+            <div>
+              <div class="press-figure-eyebrow mono">{fig1.eyebrow}</div>
+              <div class="press-figure-title">{fig1.title}</div>
+            </div>
+            <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">CC-BY 4.0</span>
+          </div>
+          <div class="press-figure-svg-wrap" set:html={fig1.svgHtml} />
+          <figcaption class="press-figcaption">
+            {fig1.captionText} (<a href="/api/prices.json">Live JSON</a>)
+          </figcaption>
+          {fig1.embedHtml && (
+            <details class="press-embed-drawer">
+              <summary class="mono">Cite or embed this chart (HTML + attribution)</summary>
+              <div class="press-embed-box">
+                <textarea
+                  class="press-embed-textarea"
+                  readonly
+                  aria-label="Embeddable HTML chart snippet with source attribution"
+                  onclick="this.select()"
+                >{fig1.embedHtml}</textarea>
+              </div>
+            </details>
+          )}
+        </figure>
+
         {/* Mid-Article Actionable Live Verdict & CTA Card */}
         <aside class="panel press-callout" aria-label={mid.eyebrow}>
           <div class="press-callout-body">
@@ -180,21 +229,39 @@ const end = renderCallout(article.endCallout);
           </div>
         </aside>
 
-        {/* Deep Engineering Sections (68ch Stripe Press Typography) */}
-        {article.sections.map((sec) => (
-          <section class="press-section" id={sec.id}>
-            <h2>{sec.heading}</h2>
-            {sec.paragraphs.map((p) => (
-              <p>{p}</p>
-            ))}
-            {sec.bullets && sec.bullets.length > 0 && (
-              <ul class="press-bullets">
-                {sec.bullets.map((b) => (
-                  <li>{b}</li>
-                ))}
-              </ul>
+        {/* Deep Engineering Sections + Mid-Article Figure 2 SVG */}
+        {article.sections.map((sec, secIdx) => (
+          <>
+            <section class="press-section" id={sec.id}>
+              <h2>{sec.heading}</h2>
+              {sec.paragraphs.map((p) => (
+                <p>{p}</p>
+              ))}
+              {sec.bullets && sec.bullets.length > 0 && (
+                <ul class="press-bullets">
+                  {sec.bullets.map((b) => (
+                    <li>{b}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {secIdx === 0 && (
+              <figure class="press-figure" id={fig2.id}>
+                <div class="press-figure-head">
+                  <div>
+                    <div class="press-figure-eyebrow mono">{fig2.eyebrow}</div>
+                    <div class="press-figure-title">{fig2.title}</div>
+                  </div>
+                  <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">Live Roofline &amp; TCO</span>
+                </div>
+                <div class="press-figure-svg-wrap" set:html={fig2.svgHtml} />
+                <figcaption class="press-figcaption">
+                  {fig2.captionText} (<a href="/methodology">Formulas</a>)
+                </figcaption>
+              </figure>
             )}
-          </section>
+          </>
         ))}
 
         {/* End-of-Article Actionable Verdict & Partner CTA Card */}
@@ -266,8 +333,12 @@ const end = renderCallout(article.endCallout);
           <div class="press-toc-title mono">On this page</div>
           <ol class="press-toc-list">
             <li><a href="#live-data-table">Live Data Table</a></li>
-            {article.sections.map((sec) => (
-              <li><a href={`#${sec.id}`}>{sec.heading}</a></li>
+            <li><a href={`#${fig1.id}`}>Benchmark Chart</a></li>
+            {article.sections.map((sec, idx) => (
+              <>
+                <li><a href={`#${sec.id}`}>{sec.heading}</a></li>
+                {idx === 0 && <li><a href={`#${fig2.id}`}>Sensitivity Chart</a></li>}
+              </>
             ))}
             <li><a href="#faq">FAQ ({article.faq.length})</a></li>
             <li><a href="#related-tools">Interactive Tools</a></li>

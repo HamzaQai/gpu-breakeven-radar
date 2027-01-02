@@ -486,7 +486,7 @@ export default function CalculatorApp({
       ...(result.isCrossTierComparison
         ? ['> Note: Cross-tier cost comparison only (different model families/quality tiers).']
         : []),
-      `- **Workload:** ${input.dailyTokensM}M tokens/day (${Math.round(input.inputRatio * 100)}% in / ${Math.round((1 - input.inputRatio) * 100)}% out, ${Math.round(input.cacheHitRate * 100)}% cache hit, ${input.utilizationPct}% duty)`,
+      `- **Workload:** ${input.dailyTokensM}M tokens/day (${Math.round(input.inputRatio * 100)}% in / ${Math.round((1 - input.inputRatio) * 100)}% out, ${Math.round(input.cacheHitRate * 100)}% cache hit, ${input.utilizationPct}% duty${(input.opsOverheadMonthlyUsd ?? 0) > 0 ? `, +$${(input.opsOverheadMonthlyUsd ?? 0).toLocaleString('en-US')}/mo Ops/SRE` : ''})`,
       `- **VRAM & Precision:** ${input.quantization.toUpperCase()} | ${result.vram.totalRequiredGb} GB (${result.vram.weightsGb}G weights + ${result.vram.kvCacheGb}G KV + ${result.vram.runtimeOverheadGb}G CUDA) | Prices as of ${fmtShortDate(prices.generated_at_utc)}`,
       `- **Verdict:** ${result.headlineSummary}${annualSave > 0 ? ` (**${fmtUsd(annualSave)}/yr** annualized)` : ''}`,
       `- **Stress Resilience:** ${stressSuite.robustnessCount}/${stressSuite.totalScenarios} stress shocks hold baseline paradigm`,
@@ -755,6 +755,42 @@ export default function CalculatorApp({
                 <span>15%</span>
                 <span>8h day</span>
                 <span>24/7</span>
+              </div>
+            </div>
+
+            {/* 5. DevOps / SRE Overhead (3-pill honest engineering TCO toggle) */}
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="control-label" id="ops-overhead-label">
+                  DevOps / SRE Overhead
+                </span>
+                <span class="control-value">
+                  {(input.opsOverheadMonthlyUsd ?? 0) > 0
+                    ? `+$${(input.opsOverheadMonthlyUsd ?? 0).toLocaleString('en-US')}/mo`
+                    : '$0 / mo'}
+                </span>
+              </div>
+              <div class="segmented segmented-ops" role="group" aria-labelledby="ops-overhead-label">
+                {(
+                  [
+                    { val: 0, label: '$0 Self-Managed' },
+                    { val: 500, label: '+$500/mo Light Ops' },
+                    { val: 2000, label: '+$2,000/mo Prod SRE' },
+                  ] as const
+                ).map((opt) => {
+                  const isActive = (input.opsOverheadMonthlyUsd ?? 0) === opt.val;
+                  return (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      class={`seg-btn seg-btn-ops ${isActive ? 'active' : ''}`}
+                      aria-pressed={isActive}
+                      onClick={() => updateField('opsOverheadMonthlyUsd', opt.val)}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -1215,6 +1251,9 @@ export default function CalculatorApp({
                 </h3>
                 <div class="panel-sub">
                   {result.vram.totalRequiredGb} GB VRAM ({input.quantization.toUpperCase()}) &middot; {input.utilizationPct}% duty
+                  {(input.opsOverheadMonthlyUsd ?? 0) > 0
+                    ? ` · +$${(input.opsOverheadMonthlyUsd ?? 0).toLocaleString('en-US')}/mo Ops`
+                    : ''}
                 </div>
               </div>
 

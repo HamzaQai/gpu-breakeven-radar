@@ -2,8 +2,10 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CalculatorApp from '../components/CalculatorApp';
 import SponsorStrip from '../components/SponsorStrip.astro';
-import { LIVE_PRICES, getLowestPriceByGpu } from '../lib/prices-data';
+import { calculateBreakEven } from '../lib/calculator';
 import { GPU_SPECS } from '../lib/catalog';
+import { getAllPillarInsights } from '../lib/insights';
+import { LIVE_PRICES, getLowestPriceByGpu } from '../lib/prices-data';
 import { BREAKEVEN_PAGES, COMPARE_PAGES, GPU_PAGES } from '../lib/seo-pages';
 
 const homeFaq = [
@@ -49,25 +51,110 @@ const jsonLd = [
 
 const featuredModels = BREAKEVEN_PAGES.slice(0, 6);
 const featuredDuels = COMPARE_PAGES.slice(0, 6);
+const allPillars = getAllPillarInsights();
+const featuredStudies = allPillars.slice(0, 3);
+
+const minH100 = getLowestPriceByGpu('h100-sxm');
+const minMi300x = getLowestPriceByGpu('mi300x');
+const frontierSample = calculateBreakEven(
+  {
+    selfHostedModelSlug: 'llama-3-3-70b',
+    apiModelId: 'openrouter-claude-sonnet-5-5',
+    dailyTokensM: 80,
+    utilizationPct: 60,
+    quantization: 'fp8',
+  },
+  LIVE_PRICES
+);
+const frontierBreakEvenM = frontierSample.bestDedicated?.breakEvenDailyTokensM ?? null;
 ---
 
 <BaseLayout
-  title="Cloud GPU vs. LLM API Break-Even (Live Pricing)"
+  title="LLM API vs Cloud GPU Cost & Break-Even Calculator (Live)"
   description="Calculate the exact daily token volume where renting H100, H200, B200, MI300X, L40S, or RTX 5090 GPUs across 6 clouds beats pay-per-token LLM API spend."
   canonicalPath="/"
   jsonLd={jsonLd}
   generatedAtUtc={LIVE_PRICES.generated_at_utc}
 >
-  <section class="hero-compact hero-minimal">
+  <section class="hero-compact hero-architectural">
     <div class="container">
-      <h1>Rent a GPU or pay per token?</h1>
-      <p class="hero-lead">Live break-even, priced every 4 hours.</p>
+      <div class="hero-row">
+        <div class="hero-copy">
+          <h1>Cloud GPU vs. LLM API Break-Even Calculator</h1>
+          <p class="hero-lead">
+            Compare {LIVE_PRICES.api_models.length}+ LLM APIs against dedicated &amp; serverless H100, H200, B200, MI300X &amp; RTX 5090 pods across 6 clouds — factoring GQA/MLA KV-cache VRAM, prompt caching, spiky utilization, and engineering ops overhead.
+          </p>
+        </div>
+        <div class="telemetry-strip mono" aria-label="Live market verification telemetry">
+          <a href="/prices" class="telemetry-item">
+            <span class="vendor-dot vendor-nv" aria-hidden="true"></span>
+            <span>
+              H100 <strong>{minH100 ? `$${minH100.toFixed(2)}/hr` : 'Live'}</strong>
+              {minMi300x ? ` · MI300X $${minMi300x.toFixed(2)}/hr` : ''}
+            </span>
+          </a>
+          <a href="/breakeven/claude-vs-self-host" class="telemetry-item">
+            <span>
+              70B FP8 vs Frontier:{' '}
+              <strong>{frontierBreakEvenM ? `${frontierBreakEvenM.toFixed(1)}M tok/d` : 'Live curve'}</strong>
+            </span>
+          </a>
+          <a href="/api/prices.json" class="telemetry-item">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span>
+              <strong>4h verified</strong> ({LIVE_PRICES.gpu_offers.length} GPU + {LIVE_PRICES.api_models.length} API)
+            </span>
+          </a>
+        </div>
+      </div>
     </div>
   </section>
 
   <section class="calc-section">
     <div class="container">
       <CalculatorApp client:load prices={LIVE_PRICES} campaign="home_main" />
+    </div>
+  </section>
+
+  <!-- Featured Illustrated Research Showcase (Koyfin × Stripe Press) -->
+  <section class="section-block home-studies-section" aria-labelledby="home-studies-title">
+    <div class="container">
+      <div class="dir-header" style="margin-bottom: 14px;">
+        <h2 id="home-studies-title" class="section-title">Latest Illustrated FinOps Studies</h2>
+        <a href="/insights" class="mono dir-meta-link">
+          Browse all {allPillars.length} illustrated studies &amp; weekly bulletins &rarr;
+        </a>
+      </div>
+      <div class="home-studies-grid">
+        {featuredStudies.map((a) => (
+          <article class="panel press-card press-card-illustrated">
+            <a href={`/insights/${a.slug}`} class="press-card-thumb-link" tabindex="-1" aria-hidden="true">
+              <img
+                src={`/og/articles/${a.slug}.png`}
+                width="1200"
+                height="630"
+                loading="lazy"
+                decoding="async"
+                alt={a.h1}
+                class="press-card-thumb"
+              />
+            </a>
+            <div class="press-card-body">
+              <div class="press-card-meta mono">
+                <span class="badge badge-neutral">{a.category}</span>
+                <span>{a.readingMinutes} min read</span>
+              </div>
+              <h3 class="press-card-title">
+                <a href={`/insights/${a.slug}`}>{a.h1}</a>
+              </h3>
+              <div class="press-card-foot mono">
+                <span class="press-card-metric">{a.heroMetric}</span>
+                <a href={`/insights/${a.slug}`} class="press-card-arrow">Read study &rarr;</a>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
     </div>
   </section>
 

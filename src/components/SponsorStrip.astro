@@ -3,28 +3,73 @@ const mailtoHref =
   "mailto:contact@intelliacore.fr?subject=GPU%20Break-Even%20Radar%20%E2%80%94%20Direct%20Sponsorship%20Inquiry&body=Hi%20Hamza%2C%0D%0A%0D%0AWe%20are%20interested%20in%20the%20exclusive%20monthly%20sponsorship%20slot%20(%24299%2Fmo)%20on%20gpubreakeven.dev.%0D%0A%0D%0ACompany%20%2F%20Cloud%3A%20%0D%0ATarget%20month%3A%20%0D%0AWebsite%20URL%3A%20";
 ---
 
-<section id="sponsor" class="sponsor-strip" aria-labelledby="sponsor-slot-title">
+<section id="sponsor" class="sponsor-strip" aria-labelledby="products-assets-title">
   <div class="container">
-    <div class="sponsor-card">
-      <div class="sponsor-copy">
-        <div class="sponsor-eyebrow mono">
-          DIRECT SPONSORSHIP · 1 EXCLUSIVE SLOT / MONTH · ZERO AD NETWORKS
+    <div class="dir-header" style="margin-bottom: 12px;">
+      <h2 id="products-assets-title" class="section-title">FinOps Tools, Open Data Feeds &amp; Direct Sponsorship</h2>
+      <span class="mono" style="font-size: 0.72rem; color: var(--text-muted);">0 PII &middot; Formula-neutral rankings</span>
+    </div>
+
+    <div class="products-strip-grid">
+      <!-- 1. Executive FinOps TCO Brief & SkyPilot/vLLM Export -->
+      <article class="panel product-asset-card">
+        <div>
+          <div class="product-asset-eyebrow mono">FREE INSTANT GENERATOR</div>
+          <h3 class="product-asset-title">Executive FinOps TCO Brief &amp; SkyPilot/vLLM Export</h3>
+          <p class="product-asset-desc">
+            Generate a CFO-ready Markdown/PDF break-even brief with 4-scenario stress testing, plus copy-pasteable CUDA/ROCm Docker Compose and SkyPilot YAML manifests inside the calculator.
+          </p>
         </div>
-        <h2 id="sponsor-slot-title" class="sponsor-title">
-          Put your GPU cloud or LLM API in front of ML infra buyers
-        </h2>
-        <p class="sponsor-desc">
-          Rankings stay 100% formula-driven and never influenced by sponsors. Reserve the single monthly featured benchmark slot across the break-even calculator, live price index, and weekly index bulletin — flat $299/mo via direct Stripe link or EU invoice.
-        </p>
-      </div>
-      <div class="sponsor-actions">
-        <a href={mailtoHref} class="sponsor-cta">
-          Reserve next month ($299/mo)&nbsp;&rarr;
-        </a>
-        <div class="sponsor-note mono">
-          Direct Stripe link or EU invoice (Art. 293 B) · Editorial neutrality preserved
+        <div class="product-asset-foot">
+          <a href="/#calc-controls" class="btn btn-sm btn-primary">
+            Open Brief &amp; YAML Generator&nbsp;&rarr;
+          </a>
+          <span class="mono product-asset-note">Free &middot; Zero signup</span>
         </div>
-      </div>
+      </article>
+
+      <!-- 2. Open CORS JSON Price Feed & Embeddable SVG Charts -->
+      <article class="panel product-asset-card">
+        <div>
+          <div class="product-asset-eyebrow mono">CC-BY 4.0 OPEN TELEMETRY</div>
+          <h3 class="product-asset-title">Open CORS JSON Price Feed &amp; Embeddable Charts</h3>
+          <p class="product-asset-desc">
+            Query our unauthenticated 4-hourly GPU &amp; LLM API JSON snapshot (<code class="mono">/api/prices.json</code>) or embed illustrated benchmark charts directly in engineering RFCs and blogs.
+          </p>
+        </div>
+        <div class="product-asset-foot">
+          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <a href="/api/prices.json" class="btn btn-sm">
+              /api/prices.json&nbsp;&rarr;
+            </a>
+            <a href="/insights" class="btn btn-sm">
+              Embed Charts&nbsp;&rarr;
+            </a>
+          </div>
+          <span class="mono product-asset-note">CC-BY 4.0 with attribution</span>
+        </div>
+      </article>
+
+      <!-- 3. Exclusive Monthly Benchmark Slot ($299/mo) -->
+      <article class="panel product-asset-card product-asset-sponsor" aria-labelledby="sponsor-slot-title">
+        <div>
+          <div class="sponsor-eyebrow mono">
+            1 EXCLUSIVE SLOT / MONTH &middot; ZERO AD NETWORKS
+          </div>
+          <h3 id="sponsor-slot-title" class="product-asset-title">
+            Exclusive Monthly Benchmark Slot ($299/mo)
+          </h3>
+          <p class="product-asset-desc">
+            Put your GPU cloud or LLM API in front of ML infra buyers across the break-even calculator, live price index, and weekly bulletin. Rankings remain 100% formula-driven.
+          </p>
+        </div>
+        <div class="product-asset-foot">
+          <a href={mailtoHref} class="sponsor-cta">
+            Reserve next month ($299/mo)&nbsp;&rarr;
+          </a>
+          <span class="mono product-asset-note">Direct Stripe link or EU invoice (Art. 293 B)</span>
+        </div>
+      </article>
     </div>
   </div>
 </section>

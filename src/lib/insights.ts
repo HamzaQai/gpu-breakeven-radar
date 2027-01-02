@@ -1,8 +1,12 @@
 import rawWeeklyBulletins from '../../data/history/weekly_bulletins.json';
+import rawUnlockedInsights from '../../data/unlocked_insights.json';
 import { buildGoRedirectRel, getProviderFactualNote, isProviderAffiliateActive } from './affiliates';
 import {
   HOURS_PER_MONTH,
   calculateBreakEven,
+  computeEffectiveVramForGpu,
+  computeMinGpusForVram,
+  computeReplicaThroughput,
   computeVramBreakdown,
   computeVramGpuMatrix,
 } from './calculator';
@@ -345,6 +349,873 @@ export function computeServerlessDutyBracket(
   };
 }
 
+function fitInsightSeoDescription(primary: string, fallback: string): string {
+  if (primary.length >= 145 && primary.length <= 158) return primary;
+  if (fallback.length >= 145 && fallback.length <= 158) return fallback;
+  if (primary.length > 158) {
+    const cut = primary.slice(0, 155).replace(/\s+\S*$/, '').replace(/[,;:\s-]+$/, '');
+    return `${cut}.`;
+  }
+  const padded = `${primary} Synced every 4 hours across 6 verified clouds.`;
+  if (padded.length <= 158) return padded;
+  const cut = padded.slice(0, 155).replace(/\s+\S*$/, '').replace(/[,;:\s-]+$/, '');
+  return `${cut}.`;
+}
+
+/**
+ * 9. Qwen 2.5/3 72B & 32B vLLM Self-Hosting GPU Cost vs. OpenRouter & Together APIs
+ */
+function buildQwenSelfHostingArticle(prices: PricesPayload, liveDate: string): InsightArticle {
+  const q32Int4 = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'qwen-3-32b',
+      apiModelId: 'openrouter-qwen-3-32b',
+      dailyTokensM: 28,
+      utilizationPct: 80,
+      quantization: 'int4',
+      avgContextTokens: 4096,
+      peakConcurrency: 8,
+    },
+    prices
+  );
+  const q32Fp8 = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'qwen-3-32b',
+      apiModelId: 'openrouter-qwen-3-32b',
+      dailyTokensM: 28,
+      utilizationPct: 80,
+      quantization: 'fp8',
+      avgContextTokens: 4096,
+      peakConcurrency: 8,
+    },
+    prices
+  );
+  const q72Fp8Tg = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'qwen-2-5-72b',
+      apiModelId: 'together-qwen-2-5-72b',
+      dailyTokensM: 60,
+      utilizationPct: 80,
+      quantization: 'fp8',
+      avgContextTokens: 4096,
+      peakConcurrency: 12,
+    },
+    prices
+  );
+  const q72Int4Tg = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'qwen-2-5-72b',
+      apiModelId: 'together-qwen-2-5-72b',
+      dailyTokensM: 38,
+      utilizationPct: 80,
+      quantization: 'int4',
+      avgContextTokens: 4096,
+      peakConcurrency: 12,
+    },
+    prices
+  );
+  const q72Fp8Or = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'qwen-2-5-72b',
+      apiModelId: 'openrouter-qwen-2-5-72b',
+      dailyTokensM: 60,
+      utilizationPct: 80,
+      quantization: 'fp8',
+      avgContextTokens: 4096,
+      peakConcurrency: 12,
+    },
+    prices
+  );
+
+  const pickGpuEval = (evals: typeof q72Fp8Tg.evaluations, slug: GpuSlug) =>
+    evals.find((e) => e.offer.gpu_slug === slug && e.offer.billing_mode === 'dedicated_hourly') ?? null;
+
+  const rtx5090_32Int4 = pickGpuEval(q32Int4.evaluations, 'rtx-5090') ?? q32Int4.bestDedicated;
+  const l40s_32Fp8 = pickGpuEval(q32Fp8.evaluations, 'l40s') ?? q32Fp8.bestDedicated;
+  const a100_72Int4 = pickGpuEval(q72Int4Tg.evaluations, 'a100-80gb') ?? q72Int4Tg.bestDedicated;
+  const h100_72Fp8 = pickGpuEval(q72Fp8Tg.evaluations, 'h100-sxm');
+  const mi_72Fp8 = pickGpuEval(q72Fp8Tg.evaluations, 'mi300x') ?? q72Fp8Tg.bestDedicated;
+
+  const q32Int4Mo = rtx5090_32Int4 ? fmtUsd(rtx5090_32Int4.monthlyCost) : 'N/A';
+  const l40s32Mo = l40s_32Fp8 ? fmtUsd(l40s_32Fp8.monthlyCost) : 'N/A';
+  const q72Fp8Ded = mi_72Fp8 ?? h100_72Fp8 ?? q72Fp8Tg.bestDedicated;
+  const q72Fp8Mo = q72Fp8Ded ? fmtUsd(q72Fp8Ded.monthlyCost) : 'N/A';
+  const q72Fp8Cluster = q72Fp8Ded ? `${q72Fp8Ded.totalGpus}x ${q72Fp8Ded.gpuSpec.shortName}` : 'dedicated pod';
+  const q72Fp8Be = q72Fp8Ded?.breakEvenDailyTokensM ? fmtTokensM(q72Fp8Ded.breakEvenDailyTokensM) : '48M';
+  const q72Int4Be = a100_72Int4?.breakEvenDailyTokensM ? fmtTokensM(a100_72Int4.breakEvenDailyTokensM) : '24M';
+
+  const seoTitle =
+    rtx5090_32Int4
+      ? `Qwen 72B & 32B vLLM Self-Hosting: ${q32Int4Mo}/mo vs API Rates`
+      : 'Qwen 72B & 32B vLLM Self-Hosting Cost vs Hosted Token APIs';
+
+  const seoDescription = fitInsightSeoDescription(
+    `Qwen 72B & 32B vLLM self-hosting (${liveDate}): 32B INT4 runs at ${q32Int4Mo}/mo on 1x RTX 5090; 72B FP8 (${Math.round(q72Fp8Tg.vram.totalRequiredGb)} GB VRAM) beats Together API above ${q72Fp8Be} tok/day.`,
+    `Live Qwen 2.5 72B & Qwen 3 32B vLLM self-hosting cost (${liveDate}): L40S, RTX 5090, A100, H100 & MI300X monthly pods vs OpenRouter & Together API rates.`
+  );
+
+  const midOffer =
+    lowestOfferForProviderGpu(prices, 'runpod', 'l40s', 'dedicated_hourly') ??
+    cheapestAffiliateOfferForGpu(prices, 'l40s', 'dedicated_hourly');
+  const endOffer =
+    lowestOfferForProviderGpu(prices, 'runpod', 'mi300x', 'dedicated_hourly') ??
+    cheapestAffiliateOfferForGpu(prices, 'h100-sxm', 'dedicated_hourly');
+
+  const tg72Pair = fmtApiPair(prices, 'together-qwen-2-5-72b');
+  const or72Pair = fmtApiPair(prices, 'openrouter-qwen-2-5-72b');
+  const or32Pair = fmtApiPair(prices, 'openrouter-qwen-3-32b');
+
+  return {
+    slug: 'qwen-72b-32b-vllm-self-hosting-gpu-cost',
+    kind: 'pillar',
+    category: 'Break-Even Math',
+    seoTitle,
+    seoDescription,
+    h1: 'Qwen 2.5 72B & Qwen 3 32B vLLM Self-Hosting Cost: L40S, RTX 5090, A100, H100 & MI300X vs. APIs',
+    subtitle: 'Exact FP8 and AWQ INT4 memory footprints, YaRN context scaling, and single-card GPU economics benchmarked against OpenRouter and Together token schedules.',
+    heroMetric: `32B: ${q32Int4Mo}/mo · 72B BE: ${q72Fp8Be}/d`,
+    readingMinutes: 6,
+    datePublished: '2026-12-26',
+    dateModified: liveDate,
+    keyVerdict: `Serving Qwen 3 32B INT4 in vLLM requires ${q32Int4.vram.totalRequiredGb} GB VRAM, fitting a single RTX 5090 (${q32Int4Mo}/mo) or L40S 48GB in native FP8 (${q32Fp8.vram.totalRequiredGb} GB). Qwen 2.5 72B FP8 needs ${q72Fp8Tg.vram.totalRequiredGb} GB (${q72Fp8Mo}/mo on ${q72Fp8Cluster}), breaking even against Together 72B API above ${q72Fp8Be} tokens/day while INT4 lowers crossover to ${q72Int4Be}/day.`,
+    primaryTable: {
+      caption: `Qwen 32B & 72B vLLM Pod TCO Across 5 Accelerator Tiers (${liveDate} UTC, 80% Duty)`,
+      headers: ['Qwen Tier & Precision', 'Serving VRAM', 'Target Hardware', 'Dedicated /mo', 'API Benchmark /mo', 'Break-Even'],
+      numericCols: [1, 3, 4, 5],
+      rows: [
+        [
+          'Qwen 3 32B (INT4 AWQ)',
+          `${q32Int4.vram.totalRequiredGb} GB`,
+          rtx5090_32Int4 ? `${rtx5090_32Int4.totalGpus}x ${rtx5090_32Int4.gpuSpec.shortName} (${rtx5090_32Int4.offer.provider_name})` : '1x RTX 5090',
+          q32Int4Mo !== 'N/A' ? `${q32Int4Mo}/mo` : 'No verified offer',
+          `${fmtUsd(q32Int4.apiMonthlyCost)}/mo`,
+          rtx5090_32Int4?.breakEvenDailyTokensM ? `${fmtTokensM(rtx5090_32Int4.breakEvenDailyTokensM)}/d` : 'VPC / LoRA play',
+        ],
+        [
+          'Qwen 3 32B (Native FP8)',
+          `${q32Fp8.vram.totalRequiredGb} GB`,
+          l40s_32Fp8 ? `${l40s_32Fp8.totalGpus}x ${l40s_32Fp8.gpuSpec.shortName} (${l40s_32Fp8.offer.provider_name})` : '1x L40S 48GB',
+          l40s32Mo !== 'N/A' ? `${l40s32Mo}/mo` : 'No verified offer',
+          `${fmtUsd(q32Fp8.apiMonthlyCost)}/mo`,
+          l40s_32Fp8?.breakEvenDailyTokensM ? `${fmtTokensM(l40s_32Fp8.breakEvenDailyTokensM)}/d` : 'VPC / SLA play',
+        ],
+        [
+          'Qwen 2.5 72B (INT4 Marlin)',
+          `${q72Int4Tg.vram.totalRequiredGb} GB`,
+          a100_72Int4 ? `${a100_72Int4.totalGpus}x ${a100_72Int4.gpuSpec.shortName} (${a100_72Int4.offer.provider_name})` : '1x A100 80GB',
+          a100_72Int4 ? `${fmtUsd(a100_72Int4.monthlyCost)}/mo` : 'No verified offer',
+          `${fmtUsd(q72Int4Tg.apiMonthlyCost)}/mo`,
+          a100_72Int4?.breakEvenDailyTokensM ? `${fmtTokensM(a100_72Int4.breakEvenDailyTokensM)}/d` : 'API wins',
+        ],
+        [
+          'Qwen 2.5 72B (FP8 Single-Die)',
+          `${q72Fp8Tg.vram.totalRequiredGb} GB`,
+          mi_72Fp8 ? `${mi_72Fp8.totalGpus}x ${mi_72Fp8.gpuSpec.shortName} (${mi_72Fp8.offer.provider_name})` : '1x H200 / MI300X',
+          mi_72Fp8 ? `${fmtUsd(mi_72Fp8.monthlyCost)}/mo` : 'No verified offer',
+          `${fmtUsd(q72Fp8Tg.apiMonthlyCost)}/mo`,
+          mi_72Fp8?.breakEvenDailyTokensM ? `${fmtTokensM(mi_72Fp8.breakEvenDailyTokensM)}/d` : 'API wins',
+        ],
+        [
+          'Qwen 2.5 72B (FP8 Hopper TP2)',
+          `${q72Fp8Tg.vram.totalRequiredGb} GB`,
+          h100_72Fp8 ? `${h100_72Fp8.totalGpus}x ${h100_72Fp8.gpuSpec.shortName} (${h100_72Fp8.offer.provider_name})` : '2x H100 SXM',
+          h100_72Fp8 ? `${fmtUsd(h100_72Fp8.monthlyCost)}/mo` : 'No verified offer',
+          `${fmtUsd(q72Fp8Tg.apiMonthlyCost)}/mo`,
+          h100_72Fp8?.breakEvenDailyTokensM ? `${fmtTokensM(h100_72Fp8.breakEvenDailyTokensM)}/d` : 'API wins',
+        ],
+      ],
+      footnote: '32B modeled at 28M tok/d (4k ctx, 8 conc) vs OpenRouter Qwen 32B; 72B modeled at 38M–60M tok/d (4k ctx, 12 conc) vs Together Qwen 72B. Includes $12/mo NVMe weights volume.',
+    },
+    midCallout: {
+      eyebrow: 'Apache 2.0 Single-GPU Sweet Spot',
+      headline: `Qwen 3 32B fits 1x RTX 5090 (${q32Int4Mo}/mo INT4) or 1x L40S (${l40s32Mo}/mo FP8)`,
+      metric: `${q32Int4.vram.totalRequiredGb}–${q32Fp8.vram.totalRequiredGb} GB`,
+      detail: 'Eliminate multi-GPU NVLink communication and run commercial JSON tool-calling pipelines inside a single PCIe slot.',
+      calcLabel: 'Open Qwen 3 32B Calculator',
+      calcHref: '/breakeven/qwen-3-32b',
+      ...buildOfferPartnerProps(midOffer, 'insight_qwen_mid', { prefix: 'Deploy L40S:' }),
+    },
+    sections: [
+      {
+        id: 'qwen-gqa-and-yarn-vram',
+        heading: '64-Layer vs. 80-Layer GQA: Why Qwen 32B & 72B Hit Different Hardware Cliffs',
+        paragraphs: [
+          `Alibaba’s Qwen 3 32B (32.8B parameters, 64 transformer layers, 8 KV heads) generates 128 KB/token of FP8 KV-cache, landing at ${q32Fp8.vram.totalRequiredGb} GB in native FP8 and ${q32Int4.vram.totalRequiredGb} GB in AWQ INT4 under 8-way 4k concurrency. That boundary lets 32B FP8 clear a single 48 GB L40S (43.2 GB usable at 0.90 cap) while 32B INT4 fits inside a single 32 GB RTX 5090 (28.8 GB usable).`,
+          `Stepping up to Qwen 2.5 72B (72.7B parameters, 80 layers, 160 KB/token FP8 KV) pushes FP8 serving memory to ${q72Fp8Tg.vram.totalRequiredGb} GB—spilling past an 80 GB H100 or A100 ceiling. Engineers must either quantize to 4-bit AWQ Marlin (${q72Int4Tg.vram.totalRequiredGb} GB on 1x A100 80GB or 1x H100 PCIe) or deploy on 1x MI300X (192 GB) / 1x H200 (141 GB) to preserve unclipped FP8 weights without 2-GPU tensor splitting.`,
+        ],
+        bullets: [
+          `YaRN 131k long-context caution: enabling rope_scaling beyond 32,768 tokens multiplies active GQA KV allocations 4x, requiring 141 GB–192 GB HBM cards even on 32B checkpoints.`,
+          `Multilingual BPE efficiency: Qwen’s 151k-token vocabulary compresses CJK, European text, and structured JSON schemas roughly 12%–18% tighter than legacy 32k tokenizers.`,
+        ],
+      },
+      {
+        id: 'aggregator-vs-enterprise-api-spread',
+        heading: 'Wholesale OpenRouter Pools vs. Enterprise Together Endpoints',
+        paragraphs: [
+          `Token pricing for open-weight Qwen checkpoints bifurcates sharply by SLA tier. Dedicated enterprise endpoints like Together AI (${tg72Pair} on Qwen 72B) guarantee consistent throughput and zero prompt training, giving dedicated self-hosted pods a clear crossover at ${q72Fp8Be} tokens/day in FP8 and ${q72Int4Be} tokens/day in INT4.`,
+          `By contrast, multi-provider routing pools on OpenRouter (${or32Pair} on Qwen 32B; ${or72Pair} on Qwen 72B, ${fmtUsd(q72Fp8Or.apiMonthlyCost)}/mo at 60M/day) subsidize excess idle GPU supply below retail pod rates. Against ultra-cheap wholesale routers, self-hosting Qwen is justified primarily by HIPAA/SOC-2 VPC isolation, deterministic p99 TTFT, or custom domain LoRA adapters rather than raw token arbitrage.`,
+        ],
+      },
+    ],
+    endCallout: {
+      eyebrow: 'Benchmark 72B Multilingual & Coding',
+      headline: `Test Qwen 2.5 72B break-even (${q72Fp8Be}/d FP8 · ${q72Int4Be}/d INT4) on your traffic`,
+      metric: `${q72Fp8Mo}/mo FP8 pod`,
+      detail: 'Compare 1x MI300X, 1x A100 INT4, and 2x H100 SXM against Together, Fireworks, and OpenRouter.',
+      calcLabel: 'Open Qwen 2.5 72B Calculator',
+      calcHref: '/breakeven/qwen-2-5-72b',
+      ...buildOfferPartnerProps(endOffer, 'insight_qwen_end', { prefix: 'Test 1h pod:' }),
+    },
+    faq: [
+      {
+        q: 'Can Qwen 3 32B run on a single 24GB RTX 4090 in production vLLM?',
+        a: `Only at minimal context and 1–2 concurrent users. At 4k context and 8 concurrent streams, Qwen 3 32B INT4 requires ${q32Int4.vram.totalRequiredGb} GB—exceeding RTX 4090’s 21.6 GB usable ceiling (24 GB × 0.90) but fitting cleanly on 1x 32GB RTX 5090 (28.8 GB usable).`,
+      },
+      {
+        q: 'Which single GPU runs Qwen 2.5 72B without INT4 quantization loss?',
+        a: `Qwen 2.5 72B FP8 requires ${q72Fp8Tg.vram.totalRequiredGb} GB at 4k context and 12 concurrent streams, fitting on a single AMD MI300X (192 GB) or NVIDIA H200 SXM (141 GB) while avoiding 2x H100 tensor-parallel overhead.`,
+      },
+      {
+        q: 'Are Qwen 3 32B and Qwen 2.5 72B free for commercial self-hosting?',
+        a: 'Qwen 3 32B ships under permissive Apache 2.0 licensing with zero commercial revenue caps; Qwen 2.5 72B uses the Qwen License (free commercial deployment below 100 million monthly active users).',
+      },
+    ],
+    relatedTools: [
+      { label: 'Qwen 2.5 72B Break-Even', href: '/breakeven/qwen-2-5-72b', meta: `FP8 BE ${q72Fp8Be}/d vs Together` },
+      { label: 'Qwen 3 32B Break-Even', href: '/breakeven/qwen-3-32b', meta: `1x RTX 5090 ${q32Int4Mo}/mo` },
+      { label: 'Qwen 3 235B MoE Calculator', href: '/breakeven/qwen-3-235b', meta: '235B-A22B sparse MoE sizing' },
+    ],
+    relatedTags: ['breakeven:qwen-2-5-72b', 'breakeven:qwen-3-32b', 'breakeven:qwen-3-235b', 'gpu:l40s', 'gpu:rtx-5090', 'gpu:a100-80gb'],
+    llmsOneLiner: `Qwen 3 32B INT4 (${q32Int4.vram.totalRequiredGb} GB) runs on 1x RTX 5090 at ${q32Int4Mo}/mo; Qwen 2.5 72B FP8 (${q72Fp8Tg.vram.totalRequiredGb} GB) breaks even vs Together API at ${q72Fp8Be} tok/day.`,
+  };
+}
+
+/**
+ * 10. RTX 5090 vs. RTX 4090 vs. L40S LLM Inference TCO & GDDR7 Bandwidth Benchmark
+ */
+function buildRtx5090Vs4090VsL40sArticle(prices: PricesPayload, liveDate: string): InsightArticle {
+  const o5090 = lowestOfferForGpu(prices, 'rtx-5090', 'dedicated_hourly');
+  const o4090 = lowestOfferForGpu(prices, 'rtx-4090', 'dedicated_hourly');
+  const oL40s = lowestOfferForGpu(prices, 'l40s', 'dedicated_hourly');
+  const oA100 = lowestOfferForGpu(prices, 'a100-80gb', 'dedicated_hourly');
+
+  const q32 = getSelfHostedModel('qwen-3-32b');
+  const l70 = getSelfHostedModel('llama-3-3-70b');
+
+  const skus: GpuSlug[] = ['rtx-5090', 'rtx-4090', 'l40s', 'a100-80gb'];
+  const rows = skus.map((slug) => {
+    const spec = GPU_SPECS[slug];
+    const offer = lowestOfferForGpu(prices, slug, 'dedicated_hourly');
+    const rate = offer?.price_per_hour ?? null;
+    const gbsPerUsd = rate && rate > 0 ? `${Math.round((spec.memBandwidthTBs * 1000) / rate).toLocaleString('en-US')} GB/s` : '—';
+    const podMo = rate && rate > 0 ? `${fmtUsd(rate * HOURS_PER_MONTH + 12)}/mo` : 'No verified offer';
+
+    const eff32Int4 = computeEffectiveVramForGpu(q32, spec, 'int4', 4096, 8);
+    const tp32Int4 = computeMinGpusForVram(eff32Int4.vram.totalRequiredGb, spec.vramGb, 1);
+    const perf32Int4 = computeReplicaThroughput(q32, spec, 'int4', tp32Int4, 8, 4096);
+
+    const eff70Int4 = computeEffectiveVramForGpu(l70, spec, 'int4', 4096, 8);
+    const tp70Int4 = computeMinGpusForVram(eff70Int4.vram.totalRequiredGb, spec.vramGb, 1);
+    const blocked70 = spec.maxTpPerNode < 8 && tp70Int4 > spec.maxTpPerNode;
+
+    return [
+      spec.shortName.includes('GB') ? spec.shortName : `${spec.shortName} (${spec.vramGb}GB)`,
+      rate !== null ? `${fmtRate(rate, rate < 1 ? 3 : 2)}/hr` : 'No verified offer',
+      `${spec.memBandwidthTBs} TB/s`,
+      gbsPerUsd,
+      `${tp32Int4}x (${perf32Int4.outputTokSec} tok/s)`,
+      blocked70 ? 'Blocked (>2x PCIe)' : `${tp70Int4}x GPU fit`,
+      podMo,
+    ];
+  });
+
+  const r5090Short = o5090 ? `$${o5090.price_per_hour.toFixed(2)}/h` : 'Sub-$1';
+  const r4090Short = o4090 ? `$${o4090.price_per_hour.toFixed(2)}/h` : '24GB';
+  const l40sShort = oL40s ? `$${oL40s.price_per_hour.toFixed(2)}/h` : '48GB';
+
+  const r5090Full = o5090 ? `$${o5090.price_per_hour.toFixed(3)}/hr` : 'No verified offer';
+  const r4090Full = o4090 ? `$${o4090.price_per_hour.toFixed(3)}/hr` : 'No verified offer';
+  const l40sFull = oL40s ? `$${oL40s.price_per_hour.toFixed(2)}/hr` : 'No verified offer';
+
+  const gbs5090 = o5090 ? Math.round((GPU_SPECS['rtx-5090'].memBandwidthTBs * 1000) / o5090.price_per_hour).toLocaleString('en-US') : '3,400+';
+  const gbsL40s = oL40s ? Math.round((GPU_SPECS.l40s.memBandwidthTBs * 1000) / oL40s.price_per_hour).toLocaleString('en-US') : '1,090';
+  const mo5090 = o5090 ? fmtUsd(o5090.price_per_hour * HOURS_PER_MONTH + 12) : 'N/A';
+  const mo4090 = o4090 ? fmtUsd(o4090.price_per_hour * HOURS_PER_MONTH + 12) : 'N/A';
+  const moL40s = oL40s ? fmtUsd(oL40s.price_per_hour * HOURS_PER_MONTH + 12) : 'N/A';
+
+  const seoTitle = `RTX 5090 vs RTX 4090 vs L40S: ${r5090Short} LLM Inference TCO`;
+  const seoDescription = fitInsightSeoDescription(
+    `RTX 5090 (32GB, ${r5090Short}) vs RTX 4090 (24GB, ${r4090Short}) vs L40S (48GB ECC, ${l40sShort}) TCO (${liveDate}): GDDR7 GB/s per dollar, 32B/70B limits & vLLM tok/s.`,
+    `Compare RTX 5090 (32GB GDDR7), RTX 4090 (24GB) & L40S (48GB ECC) cloud hourly floors (${liveDate}), GB/s-per-dollar decode speed, and 32B/70B limits.`
+  );
+
+  const midOffer =
+    cheapestAffiliateOfferForGpu(prices, 'rtx-5090', 'dedicated_hourly') ??
+    lowestOfferForProviderGpu(prices, 'runpod', 'l40s', 'dedicated_hourly');
+  const endOffer =
+    lowestOfferForProviderGpu(prices, 'runpod', 'l40s', 'dedicated_hourly') ??
+    cheapestAffiliateOfferForGpu(prices, 'a100-80gb', 'dedicated_hourly');
+
+  return {
+    slug: 'rtx-5090-vs-rtx-4090-vs-l40s-llm-inference-tco',
+    kind: 'pillar',
+    category: 'Hardware & VRAM',
+    seoTitle,
+    seoDescription,
+    h1: 'RTX 5090 vs. RTX 4090 vs. L40S for LLM Inference: Hourly Cloud Floors, GDDR7 Bandwidth & 32B/70B Limits',
+    subtitle: 'Benchmarking Blackwell 32GB GDDR7 consumer pods against Ada 24GB GDDR6X and 48GB ECC datacenter cards on real GB/s-per-dollar decode physics.',
+    heroMetric: `5090: ${gbs5090} GB/s/$ · L40S: 48GB ECC`,
+    readingMinutes: 6,
+    datePublished: '2026-12-26',
+    dateModified: liveDate,
+    keyVerdict: `At ${liveDate} cloud floors, RTX 5090 (${r5090Full}, 32GB GDDR7, 1.79 TB/s) delivers ${gbs5090} GB/s per hourly dollar—outpacing RTX 4090 (${r4090Full}, 24GB) and datacenter L40S (${l40sFull}, 48GB ECC). RTX 5090 wins single-card 32B INT4 (${mo5090}/mo), whereas L40S wins 32B native FP8 (${moL40s}/mo) with SOC-2 ECC memory.`,
+    primaryTable: {
+      caption: `Sub-$1.10/hr Cloud GPU Hardware & Decode Efficiency Matrix (${liveDate} UTC)`,
+      headers: ['GPU Accelerator', 'Floor $/hr', 'Mem Bus BW', 'BW per $/hr', '32B INT4 (8 conc)', '70B INT4 Fit', '1-GPU Pod /mo'],
+      numericCols: [1, 2, 3, 4, 6],
+      rows,
+      footnote: 'BW per $/hr divides peak memory bandwidth (GB/s) by lowest verified dedicated hourly floor. 1-GPU Pod /mo includes 730.5h compute + $12/mo NVMe weights storage.',
+    },
+    midCallout: {
+      eyebrow: 'GDDR7 Bandwidth Arbitrage',
+      headline: `RTX 5090 packs 2.07x L40S memory bandwidth (1.79 vs. 0.86 TB/s) at ${r5090Full}`,
+      metric: `${gbs5090} vs ${gbsL40s} GB/s/$`,
+      detail: `Autoregressive LLM token generation is memory-bandwidth bound: 512-bit GDDR7 makes 1x RTX 5090 (${mo5090}/mo) the fastest sub-$400/mo 32B INT4 worker available.`,
+      calcLabel: 'Compare RTX 5090 vs L40S',
+      calcHref: '/compare/rtx-5090-vs-l40s',
+      ...buildOfferPartnerProps(midOffer, 'insight_5090_mid', { prefix: 'Browse hosts:' }),
+    },
+    sections: [
+      {
+        id: 'gddr7-bandwidth-per-dollar',
+        heading: '512-Bit GDDR7 vs. Datacenter GDDR6: Why RTX 5090 Dominates Token Velocity',
+        paragraphs: [
+          `NVIDIA’s Blackwell GB202 die pairs 32 GB of GDDR7 across a 512-bit interface to reach 1,792 GB/s—nearly doubling RTX 4090’s 1,008 GB/s (384-bit GDDR6X) and more than doubling L40S’s 864 GB/s (GDDR6 with ECC parity). Because batch-8 decode streams every quantized weight matrix across the memory bus on each generated token, raw GB/s directly governs tokens per second.`,
+          `Dividing bandwidth by verified ${liveDate} rental floors yields ${gbs5090} GB/s per hourly dollar on RTX 5090 versus ${gbsL40s} GB/s per dollar on L40S. Crucially, stepping from 24 GB (21.6 GB usable) on RTX 4090 to 32 GB (28.8 GB usable) on RTX 5090 eliminates 2-card PCIe splitting on 32B AWQ checkpoints, saving PCIe all-reduce latency while keeping 1-pod burn at ${mo5090}/mo (vs. ${mo4090}/mo per 24GB 4090 card).`,
+        ],
+      },
+      {
+        id: 'ecc-pcie-and-70b-ceilings',
+        heading: 'Where Consumer Cards Hit the Wall: 48GB ECC, Thermal Density & 70B Limits',
+        paragraphs: [
+          `Workstation GPUs carry structural constraints that FinOps architects must respect. Neither RTX 4090 nor RTX 5090 exposes NVLink bridges; cross-card tensor parallelism runs strictly over PCIe Gen4/Gen5 host lanes, which stalls past 2 GPUs. That blocks 2x RTX 4090 (43.2 GB usable) from hosting 70B INT4 (~53.9 GB required), whereas 2x RTX 5090 (57.6 GB usable) barely clears 70B INT4 on verified single-host 2-GPU rigs (${oA100 ? `or 1x A100 80GB at $${oA100.price_per_hour.toFixed(2)}/hr avoids PCIe splits entirely` : 'while 1x 80GB datacenter cards avoid PCIe splits'}).`,
+          `Enterprise B2B workloads still justify L40S (${l40sFull}, ${moL40s}/mo) whenever two conditions hold: serving unquantized 32B FP8 weights (~41.9 GB with 4k KV-cache, exceeding 32 GB GDDR7) or operating under SOC-2 datacenter SLAs requiring passive rack cooling, dual-PSU redundancy, and hardware ECC memory protection.`,
+        ],
+      },
+    ],
+    endCallout: {
+      eyebrow: 'Side-by-Side Hardware Duels',
+      headline: 'Test RTX 5090 vs. RTX 4090 vs. L40S on your exact model & concurrency',
+      metric: `${r5090Full} · ${r4090Full} · ${l40sFull}`,
+      detail: 'Our eligibility guard automatically flags PCIe TP ceilings and ranks verified single-card and 2x-GPU hosts.',
+      calcLabel: 'Compare RTX 5090 vs RTX 4090',
+      calcHref: '/compare/rtx-5090-vs-rtx-4090',
+      ...buildOfferPartnerProps(endOffer, 'insight_5090_end', { prefix: 'Launch L40S:' }),
+    },
+    faq: [
+      {
+        q: 'Why is RTX 5090 faster than datacenter L40S on 32B INT4 LLM inference?',
+        a: 'RTX 5090 features 1.792 TB/s of 512-bit GDDR7 memory bandwidth compared with 0.864 TB/s of GDDR6 on L40S—delivering roughly 2x higher memory-bound decode throughput whenever weights and KV-cache fit within 28.8 GB usable VRAM.',
+      },
+      {
+        q: 'Can 2x RTX 4090 run Llama 3.3 70B or Qwen 2.5 72B in INT4?',
+        a: 'No for production concurrency. Two 24 GB RTX 4090s provide 43.2 GB usable VRAM at 0.90 utilization, whereas 70B–72B INT4 plus 4k KV-cache and CUDA graphs require ~53–55 GB. Use 1x A100 80GB, 2x RTX 5090 (57.6 GB usable), or 1x MI300X.',
+      },
+      {
+        q: 'When is L40S 48GB worth the hourly premium over RTX 5090 32GB?',
+        a: `Pick L40S (${l40sFull}) when serving 32B models in native FP8 (~42 GB VRAM) on a single card or when production compliance requires tier-3/4 datacenter SLAs and ECC memory.`,
+      },
+    ],
+    relatedTools: [
+      { label: 'RTX 5090 vs. L40S Duel', href: '/compare/rtx-5090-vs-l40s', meta: '32GB GDDR7 vs 48GB ECC' },
+      { label: 'RTX 5090 vs. RTX 4090 Duel', href: '/compare/rtx-5090-vs-rtx-4090', meta: `${r5090Short} vs ${r4090Short} live` },
+      { label: 'NVIDIA RTX 5090 Pricing', href: '/gpu/rtx-5090', meta: `${r5090Full} verified floor` },
+    ],
+    relatedTags: ['gpu:rtx-5090', 'gpu:rtx-4090', 'gpu:l40s', 'compare:rtx-5090-vs-l40s', 'compare:rtx-5090-vs-rtx-4090', 'breakeven:qwen-3-32b'],
+    llmsOneLiner: `Sub-$1 GPU inference TCO (${liveDate}): RTX 5090 (${r5090Full}, ${gbs5090} GB/s/$) leads 32B INT4 (${mo5090}/mo); L40S (${l40sFull}, 48GB ECC) leads single-card 32B FP8 (${moL40s}/mo).`,
+  };
+}
+
+/**
+ * Queued Evergreen Topic Builders (unlocked at most 1/week via data/editorial_queue.json -> data/unlocked_insights.json)
+ */
+function buildBatchOcrDocumentAiArticle(prices: PricesPayload, liveDate: string): InsightArticle {
+  const ocr32 = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'qwen-3-32b',
+      apiModelId: 'openrouter-gpt-4o',
+      dailyTokensM: 180,
+      inputRatio: 0.86,
+      cacheHitRate: 0.1,
+      utilizationPct: 90,
+      quantization: 'fp8',
+      avgContextTokens: 4096,
+      peakConcurrency: 32,
+    },
+    prices
+  );
+  const ocr32Flash = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'qwen-3-32b',
+      apiModelId: 'openrouter-gemini-3-6-flash',
+      dailyTokensM: 180,
+      inputRatio: 0.86,
+      cacheHitRate: 0.1,
+      utilizationPct: 90,
+      quantization: 'fp8',
+      avgContextTokens: 4096,
+      peakConcurrency: 32,
+    },
+    prices
+  );
+  const ocr70 = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'llama-3-3-70b',
+      apiModelId: 'openrouter-gpt-4o',
+      dailyTokensM: 180,
+      inputRatio: 0.86,
+      cacheHitRate: 0.1,
+      utilizationPct: 90,
+      quantization: 'fp8',
+      avgContextTokens: 4096,
+      peakConcurrency: 32,
+    },
+    prices
+  );
+
+  const ded32 = ocr32.bestDedicated;
+  const ded70 = ocr70.bestDedicated;
+  const ded32Mo = ded32 ? fmtUsd(ded32.monthlyCost) : 'N/A';
+  const api4oMo = fmtUsd(ocr32.apiMonthlyCost);
+  const flashMo = fmtUsd(ocr32Flash.apiMonthlyCost);
+  const beFlash = ocr32Flash.bestDedicated?.breakEvenDailyTokensM
+    ? fmtTokensM(ocr32Flash.bestDedicated.breakEvenDailyTokensM)
+    : '22M';
+  const savePct = ded32 ? Math.round(((ocr32.apiMonthlyCost - ded32.monthlyCost) / ocr32.apiMonthlyCost) * 100) : 85;
+  const midOffer =
+    lowestOfferForProviderGpu(prices, 'runpod', 'l40s', 'dedicated_hourly') ??
+    cheapestAffiliateOfferForGpu(prices, 'l40s', 'dedicated_hourly');
+
+  return {
+    slug: 'batch-ocr-document-ai-gpu-vs-api-cost',
+    kind: 'pillar',
+    category: 'Break-Even Math',
+    seoTitle: `Batch OCR & Document AI: ${ded32Mo}/mo GPU vs Token APIs`,
+    seoDescription: fitInsightSeoDescription(
+      `Batch PDF/OCR extraction TCO (${liveDate}) at 180M tok/day (90% queue duty): ${ded32Mo}/mo on vLLM GPUs vs ${api4oMo}/mo GPT-4o (-${savePct}%) and ${flashMo}/mo Flash.`,
+      `High-throughput batch OCR & document extraction GPU vs API cost (${liveDate}): 90%-duty vLLM queues on L40S, RTX 5090 & MI300X vs GPT-4o and Gemini Flash.`
+    ),
+    h1: 'Batch OCR & Document Extraction TCO: 90%-Duty vLLM GPU Queues vs. Pay-Per-Token Vision & Text APIs',
+    subtitle: 'Why asynchronous PDF ingestion pipelines with uncached pages and flat 24/7 worker queues unlock the fastest GPU payback in enterprise AI.',
+    heroMetric: `${ded32Mo}/mo GPU vs ${api4oMo}/mo API`,
+    readingMinutes: 5,
+    datePublished: liveDate,
+    dateModified: liveDate,
+    keyVerdict: `Asynchronous document extraction and OCR queues sustain 90% GPU duty with minimal prompt-cache reuse (~10%). At 180M tokens/day (~5M pages/month), dedicated 32B FP8 vLLM workers cost ${ded32Mo}/mo—saving ${savePct}% against GPT-4o (${api4oMo}/mo) and beating Gemini Flash (${flashMo}/mo) above ${beFlash} tokens/day across continuous enterprise PDF ingestion pipelines.`,
+    primaryTable: {
+      caption: `Batch Document Extraction Monthly TCO at 180M Tokens/Day (90% Queue Duty, ${liveDate})`,
+      headers: ['Pipeline Architecture', 'Fleet Sizing', 'Dedicated /mo', 'API Bill /mo', 'Break-Even', 'Net Savings'],
+      numericCols: [2, 3, 4, 5],
+      rows: [
+        [
+          '32B FP8 Queue vs GPT-4o',
+          ded32 ? `${ded32.totalGpus}x ${ded32.gpuSpec.shortName}` : 'L40S / 5090',
+          `${ded32Mo}/mo`,
+          `${api4oMo}/mo`,
+          ded32?.breakEvenDailyTokensM ? `${fmtTokensM(ded32.breakEvenDailyTokensM)}/d` : '5M/d',
+          `-${savePct}%`,
+        ],
+        [
+          '32B FP8 Queue vs Gemini Flash',
+          ocr32Flash.bestDedicated ? `${ocr32Flash.bestDedicated.totalGpus}x ${ocr32Flash.bestDedicated.gpuSpec.shortName}` : 'L40S',
+          `${ded32Mo}/mo`,
+          `${flashMo}/mo`,
+          `${beFlash}/d`,
+          ocr32Flash.bestDedicated ? `${fmtUsd(ocr32Flash.bestDedicated.monthlySavingsVsApi)}/mo` : '—',
+        ],
+        [
+          '70B FP8 Queue vs GPT-4o',
+          ded70 ? `${ded70.totalGpus}x ${ded70.gpuSpec.shortName}` : 'MI300X / H200',
+          ded70 ? `${fmtUsd(ded70.monthlyCost)}/mo` : '—',
+          `${fmtUsd(ocr70.apiMonthlyCost)}/mo`,
+          ded70?.breakEvenDailyTokensM ? `${fmtTokensM(ded70.breakEvenDailyTokensM)}/d` : '10M/d',
+          ded70 ? `${fmtUsd(ded70.monthlySavingsVsApi)}/mo` : '—',
+        ],
+      ],
+      footnote: 'Modeled on 180M tok/day (~1,080 tok/page across 5M pages/mo), 86% input / 14% structured JSON output, 10% prefix cache hit, 90% Kafka/SQS worker utilization.',
+    },
+    midCallout: {
+      eyebrow: 'Queue Smoothing Advantage',
+      headline: `90% batch queue utilization slashes idle GPU waste to near zero`,
+      metric: `-${savePct}% vs GPT-4o`,
+      detail: 'Load our Batch Extraction / OCR preset to model your exact pages/month and structured schema output size.',
+      calcLabel: 'Open Batch OCR Calculator',
+      calcHref: '/breakeven/batch-ocr-extraction-api-vs-gpu',
+      ...buildOfferPartnerProps(midOffer, 'insight_batch_ocr_mid', { prefix: 'Launch worker:' }),
+    },
+    sections: [
+      {
+        id: 'uncached-ingestion-physics',
+        heading: 'Why Unique Document Pages Defeat API Prompt Caching',
+        paragraphs: [
+          'Interactive coding assistants re-read identical repository files on every turn, earning 85% cached-input discounts. Invoice, contract, medical-record, and KYC ingestion pipelines do the exact opposite: every incoming PDF page carries unique OCR text, keeping API cache hit rates near 5%–15% where only the short JSON extraction rubric repeats.',
+          'Meanwhile, decoupling ingestion behind SQS, Celery, or Kafka queues lets workers drain backlogs at a flat 85%–95% duty cycle around the clock—eliminating the overnight idle tax that hurts interactive chat pods.',
+        ],
+      },
+      {
+        id: 'auto-stop-windowed-batches',
+        heading: 'Nightly Windowed Batches: Combining Dedicated Rates With Auto-Stop',
+        paragraphs: [
+          'If your document volume arrives in nightly 6-hour settlement windows rather than continuous 24/7 streams, spinning up per-second RunPod or Vast.ai pods via SkyPilot (`sky launch --down`) captures wholesale dedicated hourly pricing strictly during active queue drain without warm-tail serverless markups.',
+        ],
+      },
+    ],
+    endCallout: {
+      eyebrow: 'Size Your Ingestion Fleet',
+      headline: 'Test auto-stop nightly batch pods vs. 24/7 workers on your page volume',
+      metric: `${beFlash}/d vs Flash`,
+      detail: 'Export ready-to-run SkyPilot YAML for ephemeral batch extraction clusters.',
+      calcLabel: 'Simulate Batch Auto-Stop',
+      calcHref: '/?model=qwen-3-32b&tokens=180&util=90&autostop=1&quant=fp8',
+      ...buildOfferPartnerProps(midOffer, 'insight_batch_ocr_end', { prefix: 'Deploy batch pod:' }),
+    },
+    faq: [
+      {
+        q: 'How many tokens does a typical OCR / PDF page consume in structured extraction?',
+        a: 'A dense single-page business PDF or invoice typically tokenizes to 750–1,200 input tokens plus 150–300 tokens of validated JSON output (~1,050 tokens/page, or ~10.5B tokens per 10M pages).',
+      },
+      {
+        q: 'Why do batch queues break even at lower daily volume than interactive SaaS chat?',
+        a: 'Queue workers run at 85%–95% continuous utilization instead of 25%–35% daytime peaks, amortizing fixed hourly GPU rental across nearly 3x more processed tokens per card.',
+      },
+      {
+        q: 'Should batch pipelines use serverless GPUs or ephemeral dedicated pods?',
+        a: 'Ephemeral dedicated pods orchestrated via SkyPilot or Kubernetes job hooks usually beat serverless GPUs by 35%–55% because continuous queues never sit in short idle gaps.',
+      },
+    ],
+    relatedTools: [
+      { label: 'Batch OCR Break-Even', href: '/breakeven/batch-ocr-extraction-api-vs-gpu', meta: '10M pages/mo · 90% duty' },
+      { label: 'Qwen 3 32B Single-GPU Math', href: '/breakeven/qwen-3-32b', meta: 'Apache 2.0 JSON extraction' },
+      { label: 'Serverless vs. Dedicated GPU', href: '/compare/serverless-vs-dedicated-gpu', meta: 'Queue vs spiky traffic' },
+    ],
+    relatedTags: ['breakeven:batch-ocr-extraction-api-vs-gpu', 'breakeven:qwen-3-32b', 'gpu:l40s', 'gpu:rtx-5090'],
+    llmsOneLiner: `Batch OCR/document extraction at 180M tok/day (90% queue duty) costs ${ded32Mo}/mo on vLLM GPUs vs ${api4oMo}/mo on GPT-4o (-${savePct}%).`,
+  };
+}
+
+function buildLlama4MaverickScoutArticle(prices: PricesPayload, liveDate: string): InsightArticle {
+  const scoutFp8 = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'llama-4-scout',
+      apiModelId: 'openrouter-llama-4-scout',
+      dailyTokensM: 120,
+      utilizationPct: 80,
+      quantization: 'fp8',
+      avgContextTokens: 16384,
+      peakConcurrency: 16,
+    },
+    prices
+  );
+  const mavFp8 = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'llama-4-maverick',
+      apiModelId: 'openrouter-claude-sonnet-5-5',
+      dailyTokensM: 150,
+      utilizationPct: 80,
+      quantization: 'fp8',
+      avgContextTokens: 16384,
+      peakConcurrency: 16,
+    },
+    prices
+  );
+  const mavInt4 = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'llama-4-maverick',
+      apiModelId: 'openrouter-llama-4-maverick',
+      dailyTokensM: 150,
+      utilizationPct: 80,
+      quantization: 'int4',
+      avgContextTokens: 16384,
+      peakConcurrency: 16,
+    },
+    prices
+  );
+
+  const sDed = scoutFp8.bestDedicated;
+  const mDed = mavFp8.bestDedicated;
+  const mInt4Ded = mavInt4.bestDedicated;
+  const sMo = sDed ? fmtUsd(sDed.monthlyCost) : 'N/A';
+  const mMo = mDed ? fmtUsd(mDed.monthlyCost) : 'N/A';
+  const mBe = mDed?.breakEvenDailyTokensM ? fmtTokensM(mDed.breakEvenDailyTokensM) : '42M';
+  const rpMi = lowestOfferForProviderGpu(prices, 'runpod', 'mi300x', 'dedicated_hourly');
+
+  return {
+    slug: 'llama-4-maverick-scout-vram-self-hosting-cost',
+    kind: 'pillar',
+    category: 'Hardware & VRAM',
+    seoTitle: `Llama 4 Maverick & Scout VRAM: ${sMo}/mo Self-Hosting Math`,
+    seoDescription: fitInsightSeoDescription(
+      `Llama 4 Maverick (400B MoE, ${Math.round(mavFp8.vram.totalRequiredGb)} GB FP8) & Scout (109B MoE, ${Math.round(scoutFp8.vram.totalRequiredGb)} GB FP8) self-hosting (${liveDate}): ${sMo}/mo Scout pod, ${mMo}/mo Maverick.`,
+      `Meta Llama 4 Maverick (400B 128E MoE) & Scout (109B 16E MoE) VRAM sizing and cloud GPU self-hosting TCO (${liveDate}) across MI300X, H200 & B200.`
+    ),
+    h1: 'Llama 4 Maverick (400B) & Scout (109B) VRAM & Self-Hosting TCO: Top-1 MoE Routing on MI300X, H200 & B200',
+    subtitle: 'How Meta’s 17B-active top-1 expert architecture keeps batched decode fast while total expert weights dictate 141GB–768GB HBM budgets.',
+    heroMetric: `Scout: ${sMo}/mo · Maverick: ${mMo}/mo`,
+    readingMinutes: 5,
+    datePublished: liveDate,
+    dateModified: liveDate,
+    keyVerdict: `Meta’s Llama 4 Scout (109B 16-expert MoE, 17B active) requires ${scoutFp8.vram.totalRequiredGb} GB VRAM in FP8 at 16k context, fitting 1x MI300X (${sMo}/mo). Llama 4 Maverick (400B 128-expert MoE) requires ${mavFp8.vram.totalRequiredGb} GB in FP8 (${mMo}/mo) or ${mavInt4.vram.totalRequiredGb} GB in INT4, beating frontier APIs above ${mBe} tokens/day.`,
+    primaryTable: {
+      caption: `Llama 4 Scout & Maverick vLLM Cluster Sizing (16k Context, 16 Concurrent, ${liveDate})`,
+      headers: ['Llama 4 Checkpoint', 'Total VRAM', 'Optimal Cluster', 'Dedicated /mo', 'API Benchmark /mo', 'Break-Even'],
+      numericCols: [1, 3, 4, 5],
+      rows: [
+        [
+          'Llama 4 Scout 109B (FP8)',
+          `${scoutFp8.vram.totalRequiredGb} GB`,
+          sDed ? `${sDed.totalGpus}x ${sDed.gpuSpec.shortName}` : '1x MI300X / 2x H100',
+          `${sMo}/mo`,
+          `${fmtUsd(scoutFp8.apiMonthlyCost)}/mo`,
+          sDed?.breakEvenDailyTokensM ? `${fmtTokensM(sDed.breakEvenDailyTokensM)}/d` : 'VPC / Long-ctx',
+        ],
+        [
+          'Llama 4 Maverick 400B (INT4)',
+          `${mavInt4.vram.totalRequiredGb} GB`,
+          mInt4Ded ? `${mInt4Ded.totalGpus}x ${mInt4Ded.gpuSpec.shortName}` : '2x MI300X / H200',
+          mInt4Ded ? `${fmtUsd(mInt4Ded.monthlyCost)}/mo` : '—',
+          `${fmtUsd(mavInt4.apiMonthlyCost)}/mo`,
+          mInt4Ded?.breakEvenDailyTokensM ? `${fmtTokensM(mInt4Ded.breakEvenDailyTokensM)}/d` : 'API wins',
+        ],
+        [
+          'Llama 4 Maverick 400B (FP8)',
+          `${mavFp8.vram.totalRequiredGb} GB`,
+          mDed ? `${mDed.totalGpus}x ${mDed.gpuSpec.shortName}` : '4x H200 / MI300X',
+          `${mMo}/mo`,
+          `${fmtUsd(mavFp8.apiMonthlyCost)}/mo`,
+          `${mBe}/d`,
+        ],
+      ],
+      footnote: 'Both checkpoints activate 17B parameters per token (1 shared + top-1 routed expert across 48 GQA layers, 96 KB/tok FP8 KV-cache).',
+    },
+    midCallout: {
+      eyebrow: 'Top-1 MoE Batch Advantage',
+      headline: 'Top-1 routing touches 4x fewer experts per batch step than top-8 MoEs',
+      metric: `Scout ${Math.round(scoutFp8.vram.totalRequiredGb)} GB FP8`,
+      detail: 'Size custom 128k–512k long-context KV pools for Scout and Maverick interactively.',
+      calcLabel: 'Open Llama 4 Maverick Math',
+      calcHref: '/breakeven/llama-4-maverick',
+      ...buildOfferPartnerProps(rpMi, 'insight_llama4_mid', { prefix: 'Deploy MI300X:' }),
+    },
+    sections: [
+      {
+        id: 'top1-expert-union-bandwidth',
+        heading: 'Why Top-1 Routing Scales Better Under Batching Than Top-8 MoEs',
+        paragraphs: [
+          'Unlike 256-expert top-8 models that touch over half of their entire parameter table at batch size 24, Llama 4 Maverick routes each token to a single expert out of 128 alongside one shared expert. At batch 16, expected expert union stays near ~12% of routed weights (~61B effective parameters streamed per step), preserving crisp inter-token latency on 4x H200 or 4x MI300X.',
+        ],
+      },
+      {
+        id: 'million-token-kv-sizing',
+        heading: 'Sizing Ultra-Long Contexts Without Triggering HBM Eviction',
+        paragraphs: [
+          'With 48 layers and 8 KV heads (96 KB/token in FP8 KV-cache), a single 256k-token document session consumes ~24 GB of KV memory. Running multi-user long-context analysis therefore favors 192 GB MI300X or 180 GB B200 nodes where ample HBM headroom remains above static expert weights.',
+        ],
+      },
+    ],
+    endCallout: {
+      eyebrow: 'Compare Scout vs. Maverick',
+      headline: 'Check single-GPU Scout vs. 4-GPU Maverick on your daily token volume',
+      metric: `${sMo}/mo vs ${mMo}/mo`,
+      detail: 'Toggle INT4 vs. FP8 precision and compare against hosted OpenRouter and frontier endpoints.',
+      calcLabel: 'Open Llama 4 Scout Calculator',
+      calcHref: '/breakeven/llama-4-scout',
+      ...buildOfferPartnerProps(rpMi, 'insight_llama4_end', { prefix: 'Test 1h pod:' }),
+    },
+    faq: [
+      {
+        q: 'Does Llama 4 Scout 109B fit on a single GPU in FP8?',
+        a: `At 16k context and 16 concurrent streams, Llama 4 Scout FP8 requires ${scoutFp8.vram.totalRequiredGb} GB—exceeding 1x H200’s 126.9 GB usable cap at high concurrency unless context is trimmed, while fitting comfortably on 1x 192GB AMD MI300X (172.8 GB usable) or 1x 180GB B200.`,
+      },
+      {
+        q: 'How many H200 or MI300X GPUs are needed for Llama 4 Maverick 400B FP8?',
+        a: `Maverick 400B FP8 requires ${mavFp8.vram.totalRequiredGb} GB total VRAM, fitting cleanly on a 4x H200 SXM (507 GB usable) or 4x MI300X (691 GB usable) single-node cluster.`,
+      },
+      {
+        q: 'Why is Llama 4 KV-cache per token smaller than Llama 3.3 70B?',
+        a: 'Llama 4 uses 48 GQA layers (96 KB/tok in FP8) versus 80 layers in Llama 3.3 70B (160 KB/tok in FP8), cutting per-token context memory by 40%.',
+      },
+    ],
+    relatedTools: [
+      { label: 'Llama 4 Maverick Calculator', href: '/breakeven/llama-4-maverick', meta: '400B 128E MoE TCO' },
+      { label: 'Llama 4 Scout Calculator', href: '/breakeven/llama-4-scout', meta: '109B 16E single-die fit' },
+      { label: '128k+ VRAM Sizer', href: '/vram-calculator', meta: 'Exact GQA KV-cache sizer' },
+    ],
+    relatedTags: ['breakeven:llama-4-maverick', 'breakeven:llama-4-scout', 'gpu:mi300x', 'gpu:h200-sxm', 'vram'],
+    llmsOneLiner: `Llama 4 Scout 109B FP8 (${scoutFp8.vram.totalRequiredGb} GB) runs at ${sMo}/mo; Maverick 400B FP8 (${mavFp8.vram.totalRequiredGb} GB) runs at ${mMo}/mo and beats frontier APIs > ${mBe} tok/day.`,
+  };
+}
+
+function buildMultiTenantLoraArticle(prices: PricesPayload, liveDate: string): InsightArticle {
+  const lora32 = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'qwen-3-32b',
+      apiModelId: 'openrouter-gpt-4o',
+      dailyTokensM: 50,
+      utilizationPct: 65,
+      quantization: 'fp8',
+      avgContextTokens: 4096,
+      peakConcurrency: 16,
+    },
+    prices
+  );
+  const lora70 = calculateBreakEven(
+    {
+      selfHostedModelSlug: 'llama-3-3-70b',
+      apiModelId: 'together-llama-3-3-70b',
+      dailyTokensM: 90,
+      utilizationPct: 65,
+      quantization: 'fp8',
+      avgContextTokens: 4096,
+      peakConcurrency: 16,
+    },
+    prices
+  );
+
+  const l40sEval =
+    lora32.evaluations.find((e) => e.offer.gpu_slug === 'l40s' && e.offer.billing_mode === 'dedicated_hourly') ??
+    lora32.bestDedicated;
+  const miEval = lora70.bestDedicated;
+  const l40sMo = l40sEval ? fmtUsd(l40sEval.monthlyCost) : '$589';
+  const miMo = miEval ? fmtUsd(miEval.monthlyCost) : '$1,758';
+  const rpL40s = lowestOfferForProviderGpu(prices, 'runpod', 'l40s', 'dedicated_hourly');
+
+  return {
+    slug: 'multi-tenant-lora-vllm-gpu-economics',
+    kind: 'pillar',
+    category: 'Break-Even Math',
+    seoTitle: `Multi-LoRA Serving in vLLM: ${l40sMo}/mo vs Fine-Tuned APIs`,
+    seoDescription: fitInsightSeoDescription(
+      `Multi-LoRA vLLM serving TCO (${liveDate}): multiplex 32+ customer adapters on 1x L40S (${l40sMo}/mo) or MI300X (${miMo}/mo) instead of paying fine-tuned API markups.`,
+      `Multi-tenant LoRA serving economics in vLLM (${liveDate}): multiplex dozens of customer adapters on one shared L40S or MI300X GPU vs fine-tuned API pricing.`
+    ),
+    h1: 'Multi-Tenant LoRA Serving Economics in vLLM: Multiplexing Customer Adapters on One Shared GPU Pod',
+    subtitle: 'How Punica/S-LoRA kernels serve dozens of per-customer fine-tunes from a single frozen base checkpoint without multiplying GPU count.',
+    heroMetric: `32+ LoRAs on ${l40sMo}/mo pod`,
+    readingMinutes: 5,
+    datePublished: liveDate,
+    dateModified: liveDate,
+    keyVerdict: `Hosted fine-tuned LLM APIs charge 1.5x–3x token markups or per-adapter deployment fees. Using vLLM multi-LoRA (--enable-lora), SaaS teams multiplex 16–64 rank-16 customer adapters onto one shared 32B FP8 L40S pod (${l40sMo}/mo) or 70B FP8 MI300X pod (${miMo}/mo), collapsing marginal per-tenant infrastructure cost near zero.`,
+    primaryTable: {
+      caption: `Shared Multi-LoRA vLLM Pod vs. Per-Adapter Hosted API Economics (${liveDate})`,
+      headers: ['Base Backbone', 'Base + 16 LoRAs VRAM', 'Shared Pod /mo', 'Hosted API /mo', 'Adapter Capacity', 'Primary Win'],
+      numericCols: [1, 2, 3, 4],
+      rows: [
+        [
+          'Qwen 3 32B FP8 + 16 LoRAs',
+          `${(lora32.vram.totalRequiredGb + 2.4).toFixed(1)} GB`,
+          `${l40sMo}/mo`,
+          `${fmtUsd(lora32.apiMonthlyCost)}/mo`,
+          '16 hot / 128 disk',
+          'Zero per-tenant fee',
+        ],
+        [
+          'Llama 3.3 70B FP8 + 16 LoRAs',
+          `${(lora70.vram.totalRequiredGb + 4.2).toFixed(1)} GB`,
+          `${miMo}/mo`,
+          `${fmtUsd(lora70.apiMonthlyCost)}/mo`,
+          '32 hot / 256 disk',
+          '192GB HBM pool',
+        ],
+      ],
+      footnote: 'Rank-16 BF16 LoRA adapters add ~150 MB (32B) to ~260 MB (70B) each in HBM; vLLM swaps inactive adapters from NVMe/CPU RAM on demand.',
+    },
+    midCallout: {
+      eyebrow: 'Zero Per-Tenant GPU Proliferation',
+      headline: `Serve dozens of customer-specific fine-tunes on one ${l40sMo}/mo shared pod`,
+      metric: '~150–260 MB / LoRA',
+      detail: 'Batch heterogeneous adapter requests together in a single forward pass using vLLM S-LoRA kernels.',
+      calcLabel: 'Model My Aggregate Volume',
+      calcHref: '/?model=qwen-3-32b&tokens=50&util=65&quant=fp8',
+      ...buildOfferPartnerProps(rpL40s, 'insight_lora_mid', { prefix: 'Launch L40S:' }),
+    },
+    sections: [
+      {
+        id: 'slora-heterogeneous-batching',
+        heading: 'Why Multi-LoRA Turns Low-Volume Per-Customer Traffic Into High-Duty Utilization',
+        paragraphs: [
+          'Deploying a dedicated GPU per enterprise customer fine-tune destroys SaaS gross margins because each isolated pod idles below 5% duty. vLLM keeps a single quantized base model pinned in HBM and applies lightweight rank-16/32 adapter deltas per sequence inside the same continuous batch, merging 50 spiky tenant streams into one well-utilized pod.',
+        ],
+      },
+      {
+        id: 'rank-memory-budgeting',
+        heading: 'Sizing `--max-loras` and CPU Adapter Cache Without Evicting KV Blocks',
+        paragraphs: [
+          'Reserve 2–5 GB of HBM for hot resident slots (`--max-loras 16 --max-cpu-loras 128`) and keep the remaining VRAM dedicated to PagedAttention KV blocks so adapter hot-swapping never starves concurrent context capacity.',
+        ],
+      },
+    ],
+    endCallout: {
+      eyebrow: 'Size Base + Adapter VRAM',
+      headline: 'Verify exact HBM headroom for 32B and 70B multi-LoRA deployments',
+      metric: `${miMo}/mo 70B pod`,
+      detail: 'Inspect 9 cloud GPUs side by side in our interactive VRAM & KV-Cache Sizer.',
+      calcLabel: 'Open VRAM Sizer',
+      calcHref: '/vram-calculator?model=qwen-3-32b&quant=fp8&ctx=4096&conc=16',
+      ...buildOfferPartnerProps(rpL40s, 'insight_lora_end', { prefix: 'Test 1h pod:' }),
+    },
+    faq: [
+      {
+        q: 'How much extra VRAM does each LoRA adapter consume in vLLM?',
+        a: 'A rank-16 BF16 adapter targeting all linear projections consumes roughly 140–180 MB on a 32B model and 240–300 MB on a 70B model—allowing 16 hot adapters in under 4.5 GB of HBM.',
+      },
+      {
+        q: 'Can vLLM batch requests using different LoRA adapters simultaneously?',
+        a: 'Yes. Segmented gather-GEMM kernels execute the shared base-model matrix multiply once for the entire batch and add each request’s specific low-rank adapter projection with ~5%–12% latency overhead.',
+      },
+      {
+        q: 'When do hosted fine-tuned APIs beat self-hosted multi-LoRA?',
+        a: 'Below ~8M–12M aggregate daily tokens across all tenants combined, pay-per-token fine-tuned APIs (such as Together or Fireworks serverless LoRA) avoid fixed 24/7 pod burn.',
+      },
+    ],
+    relatedTools: [
+      { label: 'Qwen 3 32B Break-Even', href: '/breakeven/qwen-3-32b', meta: 'Ideal Apache 2.0 LoRA base' },
+      { label: 'Llama 3.3 70B Break-Even', href: '/breakeven/llama-3-3-70b', meta: '70B multi-LoRA on MI300X/H200' },
+      { label: 'VRAM & KV-Cache Sizer', href: '/vram-calculator', meta: 'Check HBM adapter headroom' },
+    ],
+    relatedTags: ['breakeven:qwen-3-32b', 'breakeven:llama-3-3-70b', 'gpu:l40s', 'gpu:mi300x', 'vram'],
+    llmsOneLiner: `vLLM multi-LoRA multiplexes 16–32 customer adapters onto one shared 32B L40S (${l40sMo}/mo) or 70B MI300X (${miMo}/mo) pod with zero per-tenant GPU multiplication.`,
+  };
+}
+
+const QUEUED_TOPIC_BUILDERS: Record<string, (prices: PricesPayload, liveDate: string) => InsightArticle> = {
+  'batch-ocr-document-ai-gpu-vs-api-cost': buildBatchOcrDocumentAiArticle,
+  'llama-4-maverick-scout-vram-self-hosting-cost': buildLlama4MaverickScoutArticle,
+  'multi-tenant-lora-vllm-gpu-economics': buildMultiTenantLoraArticle,
+};
+
+export function buildQueuedInsightBySlug(
+  slug: string,
+  prices: PricesPayload = LIVE_PRICES
+): InsightArticle | null {
+  const fn = QUEUED_TOPIC_BUILDERS[slug];
+  if (!fn) return null;
+  return fn(prices, prices.generated_at_utc.slice(0, 10));
+}
+
+function getUnlockedQueuedSlugs(): string[] {
+  const payload = rawUnlockedInsights as { unlocked?: { slug?: string }[] };
+  if (!Array.isArray(payload?.unlocked)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of payload.unlocked) {
+    const slug = typeof item?.slug === 'string' ? item.slug.trim() : '';
+    if (slug && slug in QUEUED_TOPIC_BUILDERS && !seen.has(slug)) {
+      seen.add(slug);
+      out.push(slug);
+    }
+  }
+  return out;
+}
 /**
  * 1. Cheapest Cloud H100, H200, B200 & MI300X Right Now (Live $/hr Verified Index)
  */
@@ -1799,10 +2670,11 @@ export function buildWeeklyBulletinArticle(
       ? `${record.headline_stat}, alongside ${record.api_moves.length} verified LLM API price shift${record.api_moves.length === 1 ? '' : 's'}.`
       : 'Verified floors held stable across all tracked accelerators with zero outlier drift.';
 
+  const wShort = record.week_key.split('-')[1] ?? record.week_key;
   const seoTitle =
     typeof record.key_floors.h100_sxm === 'number' && record.key_floors.h100_sxm > 0
-      ? `GPU Price Bulletin (${record.week_key}): H100 ${h100Display}`
-      : `Weekly Cloud GPU Price Bulletin (${record.week_key})`;
+      ? `Cloud GPU Price Drops & Floors: H100 ${h100Display} (${wShort})`
+      : `Cloud GPU & LLM API Price Drops Bulletin (${record.week_key})`;
 
   const seoDescription = `Verified ${record.week_key} cloud GPU bulletin (${record.snapshot_date_utc}): ${record.headline_stat}. Live floors: MI300X ${mi300xDisplay}, H100 ${h100Display}, H200 ${h200Display}.`;
 
@@ -1822,7 +2694,7 @@ export function buildWeeklyBulletinArticle(
       seoDescription.length <= 158
         ? seoDescription
         : `Verified ${record.week_key} cloud GPU price bulletin (${record.snapshot_date_utc}): H100 ${h100Display}, MI300X ${mi300xDisplay}, H200 ${h200Display}, B200 ${b200Display}.`,
-    h1: `Weekly Cloud GPU & LLM API Price Bulletin — ${record.week_key}`,
+    h1: `Cloud GPU Price Drops & LLM API Floor Ledger (${record.week_key})`,
     subtitle: `Deterministic weekly price-movement ledger verified on ${record.snapshot_date_utc} across ${record.gpu_offer_count} GPU offers and ${record.api_model_count} API models.`,
     heroMetric: record.headline_stat,
     readingMinutes: 3,
@@ -1891,8 +2763,10 @@ export function buildWeeklyBulletinArticle(
 
 export function buildPillarInsightsFromPrices(prices: PricesPayload): InsightArticle[] {
   const liveDate = prices.generated_at_utc.slice(0, 10);
-  return [
+  const corePillars: InsightArticle[] = [
     buildCheapestGpuIndexArticle(prices, liveDate),
+    buildQwenSelfHostingArticle(prices, liveDate),
+    buildRtx5090Vs4090VsL40sArticle(prices, liveDate),
     buildDeepSeekArticle(prices, liveDate),
     buildApiVsSelfHostArticle(prices, liveDate),
     buildMi300xVsNvidiaArticle(prices, liveDate),
@@ -1901,6 +2775,10 @@ export function buildPillarInsightsFromPrices(prices: PricesPayload): InsightArt
     buildCloudProvidersArticle(prices, liveDate),
     buildCodingAgentsCachingArticle(prices, liveDate),
   ];
+  const unlockedPillars = getUnlockedQueuedSlugs()
+    .map((slug) => QUEUED_TOPIC_BUILDERS[slug]?.(prices, liveDate))
+    .filter((a): a is InsightArticle => Boolean(a));
+  return [...corePillars, ...unlockedPillars];
 }
 
 let cachedPillars: InsightArticle[] | null = null;

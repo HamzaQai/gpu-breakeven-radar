@@ -13,6 +13,12 @@
 /llms.txt
   Cache-Control: public, max-age=3600
 
+/.well-known/llms.txt
+  Cache-Control: public, max-age=3600
+
+/og/*
+  Cache-Control: public, max-age=86400
+
 /feed.xml
   Cache-Control: public, max-age=3600
 

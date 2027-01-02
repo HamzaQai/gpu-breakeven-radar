@@ -11,6 +11,8 @@ interface Props {
   generatedAtUtc: string;
   noindex?: boolean;
   ogType?: 'website' | 'article';
+  ogImage?: string;
+  ogImageAlt?: string;
 }
 
 const {
@@ -21,9 +23,14 @@ const {
   generatedAtUtc,
   noindex = false,
   ogType = 'website',
+  ogImage,
+  ogImageAlt,
 } = Astro.props;
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') ?? 'https://gpubreakeven.dev';
 const canonicalUrl = `${siteOrigin}${canonicalPath === '/' ? '/' : canonicalPath}`;
+const resolvedOgImage = ogImage ?? `${siteOrigin}/og-image.png`;
+const resolvedOgImageAlt =
+  ogImageAlt ?? 'GPU Break-Even Radar — Live Cloud GPU vs. LLM API Break-Even Calculator';
 const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 ---
 
@@ -41,22 +48,31 @@ const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     />
     <title>{title}</title>
     <meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex, follow" />}
+    {
+      noindex ? (
+        <meta name="robots" content="noindex, follow" />
+      ) : (
+        <meta
+          name="robots"
+          content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"
+        />
+      )
+    }
     <link rel="canonical" href={canonicalUrl} />
 
     <meta property="og:type" content={ogType} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:image" content={`${siteOrigin}/og-image.png`} />
+    <meta property="og:image" content={resolvedOgImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="GPU Break-Even Radar — Live Cloud GPU vs. LLM API Break-Even Calculator" />
+    <meta property="og:image:alt" content={resolvedOgImageAlt} />
     <meta property="og:site_name" content="GPU Break-Even Radar" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={`${siteOrigin}/og-image.png`} />
+    <meta name="twitter:image" content={resolvedOgImage} />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

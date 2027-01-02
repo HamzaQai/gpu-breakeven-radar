@@ -128,6 +128,16 @@
                                        "subid_param":  "subid",
                                        "is_affiliate":  false,
                                        "sea_brand_bidding_allowed":  false
-                                   }
+                                   },
+                          "novita":  {
+                                         "name":  "Novita AI",
+                                         "program":  "Novita AI Affiliate Program (10% uncapped 180-day revenue share)",
+                                         "base_url":  "https://novita.ai/pricing",
+                                         "affiliate_param":  "ref",
+                                         "affiliate_id":  "zdawmdj",
+                                         "subid_param":  "utm_campaign",
+                                         "is_affiliate":  true,
+                                         "sea_brand_bidding_allowed":  false
+                                     }
                       }
 }
